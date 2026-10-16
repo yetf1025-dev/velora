@@ -9,14 +9,18 @@ import { eq } from "drizzle-orm";
 import { db } from "../lib/db";
 import { verifySession } from "../lib/session";
 import { roleOf } from "../lib/perm";
-import { broadcastPresence, colorForUser, joinRoom, leaveRoom } from "../lib/wsHub";
+import { handleLockMessage, lockStatePayload, releaseAllOfConn } from "../lib/locks";
+import { broadcast, broadcastPresence, colorForUser, joinRoom, leaveRoom } from "../lib/wsHub";
 
 export const wss = new WebSocketServer({ noServer: true });
 
 function parseSessionCookie(req: IncomingMessage): string {
   const cookie = req.headers.cookie ?? "";
-  const m = cookie.match(new RegExp(`${"velora_session"}=([^;]+)`));
-  return m?.[1] ?? "";
+  for (const part of cookie.split(";")) {
+    const [k, ...rest] = part.trim().split("=");
+    if (k === "velora_session") return rest.join("=");
+  }
+  return "";
 }
 
 export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: Buffer): Promise<void> {
@@ -25,7 +29,8 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
     socket.destroy();
     return;
   }
-  const uid = await verifySession(parseSessionCookie(req));
+  const rawToken = parseSessionCookie(req);
+  const uid = await verifySession(rawToken);
   const docId = Number(url.searchParams.get("docId"));
   if (uid == null || !Number.isInteger(docId)) {
     socket.write("HTTP/1.1 401 Unauthorized\r\n\r\n");
@@ -40,20 +45,33 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
   }
   const [user] = await db.select().from(users).where(eq(users.id, uid));
   wss.handleUpgrade(req, socket, head, (ws) => {
-    console.log('WS_JOIN doc=' + docId + ' uid=' + uid);
     const conn = joinRoom(docId, {
       userId: uid,
       displayName: user?.displayName ?? `user${uid}`,
       color: colorForUser(uid),
       ws,
     });
+    ws.on("message", (data) => {
+      try {
+        const msg = JSON.parse(String(data)) as { t: string; blockId?: string };
+        handleLockMessage(docId, conn, msg);
+      } catch {
+        // 非 JSON 消息忽略
+      }
+    });
     ws.on("close", () => {
-      console.log('WS_LEAVE doc=' + docId + ' uid=' + uid);
+      releaseAllOfConn(docId, conn.connId);
       leaveRoom(docId, conn.connId);
       broadcastPresence(docId);
+      broadcastLockStateSafe(docId);
     });
     broadcastPresence(docId);
+    ws.send(JSON.stringify(lockStatePayload(docId)));
   });
 }
 
 import { users } from "../schema";
+
+function broadcastLockStateSafe(docId: number): void {
+  broadcast(docId, lockStatePayload(docId));
+}

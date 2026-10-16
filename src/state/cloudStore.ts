@@ -156,6 +156,10 @@ export const useCloudStore = create<CloudState>()(
         uploadCurrentDoc: async ({ md, json, filePath }) => {
           if (get().status !== "authed") return { error: "未登录云端" };
           if (!filePath) return { error: "文档尚未保存到本地,请先保存再上云" };
+          // 欢迎文档(应用默认页)不允许上云,避免误传
+          if (md.includes("title: Velora 之旅") && md.includes("# 欢迎使用 Velora")) {
+            return { error: "这是欢迎文档,请先打开你自己的文档再上云" };
+          }
           set({ uploading: true, uploadMessage: "收集资产…" });
           try {
             const { collectLocalAssets, buildUploadForm } = await import("../platform/cloudSync");

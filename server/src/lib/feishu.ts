@@ -49,6 +49,22 @@ export async function getFeishuUser(code: string): Promise<FeishuIdentity | null
   };
 }
 
+/** 机器人发消息(im/v1/messages,receive_id_type=open_id) */
+export async function sendFeishuMessage(openId: string, content: unknown): Promise<void> {
+  const tokenRes = await postJson<{ app_access_token?: string }>(
+    `${BASE}/open-apis/auth/v3/app_access_token/internal`,
+    { app_id: process.env.FEISHU_APP_ID ?? "", app_secret: process.env.FEISHU_APP_SECRET ?? "" },
+  );
+  const token = tokenRes.app_access_token;
+  if (!token) throw new Error("获取 app_access_token 失败");
+  const res = await fetch(`${BASE}/open-apis/im/v1/messages?receive_id_type=open_id`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ receive_id: openId, ...(content as Record<string, unknown>) }),
+  });
+  if (!res.ok) throw new Error(`发消息失败 HTTP ${res.status}`);
+}
+
 /** 授权页跳转地址 */
 export function authorizeUrl(state: string): string {
   const q = new URLSearchParams({

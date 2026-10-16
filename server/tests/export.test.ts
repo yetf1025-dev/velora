@@ -9,7 +9,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../src/app";
 import { db, pool } from "../src/lib/db";
 import { createSessionToken } from "../src/lib/session";
-import { docAssets, docCollaborators, documents, users } from "../src/schema";
+import { docCollaborators, users } from "../src/schema";
 
 const P = {
   owner: { username: "__export_owner", email: "__export_owner@test", displayName: "EO" },
@@ -64,10 +64,10 @@ describe("GET /api/docs/:id/export", () => {
     const md = zip.readAsText("doc.md");
     expect(md).toContain("](./img/a.png)");
     expect(md).not.toContain("/api/assets/");
-    // 清理(先资产后文档)
-    await db.delete(docAssets).where(eq(docAssets.docId, id));
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, id));
-    await db.delete(documents).where(eq(documents.id, id));
+    // 清理(先资产后文档;幂等 join 形式防前次残留挡外键)
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${id}`);
   });
 
   it("② 无资产:纯 md 返回", async () => {
@@ -81,8 +81,9 @@ describe("GET /api/docs/:id/export", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toContain("text/markdown");
     expect(await res.text()).toContain("# 纯文");
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, id));
-    await db.delete(documents).where(eq(documents.id, id));
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${id}`);
   });
 
   it("③ reader 可导出", async () => {
@@ -95,7 +96,8 @@ describe("GET /api/docs/:id/export", () => {
     await db.insert(docCollaborators).values({ docId: id, userId: ids.reader, role: "reader" });
     const res = await app.request(`/api/docs/${id}/export`, { headers: { Cookie: cookies.reader } });
     expect(res.status).toBe(200);
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, id));
-    await db.delete(documents).where(eq(documents.id, id));
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${id}`);
   });
 });

@@ -9,6 +9,7 @@ import { db } from "../lib/db";
 import { anchorResolvable, type Anchor } from "../lib/anchor";
 import { roleOf } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
+import { notifyComment } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { comments, documents, users } from "../schema";
 
@@ -60,6 +61,12 @@ commentsRoute.post("/docs/:id/comments", async (c) => {
     createdAt: new Date().toISOString(),
   };
   broadcast(docId, { t: "commentAdded", comment });
+  // 通知文档所有者(T30;需查文档 owner——评论路由未取 doc 行,补查)
+  void (async () => {
+    const { documents } = await import("../schema");
+    const [d] = await db.select().from(documents).where(eq(documents.id, docId));
+    if (d) notifyComment(docId, d.title, d.ownerId, user.displayName);
+  })();
   return c.json({ comment });
 });
 

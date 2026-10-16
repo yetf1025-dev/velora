@@ -5,7 +5,7 @@
 import { Hono } from "hono";
 import { ZipArchive } from "archiver";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
-import { db } from "../lib/db";
+import { db, withDeadlockRetry } from "../lib/db";
 import {
   isLocalRef,
   readAssetFile,
@@ -18,6 +18,7 @@ import { validateAndNormalize } from "../lib/docValidate";
 import { revalidateAnchors } from "../lib/anchor";
 import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
+import { notifyInvite } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { docAssets, docCollaborators, documents, users } from "../schema";
 
@@ -96,7 +97,7 @@ docsRoute.post("/docs", async (c) => {
   const saved: SavedAsset[] = [];
   let docId = 0;
   try {
-    docId = await db.transaction(async (tx) => {
+    docId = await withDeadlockRetry(async (tx) => {
       const [doc] = await tx
         .insert(documents)
         .values({ title, ownerId: user.id, contentMd: validated.normalized });
@@ -243,7 +244,7 @@ docsRoute.put("/docs/:id/content", async (c) => {
     return c.json({ error: { code: "INVALID_MARKDOWN", message: "Markdown 无法解析" } }, 422);
   }
 
-  const nextVersion = await db.transaction(async (tx) => {
+  const nextVersion = await withDeadlockRetry(async (tx) => {
     // 事务内重读并锁行,防并发提交丢更新
     const [locked] = await tx
       .select({ version: documents.version })
@@ -348,6 +349,9 @@ docsRoute.post("/docs/:id/collaborators", async (c) => {
       role: targetRole as "owner" | "manager" | "editor" | "reader",
     });
   }
+  // 飞书机器人通知(T30;未绑定/失败静默)
+  const [docRow] = await db.select({ title: documents.title }).from(documents).where(eq(documents.id, docId));
+  notifyInvite(docId, docRow?.title ?? "", targetUser);
   return c.json({ userId: targetUser, role: targetRole });
 });
 

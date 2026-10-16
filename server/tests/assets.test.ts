@@ -74,10 +74,10 @@ describe("资产一步上云", () => {
     expect(assetRes.status).toBe(200);
     const bytes = new Uint8Array(await assetRes.arrayBuffer());
     expect(bytes[0]).toBe(0x89);
-    // 清理
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, body.id));
-    await db.delete(docAssets).where(eq(docAssets.docId, body.id));
-    await db.delete(documents).where(eq(documents.id, body.id));
+    // 清理(先资产后文档)
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${body.id}`);
   });
 
   it("② 外链与绝对路径不改写", async () => {
@@ -95,9 +95,9 @@ describe("资产一步上云", () => {
     expect(doc.contentMd).toContain("/abs/b.png");
     // 未传文件的本地引用保留原样(桌面端会提示);不误伤外链/绝对路径
     expect(doc.contentMd).toContain("./img/c.png");
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, body.id));
-    await db.delete(docAssets).where(eq(docAssets.docId, body.id));
-    await db.delete(documents).where(eq(documents.id, body.id));
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${body.id}`);
   });
 
   it("③ 追加资产:editor 可传,reader 403", async () => {
@@ -121,8 +121,8 @@ describe("资产一步上云", () => {
     const body2 = (await resOwner.json()) as { assets: { url: string }[] };
     expect(body2.assets[0].url).toMatch(/^\/api\/assets\/[a-zA-Z0-9_-]+\/d\.png$/);
     // 清理
-    await db.delete(docCollaborators).where(eq(docCollaborators.docId, body.id));
-    await db.delete(docAssets).where(eq(docAssets.docId, body.id));
-    await db.delete(documents).where(eq(documents.id, body.id));
+    await db.execute(sql`DELETE FROM doc_assets WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM doc_collaborators WHERE doc_id = ${body.id}`);
+    await db.execute(sql`DELETE FROM documents WHERE id = ${body.id}`);
   });
 });

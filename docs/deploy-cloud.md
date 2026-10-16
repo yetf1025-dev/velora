@@ -53,6 +53,12 @@ SERVER_TAG=<new> WEB_TAG=<new> docker compose -f docker-compose.prod.yml --profi
 SERVER_TAG=<new> WEB_TAG=<new> docker compose -f docker-compose.prod.yml up -d
 ```
 
+## 已部署实例(2026-10-16)
+
+- 地址:http://10.10.3.25:8090(LDAP 登录用公司域账号 sAMAccountName + 域密码)
+- LDAP 配置复用 skill-hub(同 DC);飞书应用待审批(审批后填 .env.prod 重启 api 即生效)
+- 部署形态:esbuild bundle 零依赖(node:22-slim 挂载运行);e2e 揭露的 ldapjs CJS 导入问题已修
+
 ## 验收附录(T32)
 
 - [ ] 权限矩阵:owner/manager 邀请与软删除;editor 编辑;reader 只读+评论;无关用户 404/403 提示明确

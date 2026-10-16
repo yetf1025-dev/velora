@@ -16,6 +16,7 @@ import {
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
 import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
+import { broadcast } from "../lib/wsHub";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { docAssets, docCollaborators, documents, users } from "../schema";
 
@@ -271,6 +272,13 @@ docsRoute.put("/docs/:id/content", async (c) => {
       409,
     );
   }
+  // AD-02:提交成功 → 房间整篇广播(各端 ≤3s 刷新;提交者其他端靠 blockId 恢复选区)
+  broadcast(docId, {
+    t: "docUpdated",
+    version: nextVersion,
+    contentMd: validated.normalized,
+    by: { userId: user.id, displayName: user.displayName },
+  });
   return c.json({ version: nextVersion });
 });
 

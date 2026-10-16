@@ -20,3 +20,5 @@ export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/b
 export { CloudWsClient } from "./collab/wsClient";
 export type { WsClientDeps, LockInfo, LockHolder } from "./collab/wsClient";
 export { applyRemoteDocument } from "./collab/applyRemote";
+export { CollabLock, collabLockKey } from "./plugins/collabLock";
+export type { CollabLockState } from "./plugins/collabLock";

@@ -5,6 +5,7 @@
  * - 回声:by.userId===me 的 docUpdated 不回写;写盘前 notifySelfWriteStart 吸文件监听回声
  */
 import { applyRemoteDocument, CloudWsClient } from "@velora/editor-core";
+import type { Editor } from "@tiptap/core";
 import { useAppStore } from "../state/appStore";
 import { useCloudStore } from "../state/cloudStore";
 import { getCleanMarkdownForAi } from "../editor/editorController";
@@ -56,6 +57,15 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
       applyRemoteToEditor(contentMd);
       void writeRemoteToDisk(contentMd);
     },
+    onLockResult: (blockId, ok) => {
+      const editor = useAppStore.getState().cloudSyncTargetEditor;
+      if (!editor) return;
+      if (ok) editor.commands.markMyHold(blockId);
+    },
+    onLockState: (locks) => {
+      const editor = useAppStore.getState().cloudSyncTargetEditor;
+      editor?.commands.setCollabLockState(locks);
+    },
     onStatus: (status) => {
       useAppStore.setState({ cloudSyncStatus: status });
     },
@@ -70,6 +80,29 @@ export function stopCloudSync(): void {
   client = null;
   useCloudStore.getState().setCloudDoc(null);
   useAppStore.setState({ cloudSyncStatus: null });
+}
+
+let lastRequestedBlock: string | null = null;
+
+/** 选区进入新块时请求段落锁(幂等:同一块只发一次) */
+export function requestLockForCurrentBlock(editor: Editor): void {
+  if (!client) return;
+  const { state } = editor;
+  const from = state.selection.from;
+  let blockId: string | null = null;
+  state.doc.forEach((node, offset: number) => {
+    if (blockId === null && from > offset && from <= offset + node.nodeSize) {
+      blockId = (node.attrs.blockId as string | null) ?? null;
+    }
+  });
+  if (!blockId || blockId === lastRequestedBlock) return;
+  lastRequestedBlock = blockId;
+  client.lock(blockId);
+}
+
+/** 手动请求某块锁(设置面板等) */
+export function requestLockForBlock(blockId: string): void {
+  client?.lock(blockId);
 }
 
 /** 本地变更 → 2s 防抖推送(VeloraEditor onUpdate 非 programmatic 且已上云时调用) */

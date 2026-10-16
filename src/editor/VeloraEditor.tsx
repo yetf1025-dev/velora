@@ -18,7 +18,7 @@ import { Mermaid } from "./extensions/mermaid";
 import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "@velora/editor-core/extensions/htmlblock";
 import { IndentedCodeFix } from "@velora/editor-core/extensions/indentedCodeFix/IndentedCodeFix";
-import { BLOCK_ID_FILL_META } from "@velora/editor-core";
+import { BLOCK_ID_FILL_META, CollabLock } from "@velora/editor-core";
 import { scheduleLocalPush } from "../platform/cloudSyncBridge";
 import { useCloudStore } from "../state/cloudStore";
 import { BlockHandle } from "./BlockHandle";
@@ -223,6 +223,15 @@ export function VeloraEditor() {
       Html,
       HtmlBlockParser,
       IndentedCodeFix,
+      CollabLock.configure({
+        meUserId: useCloudStore.getState().me?.id,
+        onLockRequest: (blockId) => {
+          void (async () => {
+            const { requestLockForBlock } = await import("../platform/cloudSyncBridge");
+            requestLockForBlock(blockId);
+          })();
+        },
+      }),
       Mathematics,
       FormattingKeymap,
       SourceMarkers,
@@ -248,6 +257,13 @@ export function VeloraEditor() {
       scheduleAutoSave();
     },
     onSelectionUpdate: ({ editor }) => {
+      // 选区进入新块 → 请求该块段落锁(云端同步中)
+      if (useCloudStore.getState().cloudDoc) {
+        void (async () => {
+          const { requestLockForCurrentBlock } = await import("../platform/cloudSyncBridge");
+          requestLockForCurrentBlock(editor);
+        })();
+      }
       const { selection } = editor.state;
       // 选中块级节点 → 该节点;文本光标 → 光标所在的顶层块
       // Inspector 的源码面板对两者都生效(点击某行即可看到该行的 Markdown 源码)

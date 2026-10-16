@@ -461,7 +461,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:高|**依赖**:Task 9, Task 20, Task 21
 
-### Task 23: 双向同步(桌面)
+### Task 23: 双向同步(桌面)[x](桥接+冲突 UI;状态机测在 wsClient)
 
 **目标**:上云后:① 打开文档对比版本,落后拉取;② 本地保存/外部修改防抖 2s 推送(带 baseVersion);③ 收 ws docUpdated:他人改动写盘(notifySelfWriteStart 吸收回声)+ 编辑器刷新(保光标);④ 409 → 冲突对话框(用云端/保留本地二选一,选择后对齐版本);⑤ **断网/提交失败时未推送修改存 store.pendingEdits,网络恢复(ws 重连或 fetch 成功)后自动重试提交(FR-03-04)**
 

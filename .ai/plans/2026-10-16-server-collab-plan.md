@@ -513,7 +513,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 7: Web 端(apps/web)
 
-### Task 26: apps/web 骨架 + 登录页 + 路由
+### Task 26: apps/web 骨架 + 登录页 + 路由 [x]
 
 **目标**:Vite React SPA:登录页(LDAP/飞书)、文档列表页(我的/分享)、路由守卫(未登录→/login)
 
@@ -529,7 +529,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 6, Task 7, Task 10(测试以手动+后续 e2e 覆盖,组件逻辑复用已测 store 模式)
 
-### Task 27: Web 阅读页(md 完整渲染)
+### Task 27: Web 阅读页(md 完整渲染)[x]
 
 **目标**:/doc/:id 只读渲染:editor-core 只读编辑器(useEditor editable:false),Mermaid/SVG/公式全部走现有渲染路径;评论区只读展示
 
@@ -545,7 +545,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 10, Task 26
 
-### Task 28: Web 轻编辑 + 评论
+### Task 28: Web 轻编辑 + 评论 [x]
 
 **目标**:editor 角色进入编辑:段落锁(plugin 复用)+ 文本编辑 + 提交(乐观锁);选中评论(复用 Task 25 逻辑)
 
@@ -561,7 +561,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:高|**依赖**:Task 24, Task 25, Task 27
 
-### Task 29: Web 权限管理 + 导出入口
+### Task 29: Web 权限管理 + 导出入口 [x](M7 达成)
 
 **目标**:文档页「分享」面板:邀请(用户搜索+角色)、协作者列表改/移除、链接分享开关+复制、导出按钮(下载 zip)
 

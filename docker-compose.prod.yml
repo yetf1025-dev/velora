@@ -28,12 +28,12 @@ services:
     container_name: velora-api
     restart: unless-stopped
     env_file: /opt/velora/.env.prod
-    working_dir: /app/server
-    # 部署目录含源码与解引用后的 node_modules(纯 JS,无平台差异)
+    working_dir: /app/server-dist
+    # 部署产物:esbuild bundle(纯 JS 零依赖)
     volumes:
       - ./deploy/runtime:/app
       - velora-assets:/app/server/data/assets
-    command: ["./node_modules/.bin/tsx", "src/main.ts"]
+    command: ["node", "main.js"]
     depends_on:
       mariadb:
         condition: service_healthy
@@ -46,10 +46,10 @@ services:
     container_name: velora-migrate
     profiles: ["migrate"]
     env_file: /opt/velora/.env.prod
-    working_dir: /app/server
+    working_dir: /app/server-dist
     volumes:
       - ./deploy/runtime:/app
-    command: ["./node_modules/.bin/tsx", "src/scripts/migrate.ts"]
+    command: ["node", "migrate.js"]
     depends_on:
       mariadb:
         condition: service_healthy

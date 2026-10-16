@@ -1,7 +1,16 @@
+/**
+ * 启动入口:HTTP + WebSocket upgrade 挂载。测试用 startServer(port) 拿 server 实例。
+ */
 import { serve } from "@hono/node-server";
 import { app } from "./app";
+import { handleUpgrade } from "./routes/ws";
 
-const port = Number(process.env.PORT ?? 3000);
-serve({ fetch: app.fetch, port }, (info) => {
-  console.log(`velora server listening on http://localhost:${info.port}`);
-});
+export function startServer(port: number) {
+  const server = serve({ fetch: app.fetch, port });
+  server.on("upgrade", (req, socket, head) => {
+    void handleUpgrade(req, socket, head);
+  });
+  return server;
+}
+
+

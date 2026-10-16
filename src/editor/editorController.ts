@@ -502,11 +502,14 @@ export async function refreshFileTree(): Promise<void> {
   setFileTree(await readDirTree(projectRoot));
 }
 
-export async function saveFile(): Promise<void> {
+export async function saveFile(force = false): Promise<void> {
   if (!editorInstance) return;
   const markdown = editorInstance.getMarkdown();
   const { currentFilePath, setCurrentFile, setDirty, setExternalModified } =
     useAppStore.getState();
+  // 防覆盖闸门:非强制保存(自动保存)仅在「用户真实编辑过」(dirty)时执行。
+  // 防止编辑器内容被意外重置(如 HMR/异常载入欢迎页)后,自动保存把欢迎内容覆盖到用户文件。
+  if (!force && !useAppStore.getState().dirty) return;
   // 挂起监听重载:吸收本次写盘产生的 fs 回声,避免触发"外部修改"死循环
   notifySelfWriteStart();
   const savedPath = await saveMarkdownFile(currentFilePath, markdown);

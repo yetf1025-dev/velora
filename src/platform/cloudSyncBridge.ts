@@ -28,6 +28,11 @@ function applyRemoteToEditor(contentMd: string): void {
 async function writeRemoteToDisk(contentMd: string): Promise<void> {
   const filePath = useAppStore.getState().currentFilePath;
   if (!filePath) return;
+  // 本地有未推送修改时不被远端覆盖(用户手动处理冲突)
+  if (useAppStore.getState().dirty) {
+    console.warn("[cloudSync] 本地有未推送修改,跳过远端写盘(待冲突处理)");
+    return;
+  }
   notifySelfWriteStart();
   try {
     await writeTextFile(filePath, contentMd);

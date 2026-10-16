@@ -35,3 +35,7 @@ tests/compatibility/real-files.test.ts
 # 本地环境
 .env
 .env.local
+
+# velora server 运行时数据与环境
+server/.env
+server/data/

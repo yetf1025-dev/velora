@@ -147,7 +147,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 2: 服务端骨架与认证
 
-### Task 4: server 骨架 + 数据库 schema + migration
+### Task 4: server 骨架 + 数据库 schema + migration [~]
 
 **目标**:Hono 服务可启动;drizzle schema 五张表(users/documents/doc_collaborators/doc_assets/comments)+ 迁移可跑;测试基建(docker MariaDB :3307)就绪
 

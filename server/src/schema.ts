@@ -1,0 +1,113 @@
+/**
+ * Drizzle schema —— Velora 云端协同五张核心表。
+ *
+ * 约定:
+ * - md 正文存 documents.contentMd(MEDIUMTEXT,上限 16MB)
+ * - 软删除:documents.status = 'deleted'(查询一律过滤)
+ * - 协作权限四级:owner > manager > editor > reader(owner 同时在 collaborators 表)
+ * - 资产:磁盘存 server/data/assets/{assetId}/{filename},表存元数据与原路径映射
+ * - 评论为云端元数据(锚定 JSON),绝不写入 md 本体
+ */
+import { relations } from "drizzle-orm";
+import {
+  boolean,
+  int,
+  json,
+  mediumtext,
+  mysqlEnum,
+  mysqlTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  varchar,
+} from "drizzle-orm/mysql-core";
+
+export const users = mysqlTable("users", {
+  id: int("id").autoincrement().primaryKey(),
+  username: varchar("username", { length: 191 }).notNull(),
+  email: varchar("email", { length: 191 }).notNull(),
+  displayName: varchar("display_name", { length: 191 }).notNull(),
+  feishuOpenId: varchar("feishu_open_id", { length: 64 }),
+  feishuUserId: varchar("feishu_user_id", { length: 64 }),
+  avatarUrl: varchar("avatar_url", { length: 512 }),
+  ldapDn: varchar("ldap_dn", { length: 512 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+}, (t) => ({
+  usersUsernameUq: uniqueIndex("users_username_uq").on(t.username),
+  usersEmailUq: uniqueIndex("users_email_uq").on(t.email),
+  usersFeishuOpenIdUq: uniqueIndex("users_feishu_open_id_uq").on(t.feishuOpenId),
+}));
+
+export const documents = mysqlTable("documents", {
+  id: int("id").autoincrement().primaryKey(),
+  title: varchar("title", { length: 512 }).notNull(),
+  ownerId: int("owner_id")
+    .notNull()
+    .references(() => users.id),
+  contentMd: mediumtext("content_md").notNull(),
+  version: int("version").notNull().default(1),
+  status: mysqlEnum("status", ["active", "archived", "deleted"]).notNull().default("active"),
+  linkShare: mysqlEnum("link_share", ["none", "read"]).notNull().default("none"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+export const docCollaborators = mysqlTable("doc_collaborators", {
+  id: int("id").autoincrement().primaryKey(),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id),
+  role: mysqlEnum("role", ["owner", "manager", "editor", "reader"]).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  docUserUq: uniqueIndex("doc_collaborators_doc_user_uq").on(t.docId, t.userId),
+}));
+
+export const docAssets = mysqlTable("doc_assets", {
+  id: int("id").autoincrement().primaryKey(),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id),
+  assetId: varchar("asset_id", { length: 64 }).notNull(),
+  filename: varchar("filename", { length: 255 }).notNull(),
+  /** 本地文档中的原相对路径(导出时还原引用) */
+  srcPath: varchar("src_path", { length: 1024 }),
+  mime: varchar("mime", { length: 127 }).notNull().default("application/octet-stream"),
+  sizeInt: int("size_int").notNull().default(0),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  assetIdUq: uniqueIndex("doc_assets_asset_id_uq").on(t.assetId),
+}));
+
+export const comments = mysqlTable("comments", {
+  id: int("id").autoincrement().primaryKey(),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id),
+  body: text("body").notNull(),
+  /** 锚定:{ quote, prefix, suffix } 文本三元组(W3C Annotation 简化版) */
+  anchorJson: json("anchor_json").notNull(),
+  /** 文档更新后锚定文字无法命中 → 标记失效(不删除) */
+  mismatch: boolean("mismatch").notNull().default(false),
+  resolved: boolean("resolved").notNull().default(false),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const usersRelations = relations(users, ({ many }) => ({
+  ownedDocuments: many(documents),
+  collaborations: many(docCollaborators),
+}));
+
+export const documentsRelations = relations(documents, ({ one, many }) => ({
+  owner: one(users, { fields: [documents.ownerId], references: [users.id] }),
+  collaborators: many(docCollaborators),
+  assets: many(docAssets),
+  comments: many(comments),
+}));

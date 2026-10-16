@@ -297,7 +297,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 9, Task 10
 
-### Task 13: 协作者/权限/分享/软删除 API
+### Task 13: 协作者/权限/分享/软删除 API [x]
 
 **目标**:邀请(PUT/POST/DELETE /api/docs/:id/collaborators)、链接分享开关(PATCH share)、软删除(DELETE /api/docs/:id,置 status=deleted)
 
@@ -312,7 +312,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 10
 
-### Task 14: 用户搜索 API
+### Task 14: 用户搜索 API [x](全量 32/32,M4 REST 闭环达成)
 
 **目标**:GET /api/users/search?q= → 按用户名/显示名模糊匹配已注册用户(前 20 条,含 feishuBound 标记),供邀请选人
 

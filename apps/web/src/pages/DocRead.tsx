@@ -36,10 +36,46 @@ export function DocReadPage({ docId, navigate }: { docId: number; navigate: (to:
     void Promise.all([
       import("@velora/editor-core/markdown"),
       import("@tiptap/html"),
+      import("mermaid"),
+      import("katex"),
     ])
-      .then(([{ parseMarkdownStandalone }, { generateHTML }]) => {
+      .then(async ([{ parseMarkdownStandalone }, { generateHTML }, mermaidMod, katexMod]) => {
         const html = generateHTML(parseMarkdownStandalone(doc.contentMd) as never, veloraBaseExtensions());
-        if (!cancelled) setHtml(html);
+        if (cancelled) return;
+        setHtml(html);
+        // DOM 就绪后:代码高亮 / Mermaid(data-source)/ KaTeX(data-latex)
+        requestAnimationFrame(async () => {
+          if (cancelled) return;
+          document.querySelectorAll(".w-article pre code").forEach((el) => {
+            try {
+              (window as unknown as { hljs?: { highlightElement: (el: Element) => void } }).hljs?.highlightElement(el);
+            } catch { /* 高亮失败不影响内容 */ }
+          });
+          try {
+            const mermaid = (mermaidMod as unknown as { default: { initialize: (o: unknown) => void; render: (id: string, src: string) => Promise<{ svg: string }> } }).default;
+            mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose" });
+            const nodes = document.querySelectorAll<HTMLElement>(".w-article [data-type='mermaid'][data-source]");
+            let i = 0;
+            for (const el of nodes) {
+              const src = el.getAttribute("data-source") ?? "";
+              const { svg } = await mermaid.render(`mmd-web-${i++}`, src);
+              el.innerHTML = svg;
+            }
+          } catch (e) {
+            console.warn("mermaid 渲染失败:", e instanceof Error ? e.message : e);
+          }
+          try {
+            const katex = (katexMod as unknown as { default: { renderToString: (s: string, o?: unknown) => string } }).default;
+            document.querySelectorAll<HTMLElement>(".w-article [data-latex]").forEach((el) => {
+              el.innerHTML = katex.renderToString(el.getAttribute("data-latex") ?? "", {
+                displayMode: el.tagName === "DIV",
+                throwOnError: false,
+              });
+            });
+          } catch (e) {
+            console.warn("katex 渲染失败:", e instanceof Error ? e.message : e);
+          }
+        });
       })
       .catch((e) => {
         if (!cancelled) setErr({ code: 500, message: e instanceof Error ? e.message : String(e) });

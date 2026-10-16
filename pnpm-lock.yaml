@@ -150,6 +150,12 @@ importers:
       '@velora/editor-core':
         specifier: workspace:*
         version: link:../../packages/editor-core
+      katex:
+        specifier: ^0.17.0
+        version: 0.17.0
+      mermaid:
+        specifier: ^11.16.1
+        version: 11.16.1
       react:
         specifier: ^19.1.0
         version: 19.2.8

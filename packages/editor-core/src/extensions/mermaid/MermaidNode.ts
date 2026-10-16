@@ -49,8 +49,9 @@ export const MermaidNode = Node.create({
     return [{ tag: 'div[data-type="mermaid"]' }];
   },
 
-  renderHTML() {
-    return ["div", { "data-type": "mermaid" }];
+  renderHTML({ node }) {
+    // 纯 HTML 消费方(Web 阅读/导出)靠 data-source 取图源;桌面走 NodeView 不经此
+    return ["div", { "data-type": "mermaid", "data-source": (node.attrs.source as string) ?? "" }];
   },
 
   addCommands() {

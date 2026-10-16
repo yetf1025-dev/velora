@@ -1,9 +1,8 @@
-# Velora server(api):node 24 + tsx 运行 TS 源码(内部工具,免构建产物)
-FROM node:24-alpine
+# Velora server(api):node slim + pnpm(内网用 npmmirror)
+FROM node:22-slim
 WORKDIR /app
+RUN corepack enable && npm config set registry https://registry.npmmirror.com
 
-# pnpm workspace:复制 workspace 清单与包源码
-RUN corepack enable
 COPY pnpm-workspace.yaml package.json pnpm-lock.yaml ./
 COPY server/package.json ./server/
 COPY packages/editor-core/package.json ./packages/editor-core/

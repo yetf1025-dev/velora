@@ -24,10 +24,13 @@ export function authenticateLdap(username: string, password: string): Promise<Ld
     };
     const fail = (): void => finish(null);
 
+    // AD 环境用 sAMAccountName(配置化:LDAP_SEARCH_FILTER,含 {username} 占位)
+    const filterTemplate = process.env.LDAP_SEARCH_FILTER ?? "(sAMAccountName={username})";
+    const escaped = username.replace(/[\\*()\0]/g, (c) => `\\${c.charCodeAt(0).toString(16).padStart(2, "0")}`);
     const searchOpts = {
-      filter: `(uid=${username})`,
+      filter: filterTemplate.replace("{username}", escaped),
       scope: "sub" as const,
-      attributes: ["uid", "cn", "mail"],
+      attributes: ["cn", "mail"],
     };
 
     client.search(process.env.LDAP_SEARCH_BASE ?? "", searchOpts, (err, res) => {

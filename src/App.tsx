@@ -25,6 +25,8 @@ import {
 } from "./editor/editorController";
 import { useAppStore } from "./state/appStore";
 import { ConflictDialog } from "./components/cloud/ConflictDialog";
+import { AddCommentDialog, CommentSidebar } from "./components/cloud/Comments";
+import { useCloudStore } from "./state/cloudStore";
 import { useGitStore } from "./state/gitStore";
 import { matchShortcut } from "./settings/shortcutService";
 import { setupNativeMenu } from "./platform/nativeMenu";
@@ -225,6 +227,8 @@ export default function App() {
         onOpenChange={(open) => useAppStore.getState().setSettingsOpen(open)}
       />
         <ConflictDialog />
+        <AddCommentDialog />
+        <CloudCommentSidebar />
       <PrintDialog
         open={printOpen}
         onOpenChange={(open) => useAppStore.getState().setPrintDialogOpen(open)}
@@ -262,6 +266,18 @@ export default function App() {
         }}
         onClose={() => setRecovery(null)}
       />
+    </div>
+  );
+}
+
+
+/** 云端文档同步中的评论浮层(右下角) */
+function CloudCommentSidebar(): React.ReactElement | null {
+  const cloudDoc = useCloudStore((s) => s.cloudDoc);
+  if (!cloudDoc) return null;
+  return (
+    <div className="fixed bottom-8 right-4 z-40 max-h-[50vh] w-72 overflow-auto rounded-md border bg-white shadow-lg dark:bg-zinc-900">
+      <CommentSidebar />
     </div>
   );
 }

@@ -40,6 +40,14 @@ interface CloudState {
   /** 版本冲突待处理(ConflictDialog 消费) */
   conflict: { docId: number; cloudVersion: number; cloudMd: string } | null;
 
+  /** 当前云端文档的评论列表 */
+  comments: import("../platform/commentBridge").CommentItem[];
+  setComments: (list: import("../platform/commentBridge").CommentItem[]) => void;
+  addCommentLocal: (c: import("../platform/commentBridge").CommentItem) => void;
+  /** 添加评论对话框(菜单触发,编辑器实例携带) */
+  addCommentOpen: boolean;
+  addCommentEditor: import("@tiptap/core").Editor | null;
+
   svc: CloudService;
 
   /** 探测登录态(启动/切换服务器后调用) */
@@ -81,6 +89,11 @@ export const useCloudStore = create<CloudState>()(
           if (cd && v > cd.version) set({ cloudDoc: { docId: cd.docId, version: v } });
         },
         conflict: null,
+        comments: [],
+        setComments: (list) => set({ comments: list }),
+        addCommentLocal: (c) => set({ comments: [...get().comments, c] }),
+        addCommentOpen: false,
+        addCommentEditor: null,
 
         svc: svcFor(""),
 

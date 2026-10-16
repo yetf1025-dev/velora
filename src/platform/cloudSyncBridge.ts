@@ -57,6 +57,23 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
       applyRemoteToEditor(contentMd);
       void writeRemoteToDisk(contentMd);
     },
+    onCommentAdded: (comment) => {
+      useCloudStore.getState().addCommentLocal(
+        comment as unknown as import("../platform/commentBridge").CommentItem,
+      );
+    },
+    onCommentsInvalidated: () => {
+      // 锚点失效广播 → 重拉评论(mismatch 标记在服务端已更新)
+      const { docId } = useCloudStore.getState().cloudDoc ?? {};
+      if (!docId) return;
+      void useCloudStore
+        .getState()
+        .svc.request<{ comments: import("../platform/commentBridge").CommentItem[] }>(
+          `/api/docs/${docId}/comments`,
+        )
+        .then((r) => useCloudStore.getState().setComments(r.comments))
+        .catch(() => {});
+    },
     onLockResult: (blockId, ok) => {
       const editor = useAppStore.getState().cloudSyncTargetEditor;
       if (!editor) return;

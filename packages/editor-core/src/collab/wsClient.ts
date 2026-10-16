@@ -19,6 +19,7 @@ export type WsClientDeps = {
   onLockState?: (locks: LockInfo[]) => void;
   onLockResult?: (blockId: string, ok: boolean, holder?: LockHolder) => void;
   onCommentsInvalidated?: () => void;
+  onCommentAdded?: (comment: Record<string, unknown>) => void;
   onStatus?: (status: "connecting" | "open" | "closed") => void;
   /** 重连基 delay(ms),默认 1000 */
   reconnectBaseMs?: number;
@@ -74,6 +75,9 @@ export class CloudWsClient {
           break;
         case "commentsInvalidated":
           this.deps.onCommentsInvalidated?.();
+          break;
+        case "commentAdded":
+          this.deps.onCommentAdded?.(msg.comment as Record<string, unknown>);
           break;
         default:
           break;

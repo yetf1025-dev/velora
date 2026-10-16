@@ -88,7 +88,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中(根因未知,需调试)|**依赖**:无
 
-### Task 1: workspace 地基 + editor-core 抽包 spike [~]
+### Task 1: workspace 地基 + editor-core 抽包 spike [x](commit df6d5e6,M1 达成:全量 291/291 + tsc PASS)
 
 **目标**:pnpm workspace 生效;产出 `packages/editor-core` 依赖边界盘点报告,确定可迁移文件清单
 
@@ -108,7 +108,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 1: editor-core 抽包(ADR-003 落地)
 
-### Task 2: 迁移编辑内核到 packages/editor-core
+### Task 2: 迁移编辑内核到 packages/editor-core [~]
 
 **目标**:`src/editor` 中无平台依赖的编辑内核(extensions + 序列化 + editorController + VeloraEditor)迁入 `packages/editor-core/src`,桌面端经 alias 引用,全部测试通过
 

@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 function createEditor(markdown: string): Editor {
   return new Editor({

@@ -4,7 +4,7 @@ import {
   ellipseIntersection,
   rectIntersection,
   shapeIntersection,
-} from "../../src/editor/extensions/svg/shapeIntersection";
+} from "@velora/editor-core/extensions/svg/shapeIntersection";
 
 const box = { cx: 100, cy: 100, hw: 50, hh: 30 };
 

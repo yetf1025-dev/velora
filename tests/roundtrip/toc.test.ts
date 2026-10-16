@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 function createEditor(markdown: string): Editor {
   return new Editor({

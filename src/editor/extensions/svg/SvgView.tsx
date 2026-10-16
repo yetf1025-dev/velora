@@ -5,7 +5,7 @@ import { AlertTriangle, Code, ZoomIn } from "lucide-react";
 import { readTextFile, writeTextFile } from "../../../platform/fileService";
 import { resolveRelative } from "../../../platform/assetPath";
 import { useAppStore } from "../../../state/appStore";
-import { useSvgRefreshStore } from "./svgRefresh";
+import { useSvgRefreshStore } from "@velora/editor-core/extensions/svg/svgRefresh";
 
 /**
  * SVG NodeView:专用渲染容器,与文档排版 CSS 隔离。

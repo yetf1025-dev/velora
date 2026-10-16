@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { MermaidNode } from "../../src/editor/extensions/mermaid/MermaidNode";
+import { MermaidNode } from "@velora/editor-core/extensions/mermaid/MermaidNode";
 
 function createEditor(markdown: string): Editor {
   return new Editor({

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { Markdown } from "@tiptap/markdown";
-import { SvgBlockParser, SvgNode } from "../../src/editor/extensions/svg/SvgNode";
+import { SvgBlockParser, SvgNode } from "@velora/editor-core/extensions/svg/SvgNode";
 
 function createEditor(markdown: string): Editor {
   return new Editor({

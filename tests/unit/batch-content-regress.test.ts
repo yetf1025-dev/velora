@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 function roundtrip(md: string): string {
   const e = new Editor({

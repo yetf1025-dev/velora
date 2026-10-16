@@ -6,7 +6,7 @@ import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 const DIR = join(import.meta.dirname, "../fixtures/real-docs");
 

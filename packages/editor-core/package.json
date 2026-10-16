@@ -7,7 +7,8 @@
   "types": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
-    "./markdown": "./src/markdown.ts"
+    "./markdown": "./src/markdown.ts",
+    "./*": "./src/*"
   },
   "dependencies": {
     "@tiptap/core": "^3.32.0",
@@ -17,6 +18,8 @@
     "@tiptap/extension-table": "^3.32.0",
     "@tiptap/markdown": "^3.32.0",
     "@tiptap/pm": "^3.32.0",
-    "@tiptap/starter-kit": "^3.32.0"
+    "@tiptap/starter-kit": "^3.32.0",
+    "marked": "^18.0.9",
+    "zustand": "^5.0.14"
   }
 }

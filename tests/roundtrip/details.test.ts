@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 const DETAILS_MD = `<details>
 <summary>部署步骤</summary>

@@ -3,11 +3,11 @@ import {
   hasUnrecognizedHtmlTag,
   isEscapedHtmlBlock,
   decodeEscapedHtml,
-} from "../../src/editor/extensions/htmlblock/HtmlNode";
+} from "@velora/editor-core/extensions/htmlblock/HtmlNode";
 import {
   sanitizeHtmlFragment,
   resolveRenderableHtml,
-} from "../../src/editor/extensions/htmlblock/HtmlBlockView";
+} from "@velora/editor-core/extensions/htmlblock/HtmlBlockView";
 
 /** tokenizer 预判:含 schema 外标签的 HTML 才需要 htmlBlock fallback */
 describe("hasUnrecognizedHtmlTag", () => {

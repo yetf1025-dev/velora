@@ -6,7 +6,7 @@
  */
 import { generateHTML } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
-import { veloraBaseExtensions } from "../editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 import { resolveRelative } from "../platform/assetPath";
 import { renderDiagram } from "../diagram/engine";
 import { resolveThemeId } from "../diagram/themes";

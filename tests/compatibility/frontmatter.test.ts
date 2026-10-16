@@ -1,7 +1,7 @@
 /** frontmatter 回归:长 frontmatter 不卡死 + 语义与旧版一致 */
 import { describe, expect, it } from "vitest";
 import { Editor } from "@tiptap/core";
-import { veloraBaseExtensions } from "../../src/editor/extensions";
+import { veloraBaseExtensions } from "@velora/editor-core";
 
 function createEditor(markdown: string) {
   return new Editor({

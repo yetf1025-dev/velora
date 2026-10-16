@@ -8,7 +8,7 @@ import { aiMermaidToSvg } from "../ai/aiService";
 import { exportTextFile, readTextFile } from "../platform/fileService";
 import { useAppStore } from "../state/appStore";
 import { useAiChatStore } from "../ai/aiChatStore";
-import { useSvgRefreshStore } from "../editor/extensions/svg/svgRefresh";
+import { useSvgRefreshStore } from "@velora/editor-core/extensions/svg/svgRefresh";
 import { resolveRelative } from "../platform/assetPath";
 
 /**

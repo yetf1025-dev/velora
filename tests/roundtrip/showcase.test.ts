@@ -14,12 +14,12 @@ import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Mathematics } from "@tiptap/extension-mathematics";
-import { DetailsNode } from "../../src/editor/extensions/details/DetailsNode";
-import { MermaidNode } from "../../src/editor/extensions/mermaid/MermaidNode";
+import { DetailsNode } from "@velora/editor-core/extensions/details/DetailsNode";
+import { MermaidNode } from "@velora/editor-core/extensions/mermaid/MermaidNode";
 import {
   SvgBlockParser,
   SvgNode,
-} from "../../src/editor/extensions/svg/SvgNode";
+} from "@velora/editor-core/extensions/svg/SvgNode";
 
 function createEditor(markdown: string): Editor {
   return new Editor({

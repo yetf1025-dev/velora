@@ -5,9 +5,9 @@ import { getEditor } from "../editor/editorController";
 import { aiOnSvg } from "../ai/aiService";
 import { usePendingAiStore } from "../ai/pendingAiStore";
 import { useAppStore } from "../state/appStore";
-import { useSvgRefreshStore } from "../editor/extensions/svg/svgRefresh";
+import { useSvgRefreshStore } from "@velora/editor-core/extensions/svg/svgRefresh";
 import { resolveRelative } from "../platform/assetPath";
-import { SvgCanvasEditor } from "../editor/extensions/svg/SvgCanvasEditor";
+import { SvgCanvasEditor } from "@velora/editor-core/extensions/svg/SvgCanvasEditor";
 
 /** SVG Inspector:选中 SVG 节点时的上下文面板(导出 + AI 修改源码) */
 export function SvgInspector({ pos }: { pos: number }) {

@@ -33,6 +33,13 @@ interface CloudState {
   uploading: boolean;
   uploadMessage: string | null;
 
+  /** 当前编辑中的云端文档(上云后绑定) */
+  cloudDoc: { docId: number; version: number } | null;
+  setCloudDoc: (v: { docId: number; version: number } | null) => void;
+  bumpVersion: (v: number) => void;
+  /** 版本冲突待处理(ConflictDialog 消费) */
+  conflict: { docId: number; cloudVersion: number; cloudMd: string } | null;
+
   svc: CloudService;
 
   /** 探测登录态(启动/切换服务器后调用) */
@@ -67,6 +74,13 @@ export const useCloudStore = create<CloudState>()(
         sharedDocs: [],
         uploading: false,
         uploadMessage: null,
+        cloudDoc: null,
+        setCloudDoc: (v) => set({ cloudDoc: v }),
+        bumpVersion: (v) => {
+          const cd = get().cloudDoc;
+          if (cd && v > cd.version) set({ cloudDoc: { docId: cd.docId, version: v } });
+        },
+        conflict: null,
 
         svc: svcFor(""),
 

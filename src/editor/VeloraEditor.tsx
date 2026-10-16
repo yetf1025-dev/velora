@@ -19,6 +19,8 @@ import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "@velora/editor-core/extensions/htmlblock";
 import { IndentedCodeFix } from "@velora/editor-core/extensions/indentedCodeFix/IndentedCodeFix";
 import { BLOCK_ID_FILL_META } from "@velora/editor-core";
+import { scheduleLocalPush } from "../platform/cloudSyncBridge";
+import { useCloudStore } from "../state/cloudStore";
 import { BlockHandle } from "./BlockHandle";
 import { SelectionAIToolbar } from "./SelectionAIToolbar";
 import { isProgrammaticUpdate, registerEditor, scheduleAutoSave } from "./editorController";
@@ -240,6 +242,8 @@ export function VeloraEditor() {
       }
       // 程序化 setContent(打开/切换文件)不标脏、不触发自动保存
       if (isProgrammaticUpdate()) return;
+      // 已上云文档:本地变更防抖推送云端
+      if (useCloudStore.getState().cloudDoc) scheduleLocalPush();
       setDirty(true);
       scheduleAutoSave();
     },
@@ -268,6 +272,14 @@ export function VeloraEditor() {
       }
     },
   });
+  // 云端同步:注册远端应用目标(applyRemote 作用于本编辑器实例)
+  useEffect(() => {
+    useAppStore.setState({ cloudSyncTargetEditor: editor ?? null });
+    return () => {
+      useAppStore.setState({ cloudSyncTargetEditor: null });
+    };
+  }, [editor]);
+
 
   useEffect(() => {
     registerEditor(editor);

@@ -24,6 +24,7 @@ import {
   switchEditMode,
 } from "./editor/editorController";
 import { useAppStore } from "./state/appStore";
+import { ConflictDialog } from "./components/cloud/ConflictDialog";
 import { useGitStore } from "./state/gitStore";
 import { matchShortcut } from "./settings/shortcutService";
 import { setupNativeMenu } from "./platform/nativeMenu";
@@ -223,6 +224,7 @@ export default function App() {
         open={settingsOpen}
         onOpenChange={(open) => useAppStore.getState().setSettingsOpen(open)}
       />
+        <ConflictDialog />
       <PrintDialog
         open={printOpen}
         onOpenChange={(open) => useAppStore.getState().setPrintDialogOpen(open)}

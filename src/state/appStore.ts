@@ -15,6 +15,10 @@ export interface FileNode {
 }
 
 interface AppState {
+  /** 云端同步 ws 状态(open/closed/connecting;null=未同步) */
+  cloudSyncStatus: "open" | "closed" | "connecting" | null;
+  /** 云端同步远端应用的目标编辑器实例(由 VeloraEditor 注册) */
+  cloudSyncTargetEditor: import("@tiptap/core").Editor | null;
   theme: Theme;
   editMode: EditMode;
   /** 当前文档状态(Step 1 接入真实文档) */
@@ -72,6 +76,8 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
+  cloudSyncStatus: null,
+  cloudSyncTargetEditor: null,
   theme: "light",
   editMode: "visual",
   currentFilePath: null,

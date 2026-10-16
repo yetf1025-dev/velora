@@ -128,7 +128,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:高(面广但机械)|**依赖**:Task 0, Task 1
 
-### Task 3: editor-core 新增顶层块 id plugin(AD-03 前置)[~]
+### Task 3: editor-core 新增顶层块 id plugin(AD-03 前置)[x](commit 见 git log;M2 达成:editor-core 独立 4/4 + 桌面 291/291 + build)
 
 **目标**:ProseMirror plugin 为每个顶层块生成会话内稳定 id,序列化后 md 字节不变
 

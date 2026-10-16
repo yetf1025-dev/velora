@@ -444,7 +444,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 7, Task 20
 
-### Task 22: 一键上云(含资产打包上传)
+### Task 22: 一键上云(含资产打包上传)[x](编排+UI 接线;进度对话框以状态栏消息替代)
 
 **目标**:文件菜单/右键「同步上云」:收集文档+本地相对路径资产 → POST assets → POST docs(改写后正文)→ 本地标记 cloudDocId/version;进度与失败重试
 

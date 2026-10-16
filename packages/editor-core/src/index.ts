@@ -17,3 +17,6 @@ export { SvgCanvasEditor } from "./extensions/svg/SvgCanvasEditor";
 export { HtmlBlock, HtmlBlockParser } from "./extensions/htmlblock/HtmlNode";
 export { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
 export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/blockId";
+export { CloudWsClient } from "./collab/wsClient";
+export type { WsClientDeps, LockInfo, LockHolder } from "./collab/wsClient";
+export { applyRemoteDocument } from "./collab/applyRemote";

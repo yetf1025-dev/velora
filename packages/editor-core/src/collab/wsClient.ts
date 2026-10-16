@@ -1,0 +1,170 @@
+/**
+ * 环境无关的云端协同 ws 客户端(AD-02/AD-06 客户端侧):
+ * - 连接 /api/ws?docId=N(cookie 由浏览器/WebView 握手自动携带)
+ * - 心跳保活(10s)、断线指数退避重连(1s→10s)
+ * - 段落锁请求(lock/unlock)与 lockOk/lockBusy/lockState 分发
+ * - docUpdated 回调 + 提交管道(submit 依赖注入):失败进 pendingEdits,重连后自动重试
+ * 环境无关:仅依赖标准 WebSocket 与注入的提交函数,桌面/Web 共用。
+ */
+export type LockHolder = { userId: number; displayName: string; color: string };
+export type LockInfo = { blockId: string; userId: number; displayName: string; color: string };
+
+export type WsClientDeps = {
+  url: string;
+  /** 乐观锁提交;resolve version=成功;reject 带 payload=冲突等 */
+  submit: (baseVersion: number, contentMd: string) => Promise<number>;
+  getLocalMd: () => string;
+  getLocalVersion: () => number;
+  onDocUpdated: (contentMd: string, version: number, by: { userId: number; displayName: string }) => void;
+  onLockState?: (locks: LockInfo[]) => void;
+  onLockResult?: (blockId: string, ok: boolean, holder?: LockHolder) => void;
+  onCommentsInvalidated?: () => void;
+  onStatus?: (status: "connecting" | "open" | "closed") => void;
+  /** 重连基 delay(ms),默认 1000 */
+  reconnectBaseMs?: number;
+};
+
+type PendingEdit = { contentMd: string; baseVersion: number };
+
+export class CloudWsClient {
+  private ws: WebSocket | null = null;
+  private hbTimer: ReturnType<typeof setInterval> | null = null;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private attempts = 0;
+  private closedByUser = false;
+  private pending: PendingEdit | null = null;
+
+  constructor(private deps: WsClientDeps) {}
+
+  connect(): void {
+    this.closedByUser = false;
+    this.deps.onStatus?.("connecting");
+    const ws = new WebSocket(this.deps.url);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.attempts = 0;
+      this.deps.onStatus?.("open");
+      this.startHeartbeat();
+      // 重连成功:重试挂起的本地修改(带最新内容)
+      void this.flushPending();
+    };
+    ws.onmessage = (ev) => {
+      let msg: { t: string; [k: string]: unknown };
+      try {
+        msg = JSON.parse(String(ev.data)) as { t: string; [k: string]: unknown };
+      } catch {
+        return;
+      }
+      switch (msg.t) {
+        case "docUpdated":
+          this.deps.onDocUpdated(
+            String(msg.contentMd),
+            Number(msg.version),
+            msg.by as { userId: number; displayName: string },
+          );
+          break;
+        case "lockState":
+          this.deps.onLockState?.(msg.locks as LockInfo[]);
+          break;
+        case "lockOk":
+          this.deps.onLockResult?.(String(msg.blockId), true);
+          break;
+        case "lockBusy":
+          this.deps.onLockResult?.(String(msg.blockId), false, msg.holder as LockHolder);
+          break;
+        case "commentsInvalidated":
+          this.deps.onCommentsInvalidated?.();
+          break;
+        default:
+          break;
+      }
+    };
+    ws.onclose = () => {
+      this.stopHeartbeat();
+      this.deps.onStatus?.("closed");
+      if (!this.closedByUser) this.scheduleReconnect();
+    };
+    ws.onerror = () => {
+      /* close 会跟 */
+    };
+  }
+
+  close(): void {
+    this.closedByUser = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    this.stopHeartbeat();
+    this.ws?.close();
+    this.ws = null;
+  }
+
+  private startHeartbeat(): void {
+    this.stopHeartbeat();
+    this.hbTimer = setInterval(() => this.send({ t: "hb" }), 10_000);
+  }
+
+  private stopHeartbeat(): void {
+    if (this.hbTimer) clearInterval(this.hbTimer);
+    this.hbTimer = null;
+  }
+
+  private scheduleReconnect(): void {
+    if (this.closedByUser || this.retryTimer) return;
+    const base = this.deps.reconnectBaseMs ?? 1000;
+    const delay = Math.min(base * 2 ** this.attempts, 10_000);
+    this.attempts += 1;
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      this.connect();
+    }, delay);
+  }
+
+  private send(msg: object): void {
+    if (this.ws && this.ws.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(msg));
+  }
+
+  lock(blockId: string): void {
+    this.send({ t: "lock", blockId });
+  }
+
+  unlock(blockId: string): void {
+    this.send({ t: "unlock", blockId });
+  }
+
+  get pendingEdit(): PendingEdit | null {
+    return this.pending;
+  }
+
+  /** 乐观锁提交:失败(网络)入 pending;409 抛给调用方(冲突处理);成功清 pending */
+  async submitCurrent(): Promise<number> {
+    const base = this.deps.getLocalVersion();
+    const md = this.deps.getLocalMd();
+    try {
+      const version = await this.deps.submit(base, md);
+      this.pending = null;
+      return version;
+    } catch (e) {
+      const err = e as { code?: string };
+      if (err?.code === "VERSION_CONFLICT") throw e; // 冲突由调用方处理(用户选择)
+      this.pending = { contentMd: md, baseVersion: base }; // 网络/服务器错 → 待重试
+      throw e;
+    }
+  }
+
+  /** 重连后/恢复网络:重试挂起修改(带最新内容,旧 baseVersion 丢弃) */
+  private async flushPending(): Promise<void> {
+    if (!this.pending) return;
+    const { getLocalMd, getLocalVersion, submit } = this.deps;
+    try {
+      await submit(getLocalVersion(), getLocalMd());
+      this.pending = null;
+    } catch (e) {
+      const err = e as { code?: string };
+      if (err?.code === "VERSION_CONFLICT") {
+        // 冲突留待用户处理;不再自动重试
+        this.pending = null;
+        throw e;
+      }
+      // 仍失败:保持 pending,等下次重连
+    }
+  }
+}

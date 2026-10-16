@@ -411,7 +411,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 6: 桌面端集成
 
-### Task 20: cloudService(platform 层)+ cloudStore
+### Task 20: cloudService(platform 层)+ cloudStore [x]
 
 **目标**:桌面端 HTTP/ws 客户端封装(复用 Rust `http_request`?否——session cookie 需 WebView fetch 保持;浏览器/WebView 内 fetch 即可,Tauri WebView 同源策略对 http api 用 CORS 允许)+ zustand cloudStore(登录态/文档列表/同步状态/ws 连接)
 
@@ -427,7 +427,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 5(有 /api/me 可联调)
 
-### Task 21: 登录 UI + 服务器配置
+### Task 21: 登录 UI + 服务器配置 [x](设置面板云端 tab;绑定引导归 T26 Web)
 
 **目标**:设置页新增「云端」区(服务器地址)+ 登录对话框(LDAP 表单 / 飞书跳转)+ 绑定引导页(未关联身份时)
 

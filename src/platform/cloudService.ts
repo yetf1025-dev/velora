@@ -102,6 +102,12 @@ export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fe
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(title ? { contentMd, title } : { contentMd }),
       }),
+    /** multipart 一步上云(assets 随传;勿设 content-type,由 fetch 生成 boundary) */
+    uploadDoc: (form: FormData) =>
+      request<{ id: number; version: number; title: string }>("/api/docs", {
+        method: "POST",
+        body: form,
+      }),
     updateContent: (id: number, baseVersion: number, contentMd: string) =>
       request<{ version: number }>(`/api/docs/${id}/content`, {
         method: "PUT",

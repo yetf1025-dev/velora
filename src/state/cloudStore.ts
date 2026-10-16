@@ -29,6 +29,10 @@ interface CloudState {
   myDocs: CloudDocSummary[];
   sharedDocs: CloudDocSummary[];
 
+  /** 上云进行中提示 */
+  uploading: boolean;
+  uploadMessage: string | null;
+
   svc: CloudService;
 
   /** 探测登录态(启动/切换服务器后调用) */
@@ -36,6 +40,10 @@ interface CloudState {
   loginLdap: (username: string, password: string) => Promise<void>;
   logoutLocal: () => void;
   refreshLists: () => Promise<void>;
+  /** 一键上云当前文档(编辑器实例由调用方注入,避免 state←editor 循环) */
+  uploadCurrentDoc: (doc: { md: string; json: import("@tiptap/core").JSONContent; filePath: string | null }) => Promise<
+    { id: number } | { error: string }
+  >;
 }
 
 export const useCloudStore = create<CloudState>()(
@@ -57,6 +65,8 @@ export const useCloudStore = create<CloudState>()(
 
         myDocs: [],
         sharedDocs: [],
+        uploading: false,
+        uploadMessage: null,
 
         svc: svcFor(""),
 
@@ -97,6 +107,28 @@ export const useCloudStore = create<CloudState>()(
             set({ myDocs: mine.docs, sharedDocs: shared.docs });
           } catch {
             // 列表刷新失败不改变登录态(下次操作重试)
+          }
+        },
+
+        uploadCurrentDoc: async ({ md, json, filePath }) => {
+          if (get().status !== "authed") return { error: "未登录云端" };
+          if (!filePath) return { error: "文档尚未保存到本地,请先保存再上云" };
+          set({ uploading: true, uploadMessage: "收集资产…" });
+          try {
+            const { collectLocalAssets, buildUploadForm } = await import("../platform/cloudSync");
+            const { files, skipped } = await collectLocalAssets(json, filePath);
+            set({ uploadMessage: files.length > 0 ? `上传 ${files.length} 个资产…` : "上传文档…" });
+            const form = buildUploadForm(md, files);
+            const created = await get().svc.uploadDoc(form);
+            set({ uploading: false, uploadMessage: null });
+            void get().refreshLists();
+            if (skipped.length > 0) {
+              set({ uploadMessage: `已上云,但 ${skipped.length} 个资产读取失败未上传` });
+            }
+            return { id: created.id };
+          } catch (e) {
+            set({ uploading: false, uploadMessage: e instanceof Error ? e.message : String(e) });
+            return { error: e instanceof Error ? e.message : String(e) };
           }
         },
       };

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Tabs from "@radix-ui/react-tabs";
 import { X } from "lucide-react";
@@ -418,8 +418,15 @@ function CloudTab() {
   const [busy, setBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
+  // 恢复过服务器地址但还没探测过 → 自动连接一次(否则按钮全禁死)
+  useEffect(() => {
+    if (serverUrl && status === "unconfigured") void useCloudStore.getState().probe();
+  }, [serverUrl, status]);
+
   const dirty = draftUrl.trim() !== serverUrl;
-  const canSubmit = serverUrl !== "" && status === "unauthed" && username && password && !busy;
+  // 连接:地址有变化,或需要重连(未探测/出错)
+  const connectDisabled = !dirty && status !== "unconfigured" && status !== "error";
+  const loginReady = serverUrl !== "" && (status === "unauthed" || status === "error") && username && password && !busy;
 
   return (
     <div className="flex flex-col gap-3 pt-2 text-xs">
@@ -434,10 +441,10 @@ function CloudTab() {
           />
           <button
             className="vl-btn"
-            disabled={!dirty}
+            disabled={connectDisabled}
             onClick={() => setServerUrl(draftUrl.trim())}
           >
-            连接
+            {status === "checking" ? "连接中…" : "连接"}
           </button>
         </div>
       </label>
@@ -470,7 +477,7 @@ function CloudTab() {
           {loginError ? <div className="text-red-500">{loginError}</div> : null}
           <button
             className="vl-btn"
-            disabled={!canSubmit}
+            disabled={!loginReady}
             onClick={async () => {
               setBusy(true);
               setLoginError(null);

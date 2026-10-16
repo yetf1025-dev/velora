@@ -330,7 +330,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 4: ws 协同(锁/presence/整篇广播)
 
-### Task 15: ws 接入 + 房间管理
+### Task 15: ws 接入 + 房间管理 [x]
 
 **目标**:`ws` noServer 挂 node http server,路径 /api/ws?docId=,cookie 鉴权 + perm 校验;join/leave 房间;断连清理
 
@@ -346,7 +346,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 13(perm)
 
-### Task 16: 段落锁协议(AD-06)
+### Task 16: 段落锁协议(AD-06)[x]
 
 **目标**:client `{t:'lock', blockId}` → 服务端内存锁表判定 → `lockOk`/`lockBusy{holder}`;unlock;TTL 30s;心跳 `{t:'hb'}` 续期;断连释放该连接全部锁并广播 lockState
 
@@ -362,7 +362,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 15
 
-### Task 17: 提交→整篇广播(AD-02)
+### Task 17: 提交→整篇广播(AD-02)[x]
 
 **目标**:PUT content 成功后房间广播 `{t:'docUpdated', version, contentMd, by:{userId,displayName}}`;评论事件同样广播;提交者自己的其他端也收(靠 blockId 恢复)
 
@@ -379,7 +379,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 5: 评论
 
-### Task 18: 评论 API + 锚定结构
+### Task 18: 评论 API + 锚定结构 [x]
 
 **目标**:POST /api/docs/:id/comments {body, anchor:{quote, prefix, suffix}} → 广播 commentAdded;GET 列表;锚定校验(quote 必须在当前 contentMd 中能找到,找不到 422)
 
@@ -394,7 +394,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 17
 
-### Task 19: 锚点失效重匹配
+### Task 19: 锚点失效重匹配 [x](M5 达成,全量 50/50)
 
 **目标**:每次文档内容更新,后台对该文档全部 comments 重跑 anchor 匹配:miss → mismatch=true(不删除);重新命中 → mismatch=false
 

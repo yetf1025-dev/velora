@@ -147,7 +147,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 2: 服务端骨架与认证
 
-### Task 4: server 骨架 + 数据库 schema + migration [~]
+### Task 4: server 骨架 + 数据库 schema + migration [x](commit 0e74be2;schema 测试 3/3 + tsc PASS)
 
 **目标**:Hono 服务可启动;drizzle schema 五张表(users/documents/doc_collaborators/doc_assets/comments)+ 迁移可跑;测试基建(docker MariaDB :3307)就绪
 
@@ -170,7 +170,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 1(workspace)
 
-### Task 5: session 中间件 + /api/me
+### Task 5: session 中间件 + /api/me [x](测试 6/6;tsc PASS)
 
 **目标**:JWT HttpOnly cookie 签发/校验;`GET /api/me` 返回当前用户与飞书绑定状态;未登录 401
 
@@ -186,7 +186,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:低|**依赖**:Task 4
 
-### Task 6: LDAP 登录
+### Task 6: LDAP 登录 [x](mock 测试 3/3;全量 9/9;tsc PASS)
 
 **目标**:POST /api/auth/ldap {username,password} → LDAP bind 验证 → upsert user → 签发 session;密码错 401
 

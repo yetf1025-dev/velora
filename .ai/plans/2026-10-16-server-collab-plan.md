@@ -202,7 +202,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 5
 
-### Task 7: 飞书 OAuth 登录 + 身份合并
+### Task 7: 飞书 OAuth 登录 + 身份合并 [x](commit 6387073;测试 4/4,全量 13/13)
 
 **目标**:GET /api/auth/feishu/login 跳转授权页;callback 按 email 匹配合并/引导绑定;已绑定直接登录
 

@@ -10,6 +10,8 @@ import { TableKit } from "@tiptap/extension-table";
 import { Mathematics } from "@tiptap/extension-mathematics";
 import { DetailsNode } from "./details/DetailsNode";
 import { FrontmatterNode } from "./frontmatter/FrontmatterNode";
+import { HtmlBlock, HtmlBlockParser } from "./htmlblock/HtmlNode";
+import { IndentedCodeFix } from "./indentedCodeFix/IndentedCodeFix";
 import { MermaidNode } from "./mermaid/MermaidNode";
 import { TocNode } from "./toc/TocNode";
 import { SvgBlockParser, SvgNode } from "./svg/SvgNode";
@@ -30,6 +32,9 @@ export function veloraBaseExtensions() {
     TocNode,
     SvgNode,
     SvgBlockParser,
+    HtmlBlock,
+    HtmlBlockParser,
+    IndentedCodeFix,
     Mathematics,
   ];
 }

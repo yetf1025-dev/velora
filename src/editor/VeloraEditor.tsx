@@ -17,6 +17,7 @@ import { SourceMarkers } from "./extensions/sourceMarkers";
 import { Mermaid } from "./extensions/mermaid";
 import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "./extensions/htmlblock";
+import { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
 import { BlockHandle } from "./BlockHandle";
 import { SelectionAIToolbar } from "./SelectionAIToolbar";
 import { isProgrammaticUpdate, registerEditor, scheduleAutoSave } from "./editorController";
@@ -218,6 +219,7 @@ export function VeloraEditor() {
       SvgBlockParser,
       Html,
       HtmlBlockParser,
+      IndentedCodeFix,
       Mathematics,
       FormattingKeymap,
       SourceMarkers,

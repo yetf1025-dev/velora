@@ -152,13 +152,20 @@ export const HtmlBlockParser = Extension.create({
     name: "htmlBlock",
     level: "block",
     start(src: string): number {
-      const real = src.match(/^<[a-zA-Z][\s>]/m)?.index ?? -1;
-      const escaped = src.match(/^&lt;[a-zA-Z]/m)?.index ?? -1;
-      if (real === -1) return escaped;
-      if (escaped === -1) return real;
-      return Math.min(real, escaped);
+      const candidates = [
+        src.match(/^<[a-zA-Z][\s>]/m)?.index ?? -1,
+        src.match(/^&lt;[a-zA-Z]/m)?.index ?? -1,
+        src.match(/^<!--/m)?.index ?? -1,
+      ].filter((i) => i !== -1);
+      return candidates.length ? Math.min(...candidates) : -1;
     },
     tokenize(src: string) {
+      // ── 形态零:HTML 注释块(<!-- ... -->)──
+      // 首行 <! 不满足下方 <[a-zA-Z] 的标签形态,注释内容(常见为文档头的
+      // 「AI 指示」等)此前被默认链路整体丢弃;捕获为 htmlBlock 原样回写
+      const commentM = src.match(/^<!--[\s\S]*?-->/);
+      if (commentM) return { type: "htmlBlock", raw: commentM[0] };
+
       // ── 形态二:整段实体转义的 HTML(&lt;p style=...&gt; … &lt;/p&gt;)──
       // 多见于 AI 生成/网页复制产物;解码后是合法 HTML 块
       const esc = tokenizeEscapedHtml(src);

@@ -494,7 +494,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:高|**依赖**:Task 3, Task 16, Task 23
 
-### Task 25: 桌面端选中评论 UI
+### Task 25: 桌面端选中评论 UI [x](M6 达成)
 
 **目标**:选区浮动「评论」按钮 → 输入框 → POST(带 quote/prefix/suffix);右侧/侧栏评论列表(mismatch 标灰)
 

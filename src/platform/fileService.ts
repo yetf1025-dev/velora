@@ -38,6 +38,12 @@ export async function readTextFile(path: string): Promise<string> {
   return invoke<string>("read_file", { path });
 }
 
+/** 读二进制文件(上云资产:png/jpg 等)。Rust 侧 Vec<u8> 以 number[] 序列化 */
+export async function readBinaryFile(path: string): Promise<Uint8Array> {
+  const arr = await invoke<number[]>("read_file_binary", { path });
+  return new Uint8Array(arr);
+}
+
 /** 写入任意文本文件 */
 export async function writeTextFile(path: string, content: string): Promise<void> {
   await invoke("write_file", { path, content });

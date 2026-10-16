@@ -80,6 +80,12 @@ fn read_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("读取文件失败 {path}: {e}"))
 }
 
+/// 读二进制文件(上云资产:png/jpg 等非文本资源)。与 read_file 对称的系统能力。
+#[tauri::command]
+fn read_file_binary(path: String) -> Result<Vec<u8>, String> {
+    std::fs::read(&path).map_err(|e| format!("读取二进制文件失败 {path}: {e}"))
+}
+
 // 原子写:同目录临时文件 + fsync + rename。
 // 崩溃时要么旧文件完整、要么新文件完整,不会半写损坏。
 // 同目录保证 rename 是原子操作(跨文件系统 rename 会降级为复制+删除)。
@@ -474,6 +480,7 @@ pub fn run() {
         .manage(WatcherState(Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             read_file,
+            read_file_binary,
             write_file,
             read_dir_tree,
             git_status,

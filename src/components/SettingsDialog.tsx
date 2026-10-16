@@ -27,6 +27,12 @@ export function SettingsDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
+  const wantsCloudTab = useCloudStore((st) => st.wantsCloudTab);
+  const [generalTab, setGeneralTab] = useState("general");
+  // 关闭设置时清除「直达云端 tab」请求
+  useEffect(() => {
+    if (!open) useCloudStore.setState({ wantsCloudTab: false });
+  }, [open]);
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
@@ -43,7 +49,14 @@ export function SettingsDialog({
             </Dialog.Close>
           </div>
 
-          <Tabs.Root defaultValue="general" className="mt-3">
+          <Tabs.Root
+              value={wantsCloudTab ? "cloud" : generalTab}
+              onValueChange={(v) => {
+                setGeneralTab(v);
+                useCloudStore.setState({ wantsCloudTab: false });
+              }}
+              className="mt-3"
+            >
             <Tabs.List className="vl-settings-tabs">
               <Tabs.Trigger value="general" className="vl-settings-tab">
                 通用

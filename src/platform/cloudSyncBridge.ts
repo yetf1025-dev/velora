@@ -48,6 +48,7 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
     submit: async (baseVersion, contentMd) => {
       const r = await svc.updateContent(opts.docId, baseVersion, contentMd);
       useCloudStore.getState().bumpVersion(r.version);
+      useCloudStore.setState({ lastSyncAt: Date.now() });
       return r.version;
     },
     getLocalMd: getCleanMarkdownForAi,

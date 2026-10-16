@@ -1,4 +1,5 @@
 import { useAppStore } from "../state/appStore";
+import { CloudTitleBarActions } from "./CloudTitleBarActions";
 
 /** 顶部标题栏:显示当前文件名,可拖拽移动窗口 */
 export function TitleBar() {
@@ -11,7 +12,7 @@ export function TitleBar() {
 
   return (
     <div
-      className="flex h-9 shrink-0 items-center justify-center border-b"
+      className="flex h-9 shrink-0 items-center justify-between border-b"
       style={{
         borderColor: "var(--vl-border)",
         background: "var(--vl-panel)",
@@ -21,7 +22,7 @@ export function TitleBar() {
     >
       <span
         className="text-xs font-medium"
-        style={{ color: "var(--vl-text-muted)", userSelect: "none" }}
+        style={{ color: "var(--vl-text-muted)", userSelect: "none", marginLeft: 12 }}
         title={currentFilePath ?? undefined}
       >
         {fileName ? (
@@ -33,6 +34,7 @@ export function TitleBar() {
           "Velora"
         )}
       </span>
+      <CloudTitleBarActions />
     </div>
   );
 }

@@ -35,6 +35,8 @@ interface CloudState {
   /** 上云进行中提示 */
   uploading: boolean;
   uploadMessage: string | null;
+  /** 上次同步时间(上云或推送成功;persist) */
+  lastSyncAt: number | null;
 
   /** 当前编辑中的云端文档(上云后绑定) */
   cloudDoc: { docId: number; version: number } | null;
@@ -50,6 +52,8 @@ interface CloudState {
   /** 添加评论对话框(菜单触发,编辑器实例携带) */
   addCommentOpen: boolean;
   addCommentEditor: import("@tiptap/core").Editor | null;
+  /** 标题栏「登录云端」→ 打开设置并定位云端 tab */
+  wantsCloudTab: boolean;
 
   svc: CloudService;
 
@@ -87,6 +91,7 @@ export const useCloudStore = create<CloudState>()(
         sharedDocs: [],
         uploading: false,
         uploadMessage: null,
+        lastSyncAt: null,
         cloudDoc: null,
         setCloudDoc: (v) => set({ cloudDoc: v }),
         bumpVersion: (v) => {
@@ -99,6 +104,7 @@ export const useCloudStore = create<CloudState>()(
         addCommentLocal: (c) => set({ comments: [...get().comments, c] }),
         addCommentOpen: false,
         addCommentEditor: null,
+        wantsCloudTab: false,
 
         svc: svcFor(""),
 
@@ -153,7 +159,7 @@ export const useCloudStore = create<CloudState>()(
             set({ uploadMessage: files.length > 0 ? `上传 ${files.length} 个资产…` : "上传文档…" });
             const form = buildUploadForm(md, files);
             const created = await get().svc.uploadDoc(form);
-            set({ uploading: false, uploadMessage: null });
+            set({ uploading: false, uploadMessage: null, lastSyncAt: Date.now() });
             void get().refreshLists();
             if (skipped.length > 0) {
               set({ uploadMessage: `已上云,但 ${skipped.length} 个资产读取失败未上传` });
@@ -168,7 +174,7 @@ export const useCloudStore = create<CloudState>()(
     },
     {
       name: "velora-cloud",
-      partialize: (s) => ({ serverUrl: s.serverUrl, token: s.token }),
+      partialize: (s) => ({ serverUrl: s.serverUrl, token: s.token, lastSyncAt: s.lastSyncAt }),
     },
   ),
 );

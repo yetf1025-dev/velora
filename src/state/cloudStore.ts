@@ -42,6 +42,9 @@ interface CloudState {
   cloudDoc: { docId: number; version: number } | null;
   setCloudDoc: (v: { docId: number; version: number } | null) => void;
   bumpVersion: (v: number) => void;
+  /** 本地路径 → 云端文档绑定(持久化;打开文件时恢复同步) */
+  bindings: Record<string, { docId: number; version: number }>;
+
   /** 版本冲突待处理(ConflictDialog 消费) */
   conflict: { docId: number; cloudVersion: number; cloudMd: string } | null;
 
@@ -98,6 +101,7 @@ export const useCloudStore = create<CloudState>()(
           const cd = get().cloudDoc;
           if (cd && v > cd.version) set({ cloudDoc: { docId: cd.docId, version: v } });
         },
+        bindings: {},
         conflict: null,
         comments: [],
         setComments: (list) => set({ comments: list }),
@@ -159,7 +163,17 @@ export const useCloudStore = create<CloudState>()(
             set({ uploadMessage: files.length > 0 ? `上传 ${files.length} 个资产…` : "上传文档…" });
             const form = buildUploadForm(md, files);
             const created = await get().svc.uploadDoc(form);
-            set({ uploading: false, uploadMessage: null, lastSyncAt: Date.now() });
+            // 绑定本地路径 → 云端文档,持久化并立即启动双向同步
+            const bindings = { ...get().bindings, [filePath]: { docId: created.id, version: created.version } };
+            set({
+              cloudDoc: { docId: created.id, version: created.version },
+              bindings,
+              uploading: false,
+              uploadMessage: null,
+              lastSyncAt: Date.now(),
+            });
+            const { startCloudSync } = await import("../platform/cloudSyncBridge");
+            startCloudSync({ docId: created.id, serverUrl: get().serverUrl, version: created.version });
             void get().refreshLists();
             if (skipped.length > 0) {
               set({ uploadMessage: `已上云,但 ${skipped.length} 个资产读取失败未上传` });
@@ -174,7 +188,12 @@ export const useCloudStore = create<CloudState>()(
     },
     {
       name: "velora-cloud",
-      partialize: (s) => ({ serverUrl: s.serverUrl, token: s.token, lastSyncAt: s.lastSyncAt }),
+      partialize: (s) => ({
+        serverUrl: s.serverUrl,
+        token: s.token,
+        lastSyncAt: s.lastSyncAt,
+        bindings: s.bindings,
+      }),
     },
   ),
 );

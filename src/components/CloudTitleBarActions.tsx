@@ -26,6 +26,7 @@ export function CloudTitleBarActions() {
   const cloudDoc = useCloudStore((s) => s.cloudDoc);
   const uploadCurrentDoc = useCloudStore((s) => s.uploadCurrentDoc);
   const currentFilePath = useAppStore((s) => s.currentFilePath);
+  const dirty = useAppStore((s) => s.dirty);
   const [, tick] = useState(0);
 
   // 相对时间每分钟刷新
@@ -72,6 +73,21 @@ export function CloudTitleBarActions() {
         <>
           {uploading ? (
             <span style={{ fontSize: 11, color: "var(--vl-text-muted)" }}>{uploadMessage ?? "同步中…"}</span>
+          ) : cloudDoc ? (
+            dirty ? (
+              <button
+                className="vl-btn"
+                style={{ fontSize: 11, padding: "2px 10px" }}
+                title="把本地修改推送到云端"
+                onClick={() => void doUpload()}
+              >
+                ↑ 推送到云端
+              </button>
+            ) : (
+              <span style={{ fontSize: 11, color: "var(--ok)" }} title="本地与云端一致">
+                ✓ 已同步{lastSyncAt ? ` · ${relativeTime(lastSyncAt)}` : ""}
+              </span>
+            )
           ) : (
             <button
               className="vl-btn"
@@ -83,11 +99,7 @@ export function CloudTitleBarActions() {
               ☁ 同步上云
             </button>
           )}
-          {cloudDoc ? (
-            <span style={{ fontSize: 11, color: "var(--vl-text-muted)" }} title="上次与云端同步成功的时间">
-              {lastSyncAt ? `同步于 ${relativeTime(lastSyncAt)}` : "已绑定云端文档"}
-            </span>
-          ) : uploadMessage ? (
+          {!cloudDoc && uploadMessage ? (
             <span style={{ fontSize: 11, color: "var(--vl-danger)" }} title={uploadMessage}>
               {uploadMessage.slice(0, 24)}
             </span>

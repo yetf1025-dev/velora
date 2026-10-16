@@ -296,6 +296,21 @@ export function VeloraEditor() {
     };
   }, [editor]);
 
+  // 打开已绑定的云端文档时,恢复双向同步(本地路径 → docId 绑定)
+  const cloudFilePath = useAppStore((st) => st.currentFilePath);
+  const cloudBindings = useCloudStore((st) => st.bindings);
+  const cloudStatus = useCloudStore((st) => st.status);
+  useEffect(() => {
+    if (!editor || cloudStatus !== "authed" || !cloudFilePath) return;
+    const bound = cloudBindings[cloudFilePath];
+    if (!bound) return;
+    if (useCloudStore.getState().cloudDoc?.docId === bound.docId) return;
+    void (async () => {
+      const { startCloudSync } = await import("../platform/cloudSyncBridge");
+      startCloudSync({ docId: bound.docId, serverUrl: useCloudStore.getState().serverUrl, version: bound.version });
+    })();
+  }, [editor, cloudFilePath, cloudBindings, cloudStatus]);
+
 
   useEffect(() => {
     registerEditor(editor);

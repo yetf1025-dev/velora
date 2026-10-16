@@ -81,33 +81,43 @@ export function DocEditPage({ docId, navigate }: { docId: number; navigate: (to:
   }, [doc, editor, savedVersion]);
 
   if (err) return <ErrorPage code={err.code} message={err.message} navigate={navigate} />;
-  if (!doc || !editor) return <div>加载中…</div>;
+  if (!doc || !editor) return <div className="w-page narrow">加载中…</div>;
 
   return (
     <div>
-      <h1>{doc.title}</h1>
-      <p style={{ fontSize: 12, color: "#888" }}>
-        {saveState || "编辑即自动保存(2s 防抖)"} ·{" "}
-        <a href={`#/doc/${docId}/read`} onClick={(ev) => { ev.preventDefault(); navigate(`/doc/${docId}/read`); }}>
-          返回阅读
-        </a>
-      </p>
-      <EditorContent editor={editor} style={{ lineHeight: 1.7 }} />
-      <button
-        style={{ marginTop: 16 }}
-        onClick={() => {
-          void clientRef.current?.submitCurrent().catch((e: unknown) => {
-            const errE = e as { code?: string; payload?: { current?: { version: number; contentMd: string } } };
-            if (errE?.code === "VERSION_CONFLICT" && errE.payload?.current) {
-              setSavedVersion(errE.payload.current.version);
-              applyRemoteDocument(editor, errE.payload.current.contentMd);
-              setSaveState("冲突:已载入云端最新版,请重试保存");
-            }
-          });
-        }}
-      >
-        立即保存
-      </button>
+      <h1 style={{ fontSize: 22, margin: "0 0 12px" }}>{doc.title}</h1>
+      <div className="w-editbar">
+        <span className={`status ${saveState.includes("保存") ? "synced" : saveState.includes("连接中") || saveState.includes("离线") ? "offline" : "saving"}`}>
+          {saveState || "编辑即自动保存(2s 防抖)"}
+        </span>
+        <span style={{ display: "flex", gap: 8 }}>
+          <button
+            className="w-btn sm"
+            onClick={() => {
+              void clientRef.current?.submitCurrent().catch((e: unknown) => {
+                const errE = e as { code?: string; payload?: { current?: { version: number; contentMd: string } } };
+                if (errE?.code === "VERSION_CONFLICT" && errE.payload?.current) {
+                  setSavedVersion(errE.payload.current.version);
+                  applyRemoteDocument(editor, errE.payload.current.contentMd);
+                  setSaveState("冲突:已载入云端最新版,请重试保存");
+                }
+              });
+            }}
+          >
+            立即保存
+          </button>
+          <a
+            className="w-btn sm"
+            href={`#/doc/${docId}/read`}
+            onClick={(ev) => { ev.preventDefault(); navigate(`/doc/${docId}/read`); }}
+          >
+            返回阅读
+          </a>
+        </span>
+      </div>
+      <div className="w-editor-shell">
+        <EditorContent editor={editor} style={{ lineHeight: 1.7 }} />
+      </div>
     </div>
   );
 }

@@ -5,8 +5,8 @@
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
 
-export function SharePanel({ docId, docTitle }: { docId: number; docTitle: string }): React.ReactNode {
-  const [role, setRole] = useState<string | null>(null);
+export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; docTitle: string; role: string }): React.ReactNode {
+  const [fetchedRole, setFetchedRole] = useState<string | null>(null);
   const [collaborators, setCollaborators] = useState<{ userId: number; role: string; displayName: string }[]>([]);
   const [q, setQ] = useState("");
   const [results, setResults] = useState<{ id: number; displayName: string; feishuBound: boolean }[]>([]);
@@ -16,26 +16,27 @@ export function SharePanel({ docId, docTitle }: { docId: number; docTitle: strin
 
   useEffect(() => {
     api.getDoc(docId).then((d) => {
-      setRole(d.role);
+      setFetchedRole(d.role);
       setLinkShare(d.linkShare);
     }).catch(() => {});
     api.listCollaborators(docId).then((r) => setCollaborators(r.collaborators)).catch(() => {});
   }, [docId]);
 
-  const canManage = role === "owner" || role === "manager";
+  const canManage = myRole === "owner" || myRole === "manager" || fetchedRole === "owner" || fetchedRole === "manager";
   const shareUrl = `${location.origin}/#/doc/${docId}/read`;
 
   if (!canManage) {
     return (
-      <p style={{ fontSize: 12, color: "#888" }}>
+      <p className="meta" style={{ fontSize: 12, color: "#888" }}>
         导出:<a href={api.exportUrl(docId)}>{docTitle}.md</a>
       </p>
     );
   }
 
   return (
-    <section style={{ marginTop: 24, borderTop: "1px solid #eee", paddingTop: 12, fontSize: 13 }}>
-      <h3>分享与协作</h3>
+    <section className="w-comments" style={{ fontSize: 13 }}>
+      <h3 style={{ fontSize: 15 }}>分享与协作</h3>
+      
       <div style={{ margin: "8px 0" }}>
         链接分享:
         <select

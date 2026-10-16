@@ -9,6 +9,7 @@ import { DocListPage } from "./pages/DocList";
 import { DocReadPage } from "./pages/DocRead";
 import { DocEditPage } from "./pages/DocEdit";
 import { ErrorPage } from "./pages/ErrorPage";
+import "./web.css";
 
 type Me = { id: number; displayName: string; feishuBound: boolean };
 
@@ -37,19 +38,40 @@ export function App() {
   const navigate = (to: string): void => {
     window.location.hash = to;
     setRoute(to);
+    window.scrollTo(0, 0);
   };
 
-  if (!probed) return <div style={{ padding: 24 }}>加载中…</div>;
+  if (!probed) return <div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div>;
 
-  // 路由守卫:未登录一律到登录页
+  const TopBar = (): React.ReactNode => (
+    <div className="w-topbar">
+      <span className="brand">
+        <span className="logo">V</span> Velora 云端文档
+      </span>
+      <span className="user">
+        <span className="avatar">{me!.displayName.slice(0, 1)}</span>
+        {me!.displayName}
+        {me!.feishuBound ? "" : " · 飞书未绑定"}
+        {" · "}
+        <a
+          href="#/docs"
+          onClick={(ev) => {
+            ev.preventDefault();
+            navigate("/docs");
+          }}
+        >
+          文档列表
+        </a>
+      </span>
+    </div>
+  );
+
   if (!me) {
     return (
-      <LoginPage
-        onLogin={(m) => {
-          setMe(m);
-          navigate("/docs");
-        }}
-      />
+      <>
+        <TopBar />
+        <LoginPage onLogin={(m) => { setMe(m); navigate("/docs"); }} />
+      </>
     );
   }
 
@@ -57,8 +79,9 @@ export function App() {
   if (route.startsWith("/doc/")) {
     const id = Number(route.split("/")[2]);
     const editing = route.endsWith("/edit");
-    const common = { docId: id, navigate };
-    page = editing ? <DocEditPage {...common} /> : <DocReadPage {...common} />;
+    page = editing
+      ? <DocEditPage docId={id} navigate={navigate} />
+      : <DocReadPage docId={id} navigate={navigate} />;
   } else if (route === "/docs") {
     page = <DocListPage navigate={navigate} />;
   } else {
@@ -66,25 +89,9 @@ export function App() {
   }
 
   return (
-    <div style={{ maxWidth: 960, margin: "0 auto", padding: 24, fontFamily: "system-ui" }}>
-      <header className="web-header" style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
-        <strong>Velora 云端文档</strong>
-        <span style={{ fontSize: 13 }}>
-          {me.displayName}
-          {me.feishuBound ? "" : "(飞书未绑定)"}
-          {" · "}
-          <a
-            href="#/docs"
-            onClick={(ev) => {
-              ev.preventDefault();
-              navigate("/docs");
-            }}
-          >
-            文档列表
-          </a>
-        </span>
-      </header>
+    <>
+      <TopBar />
       {page}
-    </div>
+    </>
   );
 }

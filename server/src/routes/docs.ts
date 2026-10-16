@@ -202,10 +202,35 @@ docsRoute.get("/docs", async (c) => {
   return c.json({ docs: rows });
 });
 
+/** GET /api/docs/shared —— 分享给我的(非 owner/manager 角色) */
+docsRoute.get("/docs/shared", async (c) => {
+  const user = c.get("user");
+  const rows = await db
+    .select({
+      id: documents.id,
+      title: documents.title,
+      version: documents.version,
+      updatedAt: documents.updatedAt,
+      role: docCollaborators.role,
+    })
+    .from(documents)
+    .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
+    .where(
+      and(
+        eq(docCollaborators.userId, user.id),
+        inArray(docCollaborators.role, ["editor", "reader"]),
+        ne(documents.status, "deleted"),
+      ),
+    )
+    .orderBy(desc(documents.updatedAt));
+  return c.json({ docs: rows });
+});
+
 /** GET /api/docs/:id —— 文档全文(reader 及以上;linkShare=read 兜底只读) */
 docsRoute.get("/docs/:id", async (c) => {
   const user = c.get("user");
   const docId = Number(c.req.param("id"));
+  if (!Number.isInteger(docId)) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const access = await accessDoc(user.id, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc, role } = access;
@@ -435,26 +460,3 @@ docsRoute.get("/docs/:id/export", async (c) => {
   });
 });
 
-/** GET /api/docs/shared —— 分享给我的(非 owner/manager 角色) */
-docsRoute.get("/docs/shared", async (c) => {
-  const user = c.get("user");
-  const rows = await db
-    .select({
-      id: documents.id,
-      title: documents.title,
-      version: documents.version,
-      updatedAt: documents.updatedAt,
-      role: docCollaborators.role,
-    })
-    .from(documents)
-    .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
-    .where(
-      and(
-        eq(docCollaborators.userId, user.id),
-        inArray(docCollaborators.role, ["editor", "reader"]),
-        ne(documents.status, "deleted"),
-      ),
-    )
-    .orderBy(desc(documents.updatedAt));
-  return c.json({ docs: rows });
-});

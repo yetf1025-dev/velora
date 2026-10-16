@@ -3,10 +3,10 @@
  */
 export function ErrorPage({ code, message, navigate }: { code: number; message: string; navigate: (to: string) => void }): React.ReactNode {
   return (
-    <div style={{ textAlign: "center", marginTop: 80 }}>
-      <h2>{code}</h2>
+    <div className="w-err">
+      <div className="code">{code}</div>
       <p>{message}{code === 403 ? "(你没有该文档的访问权限)" : ""}</p>
-      <button
+      <button className="w-btn primary"
         onClick={() => {
           if (code === 401) {
             window.location.reload();

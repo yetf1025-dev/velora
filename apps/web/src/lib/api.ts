@@ -34,7 +34,7 @@ export const api = {
   listDocs: () => request<{ docs: { id: number; title: string; updatedAt: string; role: string }[] }>("/api/docs"),
   listShared: () => request<{ docs: { id: number; title: string; updatedAt: string; role: string }[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
-    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read" }>(`/api/docs/${id}`),
+    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string }>(`/api/docs/${id}`),
   updateContent: (id: number, baseVersion: number, contentMd: string) =>
     request<{ version: number }>(`/api/docs/${id}/content`, {
       method: "PUT", headers: { "Content-Type": "application/json" },

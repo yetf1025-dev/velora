@@ -7,13 +7,18 @@ import { api, CloudAuthError } from "../lib/api";
 import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 
+type Doc = Awaited<ReturnType<typeof api.getDoc>>;
+type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number];
+
 export function DocReadPage({ docId, navigate }: { docId: number; navigate: (to: string) => void }): React.ReactNode {
-  const [doc, setDoc] = useState<Awaited<ReturnType<typeof api.getDoc>> | null>(null);
+  const [doc, setDoc] = useState<Doc | null>(null);
   const [err, setErr] = useState<{ code: number; message: string } | null>(null);
   const [html, setHtml] = useState("");
-  const [comments, setComments] = useState<Awaited<ReturnType<typeof api.listComments>>["comments"]>([]);
+  const [comments, setComments] = useState<Comment[]>([]);
   const [commentBody, setCommentBody] = useState("");
-  const [selected, setSelected] = useState<string | null>(null);
+  const [selQuote, setSelQuote] = useState<string | null>(null);
+  const [selPop, setSelPop] = useState<{ x: number; y: number } | null>(null);
+  const [commentOpen, setCommentOpen] = useState(false);
 
   useEffect(() => {
     api.getDoc(docId)
@@ -28,13 +33,12 @@ export function DocReadPage({ docId, navigate }: { docId: number; navigate: (to:
   useEffect(() => {
     if (!doc) return;
     let cancelled = false;
-    // md → HTML:editor-core 同源解析 + tiptap HTML 序列化(浏览器环境)
     void Promise.all([
       import("@velora/editor-core/markdown"),
       import("@tiptap/html"),
     ])
-      .then(([{ parseMarkdownStandalone }, htmlMod]) => {
-        const html = htmlMod.generateHTML(parseMarkdownStandalone(doc.contentMd) as never, veloraBaseExtensions());
+      .then(([{ parseMarkdownStandalone }, { generateHTML }]) => {
+        const html = generateHTML(parseMarkdownStandalone(doc.contentMd) as never, veloraBaseExtensions());
         if (!cancelled) setHtml(html);
       })
       .catch((e) => {
@@ -46,17 +50,18 @@ export function DocReadPage({ docId, navigate }: { docId: number; navigate: (to:
   }, [doc]);
 
   if (err) return <ErrorPage code={err.code} message={err.message} navigate={navigate} />;
-  if (!doc) return <div>加载中…</div>;
+  if (!doc) return <div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div>;
 
   return (
-    <div>
-      <h1>{doc.title}</h1>
-      <p style={{ fontSize: 12, color: "#888" }}>
-        {doc.ownerName} · 版本 {doc.version} · 你的角色 {doc.role}
-        {doc.canEdit ? (
-          <>
-            {" · "}
+    <div className="w-page narrow">
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
+        <span className="meta">
+          {doc.ownerName} · 更新于 {new Date(doc.updatedAt).toLocaleString()}
+        </span>
+        <span style={{ display: "flex", gap: 8 }}>
+          {doc.canEdit ? (
             <a
+              className="w-btn sm"
               href={`#/doc/${docId}/edit`}
               onClick={(ev) => {
                 ev.preventDefault();
@@ -65,68 +70,116 @@ export function DocReadPage({ docId, navigate }: { docId: number; navigate: (to:
             >
               编辑
             </a>
-          </>
-        ) : null}
-        {" · "}
-        <a href={api.exportUrl(docId)}>导出 md</a>
-      </p>
-      {/* 正文渲染区(选中文本可评论) */}
+          ) : null}
+          <a className="w-btn sm" href={api.exportUrl(docId)}>导出 md</a>
+        </span>
+      </div>
+
+      <h1 style={{ fontSize: 26, fontWeight: 700, margin: "0 0 16px", letterSpacing: "-0.01em" }}>{doc.title}</h1>
+
       <article
-        className="velora-doc"
-        style={{ lineHeight: 1.7 }}
+        className="w-article"
         onMouseUp={() => {
           const sel = window.getSelection();
-          const text = sel?.toString() ?? "";
-          setSelected(text.trim() ? text : null);
+          const text = sel?.toString().trim() ?? "";
+          if (text && !sel!.isCollapsed) {
+            const range = sel!.getRangeAt(0);
+            const rect = range.getBoundingClientRect();
+            setSelQuote(text);
+            setSelPop({ x: rect.left + rect.width / 2, y: rect.top - 44 });
+            setCommentOpen(false);
+          } else {
+            setSelQuote(null);
+            setSelPop(null);
+          }
         }}
       >
         <div dangerouslySetInnerHTML={{ __html: html }} />
       </article>
 
-      {selected ? (
-        <div style={{ margin: "12px 0", padding: 12, border: "1px solid #ddd", borderRadius: 6 }}>
-          <div style={{ fontSize: 12, color: "#888" }}>评:「{selected.slice(0, 40)}」</div>
+      {selPop ? (
+        <div
+          className="w-sel-pop"
+          style={{ position: "fixed", left: selPop.x, top: selPop.y + window.scrollY, transform: "translateX(-50%)" }}
+        >
+          <button
+            onClick={() => {
+              setCommentOpen(true);
+              setSelPop(null);
+            }}
+          >
+            💬 添加评论
+          </button>
+          <button onClick={() => { void navigator.clipboard.writeText(selQuote!); setSelPop(null); }}>复制</button>
+        </div>
+      ) : null}
+
+      {commentOpen && selQuote ? (
+        <div className="w-card" style={{ margin: "12px 0" }}>
+          <div className="meta">评:「{selQuote.slice(0, 40)}」</div>
           <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
             <input
+              className="w-input"
               style={{ flex: 1 }}
-              value={commentBody}
               placeholder="写下你的意见…"
+              value={commentBody}
+              autoFocus
               onChange={(e) => setCommentBody(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && commentBody.trim()) {
+                  api.addComment(docId, commentBody, { quote: selQuote!, prefix: "", suffix: "" })
+                    .then(() => api.listComments(docId))
+                    .then((r) => {
+                      setComments(r.comments);
+                      setCommentBody("");
+                      setCommentOpen(false);
+                      setSelQuote(null);
+                    })
+                    .catch((e2) => setErr({ code: 500, message: e2.message }));
+                }
+              }}
             />
             <button
+              className="w-btn primary"
+              disabled={!commentBody.trim()}
               onClick={() => {
-                if (!commentBody.trim()) return;
-                api.addComment(docId, commentBody, { quote: selected, prefix: "", suffix: "" })
+                api.addComment(docId, commentBody, { quote: selQuote!, prefix: "", suffix: "" })
                   .then(() => api.listComments(docId))
                   .then((r) => {
                     setComments(r.comments);
                     setCommentBody("");
-                    setSelected(null);
+                    setCommentOpen(false);
+                    setSelQuote(null);
                   })
-                  .catch((e) => setErr({ code: 500, message: e.message }));
+                  .catch((e2) => setErr({ code: 500, message: e2.message }));
               }}
             >
-              提交评论
+              提交
             </button>
           </div>
         </div>
       ) : null}
 
-      <SharePanel docId={docId} docTitle={doc.title} />
-      <section style={{ marginTop: 24, borderTop: "1px solid #eee", paddingTop: 12 }}>
-        <h3>评论({comments.length})</h3>
+      <div className="w-comments">
+        <h3 style={{ fontSize: 15 }}>评论({comments.length})</h3>
+        {comments.length === 0 ? <div className="w-empty">还没有评论——选中正文文字即可添加</div> : null}
         {comments.map((c) => (
-          <div key={c.id} style={{ opacity: c.mismatch ? 0.6 : 1, padding: "6px 0" }}>
-            <strong>{c.displayName}</strong>
-            <span style={{ fontSize: 12, color: "#888" }}> {new Date(c.createdAt).toLocaleString()}</span>
-            <div>{c.body}</div>
-            <div style={{ fontSize: 12, color: "#888" }}>「{c.anchor?.quote?.slice(0, 30)}」</div>
-            {c.mismatch ? <div style={{ fontSize: 12, color: "#b45309" }}>锚点已失效</div> : null}
+          <div key={c.id} className={`w-comment ${c.mismatch ? "mismatch" : ""}`}>
+            <span className="avatar">{c.displayName.slice(0, 1)}</span>
+            <div style={{ flex: 1 }}>
+              <div>
+                <strong style={{ fontSize: 13 }}>{c.displayName}</strong>
+                <span className="meta"> {new Date(c.createdAt).toLocaleString()}</span>
+              </div>
+              <div className="body">{c.body}</div>
+              {c.anchor?.quote ? <span className="quote">「{c.anchor.quote.slice(0, 40)}」</span> : null}
+              {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
+            </div>
           </div>
         ))}
-      </section>
+      </div>
+
+      <SharePanel docId={docId} docTitle={doc.title} role={doc.role} />
     </div>
   );
 }
-
-

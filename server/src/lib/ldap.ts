@@ -3,7 +3,9 @@
  * 环境变量:LDAP_URL / LDAP_BIND_DN / LDAP_BIND_PASSWORD / LDAP_SEARCH_BASE(见 .env.example)。
  */
 import type { Client, SearchEntry } from "ldapjs";
-import { createClient } from "ldapjs";
+import ldapPkg from "ldapjs";
+
+const createClient = ldapPkg.createClient.bind(ldapPkg);
 
 export type LdapUser = { dn: string; username: string; displayName: string; email: string | null };
 

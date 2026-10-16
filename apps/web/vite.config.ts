@@ -11,7 +11,11 @@ export default defineConfig({
   },
   server: {
     port: 1422,
-    proxy: { "/api": "http://localhost:3000", "/assets": "http://localhost:3000" },
+    proxy: {
+      "/api/ws": { target: process.env.VELORA_API_TARGET ?? "http://localhost:3000", ws: true },
+      "/api": process.env.VELORA_API_TARGET ?? "http://localhost:3000",
+      "/assets": process.env.VELORA_API_TARGET ?? "http://localhost:3000",
+    },
   },
   test: { environment: "happy-dom", include: ["tests/**/*.test.ts", "tests/**/*.test.tsx"] },
 });

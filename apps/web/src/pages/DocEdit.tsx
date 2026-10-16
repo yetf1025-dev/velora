@@ -3,6 +3,7 @@
  * 锁:选区进入块时 ws 取锁;他人锁高亮由 CollabLock 装饰。
  */
 import { useEffect, useRef, useState } from "react";
+import type { Editor } from "@tiptap/core";
 import { EditorContent, useEditor } from "@tiptap/react";
 import { veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
@@ -14,6 +15,8 @@ export function DocEditPage({ docId, navigate }: { docId: number; navigate: (to:
   const [savedVersion, setSavedVersion] = useState(0);
   const [saveState, setSaveState] = useState<string>("");
   const clientRef = useRef<CloudWsClient | null>(null);
+  // useEditor v3 首渲染可能返回 null:effect 闭包须经 ref 取最新实例
+  const editorRef = useRef<Editor | null>(null);
 
   const editor = useEditor({
     extensions: [
@@ -30,14 +33,20 @@ export function DocEditPage({ docId, navigate }: { docId: number; navigate: (to:
       .then((d) => {
         setDoc(d);
         setSavedVersion(d.version);
-        editor?.commands.setContent(d.contentMd, { contentType: "markdown" });
-        editor?.setEditable(d.canEdit);
+        const ed = editorRef.current ?? editor;
+        ed?.commands.setContent(d.contentMd, { contentType: "markdown" });
+        ed?.setEditable(d.canEdit);
       })
       .catch((e) => {
         if (e instanceof CloudAuthError) return navigate("/");
         setErr({ code: (e as { status?: number }).status ?? 500, message: e.message });
       });
   }, [docId, navigate, editor]);
+
+  // 挂最新 editor 实例(供 getDoc 回调使用)
+  useEffect(() => {
+    editorRef.current = editor;
+  }, [editor]);
 
   // ws 协同:锁 + docUpdated(整篇替换,应用远端)
   useEffect(() => {

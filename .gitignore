@@ -39,3 +39,4 @@ tests/compatibility/real-files.test.ts
 # velora server 运行时数据与环境
 server/.env
 server/data/
+server/data/

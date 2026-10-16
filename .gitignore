@@ -27,7 +27,9 @@ src-tauri/gen/
 
 # 私有/本机内容(公司文档 fixture 与引用本机绝对路径的批量测试,勿提交)
 tests/compatibility/fixtures/ai-collab.md
-# tests/compatibility/batch-*.test.ts  # 已转为仓库内基线测试(样本在 fixtures/real-docs),不再忽略
+tests/compatibility/batch-full.test.ts
+tests/compatibility/batch-real.test.ts
+tests/compatibility/batch-sel.test.ts
 tests/compatibility/real-files.test.ts
 
 # 本地环境

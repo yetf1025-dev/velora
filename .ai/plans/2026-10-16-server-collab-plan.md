@@ -108,7 +108,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 1: editor-core 抽包(ADR-003 落地)
 
-### Task 2: 迁移编辑内核到 packages/editor-core [~]
+### Task 2: 迁移编辑内核到 packages/editor-core [x](tsc PASS/291 用例 PASS/build 成功;mermaid.css+svg.css import 修复)
 
 **目标**:`src/editor` 中无平台依赖的编辑内核(extensions + 序列化 + editorController + VeloraEditor)迁入 `packages/editor-core/src`,桌面端经 alias 引用,全部测试通过
 
@@ -128,7 +128,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:高(面广但机械)|**依赖**:Task 0, Task 1
 
-### Task 3: editor-core 新增顶层块 id plugin(AD-03 前置)
+### Task 3: editor-core 新增顶层块 id plugin(AD-03 前置)[~]
 
 **目标**:ProseMirror plugin 为每个顶层块生成会话内稳定 id,序列化后 md 字节不变
 

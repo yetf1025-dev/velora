@@ -18,6 +18,7 @@ import { Mermaid } from "./extensions/mermaid";
 import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "@velora/editor-core/extensions/htmlblock";
 import { IndentedCodeFix } from "@velora/editor-core/extensions/indentedCodeFix/IndentedCodeFix";
+import { BLOCK_ID_FILL_META } from "@velora/editor-core";
 import { BlockHandle } from "./BlockHandle";
 import { SelectionAIToolbar } from "./SelectionAIToolbar";
 import { isProgrammaticUpdate, registerEditor, scheduleAutoSave } from "./editorController";
@@ -229,7 +230,9 @@ export function VeloraEditor() {
     editorProps: {
       attributes: { class: "velora-editor" },
     },
-    onUpdate: ({ editor }) => {
+    onUpdate: ({ editor, transaction }) => {
+      // blockId 初始/增量填充是 attr-only 变更,不构成用户编辑(防止打开文档即"脏")
+      if (transaction.getMeta(BLOCK_ID_FILL_META)) return;
       // 文档变更后,若 InspectorContext 的 pos 越界则清掉(防止组件用旧 pos 访问新文档)
       const ctx = useAppStore.getState().inspectorContext;
       if (ctx && ctx.pos > editor.state.doc.content.size) {

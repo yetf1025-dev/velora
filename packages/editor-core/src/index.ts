@@ -16,3 +16,4 @@ export { SvgBlockParser, SvgNode } from "./extensions/svg/SvgNode";
 export { SvgCanvasEditor } from "./extensions/svg/SvgCanvasEditor";
 export { HtmlBlock, HtmlBlockParser } from "./extensions/htmlblock/HtmlNode";
 export { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
+export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/blockId";

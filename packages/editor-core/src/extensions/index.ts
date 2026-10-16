@@ -15,9 +15,11 @@ import { IndentedCodeFix } from "./indentedCodeFix/IndentedCodeFix";
 import { MermaidNode } from "./mermaid/MermaidNode";
 import { TocNode } from "./toc/TocNode";
 import { SvgBlockParser, SvgNode } from "./svg/SvgNode";
+import { BlockIdPlugin } from "../plugins/blockId";
 
 export function veloraBaseExtensions() {
   return [
+    BlockIdPlugin,
     FrontmatterNode,
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },

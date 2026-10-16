@@ -24,29 +24,35 @@ services:
       retries: 20
 
   api:
-    image: velora-server:${SERVER_TAG:?环境变量 SERVER_TAG 必填}
+    image: node:22-slim
     container_name: velora-api
     restart: unless-stopped
     env_file: /opt/velora/.env.prod
+    working_dir: /app/server
+    # 部署目录含源码与解引用后的 node_modules(纯 JS,无平台差异)
+    volumes:
+      - ./deploy/runtime:/app
+      - velora-assets:/app/server/data/assets
+    command: ["./node_modules/.bin/tsx", "src/main.ts"]
     depends_on:
       mariadb:
         condition: service_healthy
-    volumes:
-      - velora-assets:/app/server/data/assets
     expose:
       - "3000"
 
   # 一次性:跑迁移(profile migrate)
   migrate:
-    image: velora-server:${SERVER_TAG:?}
+    image: node:22-slim
     container_name: velora-migrate
     profiles: ["migrate"]
     env_file: /opt/velora/.env.prod
+    working_dir: /app/server
+    volumes:
+      - ./deploy/runtime:/app
+    command: ["./node_modules/.bin/tsx", "src/scripts/migrate.ts"]
     depends_on:
       mariadb:
         condition: service_healthy
-    working_dir: /app/server
-    command: ["pnpm", "exec", "tsx", "src/scripts/migrate.ts"]
 
   nginx:
     image: nginx:alpine

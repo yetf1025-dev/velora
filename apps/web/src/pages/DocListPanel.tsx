@@ -39,8 +39,27 @@ export function DocListPanel({
   const docs = tab === "mine" ? mine : shared;
   const activeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
 
+  // 侧栏宽度拖拽(180~480px,持久化)
+  const startResize = (e: React.MouseEvent): void => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startW = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 250;
+    const onMove = (ev: MouseEvent): void => {
+      const w = Math.min(480, Math.max(180, Math.round(startW + ev.clientX - startX)));
+      document.documentElement.style.setProperty("--sidebar-w", `${w}px`);
+    };
+    const onUp = (): void => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      const w = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 250;
+      localStorage.setItem("velora-sidebar-w", String(Math.round(w)));
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  };
+
   return (
-    <aside className="w-sidebar">
+    <aside className="w-sidebar" style={{ position: "relative" }}>
       <div className="brand">
         <span className="logo">V</span> Velora
       </div>
@@ -55,6 +74,7 @@ export function DocListPanel({
           <a
             key={d.id}
             className={`w-side-doc ${activeDocId === d.id ? "active" : ""}`}
+            title={d.title}
             href={`#/doc/${d.id}/read`}
             onClick={(ev) => {
               ev.preventDefault();
@@ -67,6 +87,8 @@ export function DocListPanel({
         ))}
         {docs.length === 0 ? <div className="w-empty" style={{ padding: "12px 0" }}>暂无文档</div> : null}
       </nav>
+
+      <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
 
       <div className="w-side-user" title={me.feishuBound ? "" : "飞书未绑定"}>
         <span className="avatar">{me.displayName.slice(0, 1)}</span>

@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import { api } from "./lib/api";
 import { LoginPage } from "./pages/Login";
 import { DocListPanel } from "./pages/DocListPanel";
-import { DocReadPage } from "./pages/DocRead";
-import { DocEditPage } from "./pages/DocEdit";
+import { DocPage } from "./pages/DocPage";
 import { ErrorPage } from "./pages/ErrorPage";
 import "./web.css";
 
@@ -26,6 +25,13 @@ export function App() {
     const onHash = () => setRoute(currentRoute());
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    const saved = localStorage.getItem("velora-sidebar-w");
+    if (saved) document.documentElement.style.setProperty("--sidebar-w", `${saved}px`);
+    const savedW = localStorage.getItem("velora-content-w");
+    if (savedW) document.documentElement.style.setProperty("--content-w", `${savedW}px`);
   }, []);
 
   useEffect(() => {
@@ -50,9 +56,7 @@ export function App() {
   let page: React.ReactNode;
   const routeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
   if (routeDocId != null) {
-    page = route.endsWith("/edit")
-      ? <DocEditPage docId={routeDocId} navigate={navigate} />
-      : <DocReadPage docId={routeDocId} navigate={navigate} />;
+    page = <DocPage docId={routeDocId} initialEdit={route.endsWith("/edit")} navigate={navigate} />;
   } else if (route === "/docs") {
     page = (
       <div className="w-page">
@@ -67,7 +71,9 @@ export function App() {
   return (
     <div className="w-shell">
       <DocListPanel route={route} me={me} navigate={navigate} />
-      <main className="w-main">{page}</main>
+      <main className="w-main">
+        <div className="w-main-inner">{page}</div>
+      </main>
     </div>
   );
 }

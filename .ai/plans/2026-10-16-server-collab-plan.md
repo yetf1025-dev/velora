@@ -251,7 +251,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 8
 
-### Task 10: 文档读取/列表 API
+### Task 10: 文档读取/列表 API [x](列表在 T8 完成;:id 门禁本轮完成)
 
 **目标**:GET /api/docs(我的)、GET /api/docs/shared(分享给我的)、GET /api/docs/:id(权限校验,reader 及以上可读;linkShare=read 时持有效 session 即可读)
 
@@ -266,7 +266,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:低|**依赖**:Task 8
 
-### Task 11: 内容提交(乐观锁)+ 广播版推进
+### Task 11: 内容提交(乐观锁)+ 广播版推进 [x](API 完成;ws 广播在 T17)
 
 **目标**:PUT /api/docs/:id/content {baseVersion, contentMd} → 版本一致则 +1 落库;不一致 409 返回 `{error:{code:'VERSION_CONFLICT'}, current:{version, contentMd}}`;md 校验失败 422
 

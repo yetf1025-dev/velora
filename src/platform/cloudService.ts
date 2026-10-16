@@ -43,13 +43,17 @@ function joinUrl(base: string, path: string): string {
   return `${base.replace(/\/+$/, "")}${path}`;
 }
 
-export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fetch) {
+export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fetch, getToken?: () => string | null) {
   async function request<T>(path: string, init?: RequestInit): Promise<T> {
+    const token = getToken?.();
+    const headers = new Headers(init?.headers);
+    if (token) headers.set("Authorization", `Bearer ${token}`);
     let res: Response;
     try {
       res = await fetchImpl(joinUrl(baseUrl, path), {
         credentials: "include",
         ...init,
+        headers,
       });
     } catch (e) {
       throw new Error(`网络错误:${e instanceof Error ? e.message : String(e)}`);
@@ -78,7 +82,7 @@ export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fe
     request,
     me: () => request<CloudMe>("/api/me"),
     loginLdap: (username: string, password: string) =>
-      request<{ id: number; displayName: string }>("/api/auth/ldap", {
+      request<{ id: number; displayName: string; token: string }>("/api/auth/ldap", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
@@ -107,6 +111,13 @@ export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fe
       request<{ id: number; version: number; title: string }>("/api/docs", {
         method: "POST",
         body: form,
+      }),
+    /** 飞书绑定(登录态) */
+    bindFeishu: (ticket: string) =>
+      request<{ ok: boolean }>("/api/auth/feishu/bind", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ticket }),
       }),
     updateContent: (id: number, baseVersion: number, contentMd: string) =>
       request<{ version: number }>(`/api/docs/${id}/content`, {

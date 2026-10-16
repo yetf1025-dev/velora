@@ -19,6 +19,9 @@ interface CloudState {
   serverUrl: string;
   setServerUrl: (url: string) => void;
 
+  /** 会话 token(桌面端 Bearer;persist)*/
+  token: string | null;
+
   status: CloudStatus;
   me: CloudMe | null;
   error: string | null;
@@ -64,9 +67,11 @@ interface CloudState {
 export const useCloudStore = create<CloudState>()(
   persist(
     (set, get) => {
-      const svcFor = (url: string): CloudService => createCloudService(url);
+      const svcFor = (url: string): CloudService =>
+        createCloudService(url, fetch, () => get().token);
       return {
         serverUrl: "",
+        token: null,
         setServerUrl: (url) => {
           set({ serverUrl: url, status: "unconfigured", me: null, myDocs: [], sharedDocs: [] });
           void get().probe();
@@ -121,11 +126,12 @@ export const useCloudStore = create<CloudState>()(
 
         loginLdap: async (username, password) => {
           const svc = get().svc;
-          await svc.loginLdap(username, password);
+          const r = await svc.loginLdap(username, password);
+          if (r.token) set({ token: r.token });
           await get().probe();
         },
 
-        logoutLocal: () => set({ status: "unauthed", me: null, myDocs: [], sharedDocs: [] }),
+        logoutLocal: () => set({ status: "unauthed", me: null, myDocs: [], sharedDocs: [], token: null }),
 
         refreshLists: async () => {
           const svc = get().svc;
@@ -162,7 +168,7 @@ export const useCloudStore = create<CloudState>()(
     },
     {
       name: "velora-cloud",
-      partialize: (s) => ({ serverUrl: s.serverUrl }),
+      partialize: (s) => ({ serverUrl: s.serverUrl, token: s.token }),
     },
   ),
 );

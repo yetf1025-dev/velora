@@ -58,5 +58,6 @@ authLdapRoute.post("/auth/ldap", async (c) => {
     path: "/",
     maxAge: 7 * 86400,
   });
-  return c.json({ id: uid, username, displayName: ldapUser.displayName });
+  // 桌面端(跨源 WebView)无法依赖 cookie,返回 token 走 Bearer
+  return c.json({ id: uid, username, displayName: ldapUser.displayName, token });
 });

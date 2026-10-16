@@ -29,7 +29,9 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
     socket.destroy();
     return;
   }
-  const rawToken = parseSessionCookie(req);
+  // 桌面端走 ?token= query(浏览器 WebSocket 无法设 header);Web 同源走 cookie
+  const urlToken = url.searchParams.get("token") ?? "";
+  const rawToken = urlToken || parseSessionCookie(req);
   const uid = await verifySession(rawToken);
   const docId = Number(url.searchParams.get("docId"));
   if (uid == null || !Number.isInteger(docId)) {

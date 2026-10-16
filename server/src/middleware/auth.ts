@@ -24,7 +24,10 @@ export type AuthedUser = {
 };
 
 export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const token = getCookie(c, SESSION_COOKIE_NAME) ?? "";
+  // 桌面端:Authorization: Bearer <token>;Web:cookie
+  const authHeader = c.req.header("authorization") ?? "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  const token = bearer || getCookie(c, SESSION_COOKIE_NAME) || "";
   const uid = await verifySession(token);
   if (uid == null) {
     return c.json({ error: { code: "UNAUTHORIZED", message: "未登录" } }, 401);

@@ -16,7 +16,8 @@ let client: CloudWsClient | null = null;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
 
 function wsUrl(serverUrl: string, docId: number): string {
-  return `${serverUrl.replace(/^http/, "ws").replace(/\/+$/, "")}/api/ws?docId=${docId}`;
+  const token = useCloudStore.getState().token ?? "";
+  return `${serverUrl.replace(/^http/, "ws").replace(/\/+$/, "")}/api/ws?docId=${docId}&token=${encodeURIComponent(token)}`;
 }
 
 function applyRemoteToEditor(contentMd: string): void {

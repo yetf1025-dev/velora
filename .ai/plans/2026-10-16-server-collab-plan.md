@@ -5,7 +5,7 @@ feature: server-collab
 design: .ai/server/designs/2026-10-15-server-collab-design.md
 status: ready
 readyAt: "2026-10-16"
-stepsCompleted: [step-01-init, step-02-architect, step-03-decompose, step-04-sequence, step-05-review, step-06-handoff]
+stepsCompleted: [exec-step-01-load]
 ---
 
 # Velora 服务端协同实施计划
@@ -69,7 +69,7 @@ stepsCompleted: [step-01-init, step-02-architect, step-03-decompose, step-04-seq
 
 ### Phase 0: 基线修复与地基
 
-### Task 0: 修复 5 个既有失败的真实文件保真测试
+### Task 0: 修复 5 个既有失败的真实文件保真测试 [x](commit 4ae9b60,回归 3 用例 RED→GREEN,全量 291/291)
 
 **目标**:`tests/compatibility/batch-content.test.ts` 5 个真实 md 样本内容不丢失断言全部通过,恢复绿色基线
 
@@ -88,7 +88,7 @@ stepsCompleted: [step-01-init, step-02-architect, step-03-decompose, step-04-seq
 
 **复杂度**:中(根因未知,需调试)|**依赖**:无
 
-### Task 1: workspace 地基 + editor-core 抽包 spike
+### Task 1: workspace 地基 + editor-core 抽包 spike [~]
 
 **目标**:pnpm workspace 生效;产出 `packages/editor-core` 依赖边界盘点报告,确定可迁移文件清单
 

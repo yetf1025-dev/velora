@@ -3,6 +3,7 @@
  * 权限四级:owner > manager > editor > reader;软删除(status='deleted')对所有查询不可见。
  */
 import { Hono } from "hono";
+import { ZipArchive } from "archiver";
 import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { db } from "../lib/db";
 import {
@@ -279,6 +280,45 @@ docsRoute.put("/docs/:id/content", async (c) => {
     );
   }
   return c.json({ version: nextVersion });
+});
+
+/** GET /api/docs/:id/export —— 无损导出:md(srcPath 还原)+ 资产 zip(reader 及以上) */
+docsRoute.get("/docs/:id/export", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const { doc } = access;
+
+  const assets = await db.select().from(docAssets).where(eq(docAssets.docId, docId));
+  if (assets.length === 0) {
+    return c.body(doc.contentMd, 200, {
+      "Content-Type": "text/markdown; charset=utf-8",
+      "Content-Disposition": `attachment; filename="doc.md"`,
+    });
+  }
+
+  // 云端引用 → 原相对路径还原
+  let md = doc.contentMd;
+  for (const a of assets) {
+    const cloudUrl = `/api/assets/${a.assetId}/${a.filename}`;
+    md = md.split(cloudUrl).join(a.srcPath ?? cloudUrl);
+  }
+
+  const archive = new ZipArchive({ zlib: { level: 9 } });
+  archive.append(md, { name: "doc.md" });
+  for (const a of assets) {
+    // assets/ 下按原相对路径目录结构展开(避免同名文件撞名)
+    const rel = (a.srcPath ?? `assets/${a.filename}`).replace(/^\.?\//, "");
+    const data = await readAssetFile(a.assetId, a.filename);
+    if (data !== null) archive.append(Buffer.from(data), { name: `assets/${rel}` });
+  }
+  await archive.finalize();
+  // Response body 直接用 archiver 流
+  return c.body(archive as unknown as ReadableStream, 200, {
+    "Content-Type": "application/zip",
+    "Content-Disposition": `attachment; filename="${encodeURIComponent(doc.title)}.zip"`,
+  });
 });
 
 /** GET /api/docs/shared —— 分享给我的(非 owner/manager 角色) */

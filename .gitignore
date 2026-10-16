@@ -40,3 +40,4 @@ tests/compatibility/real-files.test.ts
 server/.env
 server/data/
 server/data/
+.env.prod

@@ -6,6 +6,7 @@ import { complete } from "../ai/aiService";
 import { useAiStore } from "../ai/aiStore";
 import { getProvider, PROVIDERS } from "../ai/providers";
 import { useAppStore } from "../state/appStore";
+import { useCloudStore } from "../state/cloudStore";
 import { usePrefsStore, EDITOR_WIDTH_MIN, EDITOR_WIDTH_MAX, EDITOR_WIDTH_DEFAULT } from "../settings/prefsStore";
 import { useRecentStore } from "../settings/recentStore";
 import {
@@ -53,10 +54,16 @@ export function SettingsDialog({
               <Tabs.Trigger value="shortcuts" className="vl-settings-tab">
                 快捷键
               </Tabs.Trigger>
+              <Tabs.Trigger value="cloud" className="vl-settings-tab">
+                云端
+              </Tabs.Trigger>
             </Tabs.List>
 
             <Tabs.Content value="general">
               <GeneralTab />
+            </Tabs.Content>
+            <Tabs.Content value="cloud">
+              <CloudTab />
             </Tabs.Content>
             <Tabs.Content value="ai">
               <AiTab />
@@ -393,5 +400,94 @@ function ShortcutInput({
     >
       {recording ? "按下快捷键…" : value}
     </button>
+  );
+}
+
+
+/** 云端 tab:服务器地址 + 登录态 + LDAP 登录表单(Task 21) */
+function CloudTab() {
+  const serverUrl = useCloudStore((s) => s.serverUrl);
+  const setServerUrl = useCloudStore((s) => s.setServerUrl);
+  const status = useCloudStore((s) => s.status);
+  const me = useCloudStore((s) => s.me);
+  const error = useCloudStore((s) => s.error);
+  const loginLdap = useCloudStore((s) => s.loginLdap);
+  const [draftUrl, setDraftUrl] = useState(serverUrl);
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const dirty = draftUrl.trim() !== serverUrl;
+  const canSubmit = serverUrl !== "" && status === "unauthed" && username && password && !busy;
+
+  return (
+    <div className="flex flex-col gap-3 pt-2 text-xs">
+      <label className="flex flex-col gap-1">
+        <span className="font-medium">服务器地址</span>
+        <div className="flex gap-2">
+          <input
+            className="vl-input flex-1"
+            value={draftUrl}
+            placeholder="https://velora.example.com"
+            onChange={(e) => setDraftUrl(e.target.value)}
+          />
+          <button
+            className="vl-btn"
+            disabled={!dirty}
+            onClick={() => setServerUrl(draftUrl.trim())}
+          >
+            连接
+          </button>
+        </div>
+      </label>
+
+      {status === "authed" ? (
+        <div className="vl-settings-hint">
+          已登录:{me?.displayName}({me?.username})
+          {me?.feishuBound ? " · 飞书已绑定" : " · 飞书未绑定"}
+        </div>
+      ) : status === "checking" ? (
+        <div className="vl-settings-hint">连接中…</div>
+      ) : status === "error" ? (
+        <div className="vl-settings-hint text-red-500">连接失败:{error}</div>
+      ) : serverUrl !== "" ? (
+        <div className="flex flex-col gap-2">
+          <span className="font-medium">LDAP 登录</span>
+          <input
+            className="vl-input"
+            placeholder="用户名"
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+          />
+          <input
+            className="vl-input"
+            type="password"
+            placeholder="密码"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+          {loginError ? <div className="text-red-500">{loginError}</div> : null}
+          <button
+            className="vl-btn"
+            disabled={!canSubmit}
+            onClick={async () => {
+              setBusy(true);
+              setLoginError(null);
+              try {
+                await loginLdap(username, password);
+              } catch (e) {
+                setLoginError(e instanceof Error ? e.message : String(e));
+              } finally {
+                setBusy(false);
+              }
+            }}
+          >
+            {busy ? "登录中…" : "登录"}
+          </button>
+          <div className="vl-settings-hint">也可通过飞书扫码登录(见登录页)。</div>
+        </div>
+      ) : null}
+    </div>
   );
 }

@@ -7,6 +7,7 @@ import { authFeishuRoute } from "./routes/authFeishu";
 import { docsRoute } from "./routes/docs";
 import { authLdapRoute } from "./routes/authLdap";
 import { meRoute } from "./routes/me";
+import { usersRoute } from "./routes/users";
 
 export const app = new Hono<AppEnv>();
 
@@ -15,3 +16,4 @@ app.route("/api", authFeishuRoute);
 app.route("/api", docsRoute);
 app.route("/api", authLdapRoute);
 app.route("/api", meRoute);
+app.route("/api", usersRoute);

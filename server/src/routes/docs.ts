@@ -15,17 +15,9 @@ import {
   type SavedAsset,
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
+import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { docAssets, docCollaborators, documents, users } from "../schema";
-
-/** 用户对文档的有效角色;null=无权限(linkShare=read 不在此层,调用方按只读兜底) */
-export async function roleOf(userId: number, docId: number): Promise<string | null> {
-  const [row] = await db
-    .select({ role: docCollaborators.role })
-    .from(docCollaborators)
-    .where(and(eq(docCollaborators.docId, docId), eq(docCollaborators.userId, userId)));
-  return row?.role ?? null;
-}
 
 /** 文档 + 访问者角色;deleted 视为不存在;linkShare=read 时无协作者角色也给 reader 兜底 */
 async function accessDoc(userId: number, docId: number): Promise<{
@@ -280,6 +272,109 @@ docsRoute.put("/docs/:id/content", async (c) => {
     );
   }
   return c.json({ version: nextVersion });
+});
+
+/** DELETE /api/docs/:id —— 软删除(manager 及以上) */
+docsRoute.delete("/docs/:id", async (c) => {
+  const user = c.get("user");
+  const ok = await softDeleteDoc(user.id, Number(c.req.param("id")));
+  if (!ok) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  return c.json({ ok: true });
+});
+
+/** PATCH /api/docs/:id/share —— 链接分享开关(manager 及以上) */
+docsRoute.patch("/docs/:id/share", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const role = await roleOf(user.id, docId);
+  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const body = (await c.req.json().catch(() => null)) as { linkShare?: string } | null;
+  if (body?.linkShare !== "none" && body?.linkShare !== "read") {
+    return c.json({ error: { code: "BAD_REQUEST", message: "linkShare 仅 none|read" } }, 400);
+  }
+  await db.update(documents).set({ linkShare: body.linkShare, updatedAt: new Date() }).where(eq(documents.id, docId));
+  return c.json({ linkShare: body.linkShare });
+});
+
+/** POST /api/docs/:id/collaborators —— 邀请/更新协作者(manager 及以上;owner 角色仅 owner 可设) */
+docsRoute.post("/docs/:id/collaborators", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const role = await roleOf(user.id, docId);
+  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const body = (await c.req.json().catch(() => null)) as { userId?: number; role?: string } | null;
+  const targetRole = body?.role;
+  const targetUser = body?.userId;
+  if (typeof targetUser !== "number" || !["owner", "manager", "editor", "reader"].includes(targetRole ?? "")) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "需要 userId 与合法 role" } }, 400);
+  }
+  if (targetRole === "owner" && role !== "owner") {
+    return c.json({ error: { code: "FORBIDDEN", message: "仅 owner 可授予 owner" } }, 403);
+  }
+  const [target] = await db.select().from(users).where(eq(users.id, targetUser));
+  if (!target) return c.json({ error: { code: "NOT_FOUND", message: "用户不存在" } }, 404);
+  const [existing] = await db
+    .select()
+    .from(docCollaborators)
+    .where(and(eq(docCollaborators.docId, docId), eq(docCollaborators.userId, targetUser)));
+  if (existing) {
+    // 不允许通过更新把自己降级/移除 owner 唯一性:若目标是现任 owner,仅 owner 可改
+    if (existing.role === "owner" && role !== "owner") {
+      return c.json({ error: { code: "FORBIDDEN", message: "仅 owner 可变更 owner" } }, 403);
+    }
+    await db
+      .update(docCollaborators)
+      .set({ role: targetRole as "owner" | "manager" | "editor" | "reader" })
+      .where(eq(docCollaborators.id, existing.id));
+  } else {
+    await db.insert(docCollaborators).values({
+      docId,
+      userId: targetUser,
+      role: targetRole as "owner" | "manager" | "editor" | "reader",
+    });
+  }
+  return c.json({ userId: targetUser, role: targetRole });
+});
+
+/** GET /api/docs/:id/collaborators —— 协作者列表(reader 及以上可看) */
+docsRoute.get("/docs/:id/collaborators", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const role = await roleOf(user.id, docId);
+  const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
+  if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  if (!role && doc.linkShare !== "read") return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const rows = await db
+    .select({
+      userId: docCollaborators.userId,
+      role: docCollaborators.role,
+      username: users.username,
+      displayName: users.displayName,
+      avatarUrl: users.avatarUrl,
+    })
+    .from(docCollaborators)
+    .innerJoin(users, eq(users.id, docCollaborators.userId))
+    .where(eq(docCollaborators.docId, docId));
+  return c.json({ collaborators: rows });
+});
+
+/** DELETE /api/docs/:id/collaborators/:userId —— 移除协作者(manager 及以上;owner 仅 owner 可移) */
+docsRoute.delete("/docs/:id/collaborators/:userId", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const targetUser = Number(c.req.param("userId"));
+  const role = await roleOf(user.id, docId);
+  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const [existing] = await db
+    .select()
+    .from(docCollaborators)
+    .where(and(eq(docCollaborators.docId, docId), eq(docCollaborators.userId, targetUser)));
+  if (!existing) return c.json({ error: { code: "NOT_FOUND", message: "协作者不存在" } }, 404);
+  if (existing.role === "owner" && role !== "owner") {
+    return c.json({ error: { code: "FORBIDDEN", message: "仅 owner 可移除 owner" } }, 403);
+  }
+  await db.delete(docCollaborators).where(eq(docCollaborators.id, existing.id));
+  return c.json({ ok: true });
 });
 
 /** GET /api/docs/:id/export —— 无损导出:md(srcPath 还原)+ 资产 zip(reader 及以上) */

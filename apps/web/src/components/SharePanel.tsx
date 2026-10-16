@@ -34,12 +34,12 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
   }
 
   return (
-    <section className="w-comments" style={{ fontSize: 13 }}>
-      <h3 style={{ fontSize: 15 }}>分享与协作</h3>
+    <section className="w-share">
+      <h3>分享与协作</h3>
       
-      <div style={{ margin: "8px 0" }}>
+      <div className="row">
         链接分享:
-        <select
+        <select className="w-select"
           value={linkShare}
           onChange={(e) => {
             const v = e.target.value as "none" | "read";
@@ -51,13 +51,13 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
           <option value="read">知道链接的人可阅读</option>
         </select>
         {linkShare === "read" ? (
-          <button style={{ marginLeft: 8 }} onClick={() => { void navigator.clipboard.writeText(shareUrl); setMsg("链接已复制"); }}>
+          <button className="w-btn sm" style={{ marginLeft: 8 }} onClick={() => { void navigator.clipboard.writeText(shareUrl); setMsg("链接已复制"); }}>
             复制链接
           </button>
         ) : null}
       </div>
-      <div style={{ margin: "8px 0", display: "flex", gap: 8, alignItems: "center" }}>
-        <input
+      <div className="row">
+        <input className="w-input"
           placeholder="搜索用户名邀请…"
           value={q}
           onChange={(e) => {
@@ -69,19 +69,20 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
             }
           }}
         />
-        <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+        <select className="w-select" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
           <option value="manager">可管理</option>
           <option value="editor">可编辑</option>
           <option value="reader">可阅读</option>
         </select>
       </div>
       {results.map((u) => (
-        <div key={u.id} style={{ display: "flex", justifyContent: "space-between", padding: "2px 0" }}>
+        <div className="result" key={u.id}>
           <span>
             {u.displayName}
             {u.feishuBound ? " ✓飞书" : ""}
           </span>
           <button
+            className="w-btn sm"
             onClick={() => {
               api.invite(docId, u.id, inviteRole)
                 .then(() => api.listCollaborators(docId))
@@ -98,13 +99,14 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
           </button>
         </div>
       ))}
-      <ul style={{ listStyle: "none", padding: 0, marginTop: 8 }}>
+      <div style={{ marginTop: 8 }}>
         {collaborators.map((c) => (
-          <li key={c.userId} style={{ padding: "2px 0" }}>
-            {c.displayName} — {c.role}
-          </li>
+          <div className="collab" key={c.userId}>
+            <span>{c.displayName}</span>
+            <span className={`w-badge ${c.role}`}>{c.role}</span>
+          </div>
         ))}
-      </ul>
+      </div>
       {msg ? <div style={{ color: "#888" }}>{msg}</div> : null}
       <div style={{ marginTop: 8 }}>
         导出:<a href={api.exportUrl(docId)}>{docTitle}.md(含资产)</a>

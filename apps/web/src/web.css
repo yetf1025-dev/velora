@@ -222,3 +222,32 @@ a.w-card:hover { text-decoration: none; }
 .w-err { text-align: center; padding: 96px 0; }
 .w-err .code { font-size: 56px; font-weight: 700; color: var(--border-strong); letter-spacing: 0.05em; }
 .w-err p { color: var(--text-2); }
+
+/* ---- 编辑器内排版与阅读一致(ProseMirror) ---- */
+.w-editor-shell .ProseMirror h1 { font-size: 26px; font-weight: 700; margin: 18px 0 14px; }
+.w-editor-shell .ProseMirror h2 { font-size: 20px; font-weight: 650; margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
+.w-editor-shell .ProseMirror h3 { font-size: 16px; font-weight: 600; margin: 20px 0 8px; }
+.w-editor-shell .ProseMirror p { margin: 8px 0; }
+.w-editor-shell .ProseMirror ul, .w-editor-shell .ProseMirror ol { padding-left: 24px; margin: 8px 0; }
+.w-editor-shell .ProseMirror blockquote {
+  margin: 12px 0; padding: 8px 16px; border-left: 3px solid var(--primary);
+  background: var(--primary-soft); border-radius: 0 6px 6px 0; color: var(--text-2);
+}
+.w-editor-shell .ProseMirror code { font-family: var(--mono); font-size: 0.9em; background: #f1f1f4; padding: 2px 6px; border-radius: 5px; }
+.w-editor-shell .ProseMirror pre {
+  background: #1e1e2e; color: #cdd6f4; padding: 14px 18px; border-radius: 10px;
+  overflow-x: auto; font-size: 13px;
+}
+.w-editor-shell .ProseMirror pre code { background: none; padding: 0; color: inherit; }
+.w-editor-shell .ProseMirror table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 13px; }
+.w-editor-shell .ProseMirror th, .w-editor-shell .ProseMirror td { border: 1px solid var(--border); padding: 6px 10px; }
+.w-editor-shell .ProseMirror th { background: #f4f4f5; }
+.w-editor-shell .ProseMirror img { max-width: 100%; border-radius: 8px; }
+.w-editor-shell .ProseMirror hr { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+/* ---- SharePanel 表单 ---- */
+.w-share { margin-top: 28px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+.w-share h3 { margin: 0 0 12px; font-size: 15px; }
+.w-share .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
+.w-share .result { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
+.w-share .collab { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--border); }

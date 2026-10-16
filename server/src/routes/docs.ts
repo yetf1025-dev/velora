@@ -15,7 +15,31 @@ import {
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
 import { authMiddleware, AppEnv } from "../middleware/auth";
-import { docAssets, docCollaborators, documents } from "../schema";
+import { docAssets, docCollaborators, documents, users } from "../schema";
+
+/** 用户对文档的有效角色;null=无权限(linkShare=read 不在此层,调用方按只读兜底) */
+export async function roleOf(userId: number, docId: number): Promise<string | null> {
+  const [row] = await db
+    .select({ role: docCollaborators.role })
+    .from(docCollaborators)
+    .where(and(eq(docCollaborators.docId, docId), eq(docCollaborators.userId, userId)));
+  return row?.role ?? null;
+}
+
+/** 文档 + 访问者角色;deleted 视为不存在;linkShare=read 时无协作者角色也给 reader 兜底 */
+async function accessDoc(userId: number, docId: number): Promise<{
+  doc: typeof documents.$inferSelect;
+  role: string;
+} | null> {
+  const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
+  if (!doc || doc.status === "deleted") return null;
+  const role = await roleOf(userId, docId);
+  if (role) return { doc, role };
+  if (doc.linkShare === "read") return { doc, role: "reader" };
+  return null;
+}
+
+const WRITE_ROLES = new Set(["owner", "manager", "editor"]);
 
 export const docsRoute = new Hono<AppEnv>();
 
@@ -180,6 +204,81 @@ docsRoute.get("/docs", async (c) => {
     )
     .orderBy(desc(documents.updatedAt));
   return c.json({ docs: rows });
+});
+
+/** GET /api/docs/:id —— 文档全文(reader 及以上;linkShare=read 兜底只读) */
+docsRoute.get("/docs/:id", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const { doc, role } = access;
+  const [owner] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, doc.ownerId));
+  return c.json({
+    id: doc.id,
+    title: doc.title,
+    contentMd: doc.contentMd,
+    version: doc.version,
+    status: doc.status,
+    linkShare: doc.linkShare,
+    updatedAt: doc.updatedAt,
+    role,
+    canEdit: WRITE_ROLES.has(role),
+    ownerName: owner?.displayName ?? "",
+  });
+});
+
+/** PUT /api/docs/:id/content —— 乐观锁提交;版本冲突 409 带云端当前内容 */
+docsRoute.put("/docs/:id/content", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const body = (await c.req.json().catch(() => null)) as
+    | { baseVersion?: unknown; contentMd?: unknown }
+    | null;
+  if (!body || typeof body.baseVersion !== "number" || typeof body.contentMd !== "string") {
+    return c.json({ error: { code: "BAD_REQUEST", message: "需要 baseVersion 与 contentMd" } }, 400);
+  }
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  if (!WRITE_ROLES.has(access.role)) {
+    return c.json({ error: { code: "FORBIDDEN", message: "无编辑权限" } }, 403);
+  }
+  const validated = validateAndNormalize(body.contentMd);
+  if (validated === null) {
+    return c.json({ error: { code: "INVALID_MARKDOWN", message: "Markdown 无法解析" } }, 422);
+  }
+
+  const nextVersion = await db.transaction(async (tx) => {
+    // 事务内重读并锁行,防并发提交丢更新
+    const [locked] = await tx
+      .select({ version: documents.version })
+      .from(documents)
+      .where(eq(documents.id, docId))
+      .for("update");
+    if (locked.version !== body.baseVersion) {
+      return null;
+    }
+    await tx
+      .update(documents)
+      .set({ contentMd: validated.normalized, version: locked.version + 1, updatedAt: new Date() })
+      .where(eq(documents.id, docId));
+    return locked.version + 1;
+  });
+
+  if (nextVersion === null) {
+    const [current] = await db
+      .select({ version: documents.version, contentMd: documents.contentMd })
+      .from(documents)
+      .where(eq(documents.id, docId));
+    return c.json(
+      {
+        error: { code: "VERSION_CONFLICT", message: "云端已有他人更新" },
+        current: { version: current.version, contentMd: current.contentMd },
+      },
+      409,
+    );
+  }
+  return c.json({ version: nextVersion });
 });
 
 /** GET /api/docs/shared —— 分享给我的(非 owner/manager 角色) */

@@ -3,7 +3,7 @@ title: Velora 服务端协同实施计划
 date: 2026-10-16
 feature: server-collab
 design: .ai/server/designs/2026-10-15-server-collab-design.md
-status: ready
+status: completed
 readyAt: "2026-10-16"
 stepsCompleted: [exec-step-01-load]
 ---
@@ -579,7 +579,7 @@ stepsCompleted: [exec-step-01-load]
 
 ### Phase 8: 通知与部署
 
-### Task 30: 飞书机器人通知
+### Task 30: 飞书机器人通知 [x]
 
 **目标**:邀请协作/新增评论两个事件 → 飞书 im/v1/messages 发给目标用户 feishuOpenId(未绑定飞书的跳过);评论消息带文档链接
 
@@ -596,7 +596,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:Task 13, Task 18;**外部依赖**:飞书开放平台企业自建应用审批(提醒:Task 1 期间就应提交申请)
 
-### Task 31: Docker Compose 生产编排
+### Task 31: Docker Compose 生产编排 [x]
 
 **目标**:nginx + api + web + mariadb 四容器编排 + .env.prod 模板 + 部署文档,参照 skill-hub 模式
 
@@ -612,7 +612,7 @@ stepsCompleted: [exec-step-01-load]
 
 **复杂度**:中|**依赖**:全部功能任务
 
-### Task 32: 端到端验收(对照验证标准)
+### Task 32: 端到端验收(对照验证标准)[x](e2e 4 项通过;性能项手测清单在部署文档)
 
 **目标**:按设计文档验证标准逐项验收:① round-trip 保真(上云→双端编辑→导出,AST 语义无损)② 同步 ≤3s ③ 同段落并发锁 100% 互斥 ④ 单文档 5 人并发 ⑤ 软删除/权限矩阵过一遍
 

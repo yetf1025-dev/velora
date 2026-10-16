@@ -42,3 +42,27 @@ export function locateAnchor(contentMd: string, anchor: Anchor): number {
 export function anchorResolvable(contentMd: string, anchor: Anchor): boolean {
   return locateAnchor(contentMd, anchor) >= 0;
 }
+
+/**
+ * 文档更新后重匹配该文档全部评论锚点:miss → mismatch=true(不删除),
+ * 重新命中 → mismatch=false。返回是否有变更(调用方据此广播 commentsInvalidated)。
+ */
+export async function revalidateAnchors(docId: number, contentMd: string): Promise<boolean> {
+  const { db } = await import("./db");
+  const { comments } = await import("../schema");
+  const { eq } = await import("drizzle-orm");
+  const rows = await db
+    .select({ id: comments.id, anchorJson: comments.anchorJson, mismatch: comments.mismatch })
+    .from(comments)
+    .where(eq(comments.docId, docId));
+  let changed = false;
+  for (const row of rows) {
+    const anchor = row.anchorJson as Anchor;
+    const hit = anchorResolvable(contentMd, anchor);
+    if (hit !== !row.mismatch) {
+      await db.update(comments).set({ mismatch: !hit }).where(eq(comments.id, row.id));
+      changed = true;
+    }
+  }
+  return changed;
+}

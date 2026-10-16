@@ -15,6 +15,7 @@ import {
   type SavedAsset,
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
+import { revalidateAnchors } from "../lib/anchor";
 import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { authMiddleware, AppEnv } from "../middleware/auth";
@@ -279,6 +280,12 @@ docsRoute.put("/docs/:id/content", async (c) => {
     contentMd: validated.normalized,
     by: { userId: user.id, displayName: user.displayName },
   });
+  // 锚点失效重匹配(fire-and-forget,失败仅影响 mismatch 展示)
+  void revalidateAnchors(docId, validated.normalized)
+    .then((changed) => {
+      if (changed) broadcast(docId, { t: "commentsInvalidated" });
+    })
+    .catch(() => {});
   return c.json({ version: nextVersion });
 });
 

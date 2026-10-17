@@ -5,6 +5,7 @@
  * - 回声:by.userId===me 的 docUpdated 不回写;写盘前 notifySelfWriteStart 吸文件监听回声
  */
 import { applyRemoteDocument, CloudWsClient } from "@velora/editor-core";
+import type { CloudService } from "./cloudService";
 import type { Editor } from "@tiptap/core";
 import { useAppStore } from "../state/appStore";
 import { useCloudStore } from "../state/cloudStore";
@@ -42,8 +43,9 @@ async function writeRemoteToDisk(contentMd: string): Promise<void> {
 }
 
 /** 启动某云端文档的同步(打开上云文档时调用) */
-export function startCloudSync(opts: { docId: number; serverUrl: string; version: number }): void {
+export function startCloudSync(opts: { docId: number; serverUrl: string; version: number; svc: CloudService }): void {
   stopCloudSync();
+  cancelled = false;
   const { svc, me } = useCloudStore.getState();
   if (!me) return;
   useCloudStore.getState().setCloudDoc({ docId: opts.docId, version: opts.version });
@@ -95,9 +97,32 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
     },
   });
   client.connect();
+
+  // 打开即对比版本:落后于云端 → 立刻拉取(WPS 式;dirty 时走冲突)
+  void (async () => {
+    try {
+      const d = await opts.svc.getDoc(opts.docId);
+      if (cancelled || d.version <= opts.version) return;
+      useCloudStore.getState().bumpVersion(d.version);
+      if (useAppStore.getState().dirty) {
+        useCloudStore.setState({
+          conflict: { docId: opts.docId, cloudVersion: d.version, cloudMd: d.contentMd },
+        });
+        return;
+      }
+      applyRemoteToEditor(d.contentMd);
+      await writeRemoteToDisk(d.contentMd);
+      useCloudStore.setState({ lastSyncAt: Date.now() });
+    } catch {
+      // 拉取失败:ws 已在,后续提交/广播会再对齐
+    }
+  })();
+
 }
 
+let cancelled = false;
 export function stopCloudSync(): void {
+  cancelled = true;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
   client?.close();

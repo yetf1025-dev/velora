@@ -177,7 +177,12 @@ export const useCloudStore = create<CloudState>()(
               lastSyncAt: Date.now(),
             });
             const { startCloudSync } = await import("../platform/cloudSyncBridge");
-            startCloudSync({ docId: created.id, serverUrl: get().serverUrl, version: created.version });
+            startCloudSync({
+              docId: created.id,
+              serverUrl: get().serverUrl,
+              version: created.version,
+              svc: get().svc,
+            });
             void get().refreshLists();
             if (skipped.length > 0) {
               set({ uploadMessage: `已上云,但 ${skipped.length} 个资产读取失败未上传` });

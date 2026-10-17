@@ -307,7 +307,12 @@ export function VeloraEditor() {
     if (useCloudStore.getState().cloudDoc?.docId === bound.docId) return;
     void (async () => {
       const { startCloudSync } = await import("../platform/cloudSyncBridge");
-      startCloudSync({ docId: bound.docId, serverUrl: useCloudStore.getState().serverUrl, version: bound.version });
+      startCloudSync({
+        docId: bound.docId,
+        serverUrl: useCloudStore.getState().serverUrl,
+        version: bound.version,
+        svc: useCloudStore.getState().svc,
+      });
     })();
   }, [editor, cloudFilePath, cloudBindings, cloudStatus]);
 

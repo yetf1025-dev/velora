@@ -1,5 +1,6 @@
 import { useAppStore } from "../state/appStore";
 import { CloudTitleBarActions } from "./CloudTitleBarActions";
+import { WidthControl } from "./WidthControl";
 
 /** 顶部标题栏:显示当前文件名,可拖拽移动窗口 */
 export function TitleBar() {
@@ -34,6 +35,7 @@ export function TitleBar() {
           "Velora"
         )}
       </span>
+      <WidthControl />
       <CloudTitleBarActions />
     </div>
   );

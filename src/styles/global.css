@@ -184,3 +184,20 @@ body {
   color: var(--vl-accent-text);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.18);
 }
+
+/* ---- 标题栏宽度档位切换 ---- */
+.w-width-ctl {
+  display: inline-flex; gap: 2px;
+  background: rgb(255 255 255 / 0.08);
+  border-radius: 6px; padding: 2px;
+}
+.w-width-ctl button {
+  border: none; background: transparent; padding: 2px 8px;
+  font-size: 11px; border-radius: 4px; color: var(--vl-text-muted);
+  cursor: pointer; user-select: none;
+}
+.w-width-ctl button:hover { color: var(--vl-text); }
+.w-width-ctl button.active {
+  background: var(--vl-editor-bg); color: var(--vl-text);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+}

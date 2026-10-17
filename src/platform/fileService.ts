@@ -29,6 +29,17 @@ export async function saveMarkdownFile(
     if (!picked) return null;
     path = picked;
   }
+  // 欢迎内容守卫:不允许把应用欢迎页覆盖到用户文档(历史事故:编辑器内容被意外重置后自动保存覆盖文件)。
+  // 若目标文件本身就是欢迎文档则放行。
+  const isWelcome = content.includes("title: Velora 之旅") && content.includes("# 欢迎使用 Velora");
+  if (isWelcome) {
+    const existing = await readTextFile(path).catch(() => "");
+    if (!(existing.includes("title: Velora 之旅") && existing.includes("# 欢迎使用 Velora"))) {
+      return null; // 静默拒写(调用方 dirty 状态保留,用户可感知)
+    }
+  }
+  // 写盘前备份旧内容(<path>.bak):任何写入 bug 都可从 .bak 恢复
+  await invoke("backup_file", { path }).catch(() => {});
   await invoke("write_file", { path, content });
   return path;
 }

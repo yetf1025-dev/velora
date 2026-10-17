@@ -80,6 +80,17 @@ fn read_file(path: String) -> Result<String, String> {
     std::fs::read_to_string(&path).map_err(|e| format!("读取文件失败 {path}: {e}"))
 }
 
+/// 写盘前备份:把现有文件拷为 <path>.bak(存在才拷;无侧信道风险,纯系统能力)。
+#[tauri::command]
+fn backup_file(path: String) -> Result<(), String> {
+    let src = std::path::Path::new(&path);
+    if src.exists() {
+        let bak = std::path::PathBuf::from(format!("{path}.bak"));
+        std::fs::copy(src, &bak).map_err(|e| format!("备份失败 {path}: {e}"))?;
+    }
+    Ok(())
+}
+
 /// 读二进制文件(上云资产:png/jpg 等非文本资源)。与 read_file 对称的系统能力。
 #[tauri::command]
 fn read_file_binary(path: String) -> Result<Vec<u8>, String> {
@@ -481,6 +492,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             read_file,
             read_file_binary,
+            backup_file,
             write_file,
             read_dir_tree,
             git_status,

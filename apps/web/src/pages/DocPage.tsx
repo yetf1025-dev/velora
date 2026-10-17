@@ -299,7 +299,15 @@ export function DocPage({ docId, initialEdit, navigate }: { docId: number; initi
           <span className="meta">
             {doc.ownerName} · {saveState || `更新于 ${new Date(doc.updatedAt).toLocaleString()}`}
           </span>
-          <span style={{ display: "flex", gap: 8 }}>
+          <span style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <span className="meta" style={{ marginRight: 4 }}>宽度</span>
+            <div className="w-width-ctl">
+              {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
+                <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>
+                  {label}
+                </button>
+              ))}
+            </div>
             {canEdit ? (
               <button className="w-btn sm primary" onClick={toggleEdit}>
                 {editing ? "完成" : "编辑"}
@@ -417,17 +425,6 @@ export function DocPage({ docId, initialEdit, navigate }: { docId: number; initi
               </div>
             </div>
           ))}
-        </div>
-
-        <div style={{ display: "flex", justifyContent: "flex-end", alignItems: "center", gap: 8, marginTop: 20 }}>
-          <span className="meta">阅读宽度</span>
-          <div className="w-width-ctl">
-            {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
-              <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>
-                {label}
-              </button>
-            ))}
-          </div>
         </div>
 
         <SharePanel docId={docId} docTitle={doc.title} role={doc.role} />

@@ -21,12 +21,15 @@ authLdapRoute.post("/auth/ldap", async (c) => {
     return c.json({ error: { code: "BAD_REQUEST", message: "需要 username 与 password" } }, 400);
   }
 
-  const ldapUser = await authenticateLdap(username, password);
+  // 输入容错:邮箱形式(zhangsan@corp.com)统一取 @ 前段,
+  // 与 sAMAccountName 对齐;账号标识也用去域后的名字(同一人同一户)
+  const loginName = username.trim().split("@")[0];
+  const ldapUser = await authenticateLdap(loginName, password);
   if (!ldapUser) {
     return c.json({ error: { code: "UNAUTHORIZED", message: "LDAP 用户名或密码错误" } }, 401);
   }
 
-  const [existing] = await db.select().from(users).where(eq(users.username, username));
+  const [existing] = await db.select().from(users).where(eq(users.username, loginName));
   let uid: number;
   if (existing) {
     uid = existing.id;
@@ -43,8 +46,8 @@ authLdapRoute.post("/auth/ldap", async (c) => {
     const [created] = await db
       .insert(users)
       .values({
-        username,
-        email: ldapUser.email ?? `${username}@ldap.local`,
+        username: loginName,
+        email: ldapUser.email ?? `${loginName}@ldap.local`,
         displayName: ldapUser.displayName,
         ldapDn: ldapUser.dn,
       });
@@ -59,5 +62,5 @@ authLdapRoute.post("/auth/ldap", async (c) => {
     maxAge: 7 * 86400,
   });
   // 桌面端(跨源 WebView)无法依赖 cookie,返回 token 走 Bearer
-  return c.json({ id: uid, username, displayName: ldapUser.displayName, token });
+  return c.json({ id: uid, username: loginName, displayName: ldapUser.displayName, token });
 });

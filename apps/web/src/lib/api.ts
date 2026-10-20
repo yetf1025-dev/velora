@@ -41,6 +41,10 @@ export const api = {
       body: JSON.stringify({ baseVersion, contentMd }),
     }),
   exportUrl: (id: number) => `/api/docs/${id}/export`,
+  requestAccess: (id: number) =>
+    request<{ ok: boolean; throttled?: boolean; delivered: boolean; ownerName: string }>(`/api/docs/${id}/access-request`, {
+      method: "POST",
+    }),
   searchUsers: (q: string) =>
     request<{ users: { id: number; displayName: string; feishuBound: boolean }[] }>(`/api/users/search?q=${encodeURIComponent(q)}`),
   invite: (id: number, userId: number, role: string) =>

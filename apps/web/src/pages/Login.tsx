@@ -1,5 +1,5 @@
 /**
- * 登录页:LDAP 表单 + 飞书扫码跳转。
+ * 登录页:左侧品牌区 + 右侧 LDAP 表单(飞书扫码入口)。
  */
 import { useState } from "react";
 import { api } from "../lib/api";
@@ -27,14 +27,24 @@ export function LoginPage({
 
   return (
     <div className="w-login-wrap">
+      <div className="w-login-brand">
+        <span className="logo">V</span>
+        <h1>Velora 云端文档</h1>
+        <p>AI-Native 工程文档编辑器的云端侧——桌面端写,任意设备读,协同评。</p>
+        <ul>
+          <li>与桌面端同一排版引擎,打开即编辑,所见即所得</li>
+          <li>Mermaid / SVG / 数学公式原生渲染</li>
+          <li>乐观锁版本管理,多人协作不丢修改</li>
+        </ul>
+      </div>
       <div className="w-login-card">
-        <h2>登录 Velora 云端</h2>
+        <h2>登录</h2>
         <div className="sub">用公司域账号访问团队文档</div>
         <div className="field">
           <label>域账号</label>
           <input
             className="w-input"
-            placeholder="sAMAccountName,如 zhangsan"
+            placeholder="如 zhangsan(邮箱亦可)"
             value={username}
             autoFocus
             onChange={(e) => setUsername(e.target.value)}
@@ -60,6 +70,7 @@ export function LoginPage({
         <a className="w-btn" style={{ width: "100%", justifyContent: "center" }} href="/api/auth/feishu/login">
           飞书扫码登录
         </a>
+        <div className="w-login-foot">Velora · 内部协作文档平台</div>
       </div>
     </div>
   );

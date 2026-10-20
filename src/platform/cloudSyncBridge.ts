@@ -60,8 +60,11 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
     },
     getLocalMd: getCleanMarkdownForAi,
     getLocalVersion: () => useCloudStore.getState().cloudDoc?.version ?? opts.version,
-    onDocUpdated: (contentMd, version, by) => {
-      if (by.userId === me.id) return; // 自己提交的回声:编辑器已是实态
+    onDocUpdated: (contentMd, version) => {
+      // 版本闸:自己提交的回声(version 不超前)直接忽略;同账号其他端
+      // (Web/另一台桌面)的更新 version 会超前,照常应用——双端同步不再互盲
+      const known = useCloudStore.getState().cloudDoc?.version ?? 0;
+      if (version <= known) return;
       useCloudStore.getState().bumpVersion(version);
       applyRemoteToEditor(contentMd);
       void writeRemoteToDisk(contentMd);

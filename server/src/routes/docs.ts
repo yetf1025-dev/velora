@@ -18,9 +18,15 @@ import { validateAndNormalize } from "../lib/docValidate";
 import { revalidateAnchors } from "../lib/anchor";
 import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
-import { notifyInvite } from "../lib/notify";
+import { notifyInvite, notifyUser } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { docAssets, docCollaborators, documents, users } from "../schema";
+
+/** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
+function intParam(raw: string): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : null;
+}
 
 /** 文档 + 访问者角色;deleted 视为不存在;linkShare=read 时无协作者角色也给 reader 兜底 */
 async function accessDoc(userId: number, docId: number): Promise<{
@@ -134,7 +140,8 @@ docsRoute.post("/docs", async (c) => {
 /** POST /api/docs/:id/assets —— 向已有文档追加资产(multipart,part 名 = 引用路径) */
 docsRoute.post("/docs/:id/assets", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
   if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const [collab] = await db
@@ -229,8 +236,8 @@ docsRoute.get("/docs/shared", async (c) => {
 /** GET /api/docs/:id —— 文档全文(reader 及以上;linkShare=read 兜底只读) */
 docsRoute.get("/docs/:id", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
-  if (!Number.isInteger(docId)) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const access = await accessDoc(user.id, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc, role } = access;
@@ -252,7 +259,8 @@ docsRoute.get("/docs/:id", async (c) => {
 /** PUT /api/docs/:id/content —— 乐观锁提交;版本冲突 409 带云端当前内容 */
 docsRoute.put("/docs/:id/content", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const body = (await c.req.json().catch(() => null)) as
     | { baseVersion?: unknown; contentMd?: unknown }
     | null;
@@ -326,7 +334,8 @@ docsRoute.delete("/docs/:id", async (c) => {
 /** PATCH /api/docs/:id/share —— 链接分享开关(manager 及以上) */
 docsRoute.patch("/docs/:id/share", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOf(user.id, docId);
   if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const body = (await c.req.json().catch(() => null)) as { linkShare?: string } | null;
@@ -340,7 +349,8 @@ docsRoute.patch("/docs/:id/share", async (c) => {
 /** POST /api/docs/:id/collaborators —— 邀请/更新协作者(manager 及以上;owner 角色仅 owner 可设) */
 docsRoute.post("/docs/:id/collaborators", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOf(user.id, docId);
   if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const body = (await c.req.json().catch(() => null)) as { userId?: number; role?: string } | null;
@@ -383,7 +393,8 @@ docsRoute.post("/docs/:id/collaborators", async (c) => {
 /** GET /api/docs/:id/collaborators —— 协作者列表(reader 及以上可看) */
 docsRoute.get("/docs/:id/collaborators", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOf(user.id, docId);
   const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
   if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
@@ -405,8 +416,11 @@ docsRoute.get("/docs/:id/collaborators", async (c) => {
 /** DELETE /api/docs/:id/collaborators/:userId —— 移除协作者(manager 及以上;owner 仅 owner 可移) */
 docsRoute.delete("/docs/:id/collaborators/:userId", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
-  const targetUser = Number(c.req.param("userId"));
+  const docId = intParam(c.req.param("id"));
+  const targetUser = intParam(c.req.param("userId"));
+  if (docId === null || targetUser === null) {
+    return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  }
   const role = await roleOf(user.id, docId);
   if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const [existing] = await db
@@ -421,10 +435,42 @@ docsRoute.delete("/docs/:id/collaborators/:userId", async (c) => {
   return c.json({ ok: true });
 });
 
+/** POST /api/docs/:id/access-request —— 申请编辑权限(Web 只读用户触发)。
+ *  飞书私聊通知 owner(未绑定则返回 delivered:false 供前端提示线下联系);
+ *  内存限频:同一用户同一文档 1 小时最多 1 次。 */
+const accessRequestAt = new Map<string, number>();
+
+docsRoute.post("/docs/:id/access-request", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
+  if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const role = await roleOf(user.id, docId);
+  if (!role && doc.linkShare !== "read") {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+
+  const key = `${user.id}:${docId}`;
+  if (Date.now() - (accessRequestAt.get(key) ?? 0) < 3600_000) {
+    return c.json({ ok: true, throttled: true, delivered: true, ownerName: "" });
+  }
+  accessRequestAt.set(key, Date.now());
+
+  const [owner] = await db.select().from(users).where(eq(users.id, doc.ownerId));
+  await notifyUser(
+    owner?.feishuOpenId ?? null,
+    `【Velora】${user.displayName} 申请编辑「${doc.title}」的权限,请到协作者面板为其开通`,
+    `/#/doc/${docId}/read`,
+  );
+  return c.json({ ok: true, delivered: owner?.feishuOpenId != null, ownerName: owner?.displayName ?? "" });
+});
+
 /** GET /api/docs/:id/export —— 无损导出:md(srcPath 还原)+ 资产 zip(reader 及以上) */
 docsRoute.get("/docs/:id/export", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const access = await accessDoc(user.id, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc } = access;

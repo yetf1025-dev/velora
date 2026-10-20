@@ -1,6 +1,6 @@
 /**
  * Velora 云端文档 Web 端。
- * 布局:左侧文档列表侧栏 + 右侧内容(阅读/编辑)。未登录 → 登录页。
+ * 布局:左侧文档列表侧栏 + 右侧内容(所见即所得编辑/阅读)。未登录 → 登录页。
  */
 import { useEffect, useState } from "react";
 import { api } from "./lib/api";
@@ -56,12 +56,22 @@ export function App() {
   let page: React.ReactNode;
   const routeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
   if (routeDocId != null) {
-    page = <DocPage docId={routeDocId} initialEdit={route.endsWith("/edit")} navigate={navigate} />;
+    page = <DocPage docId={routeDocId} navigate={navigate} meId={me.id} />;
   } else if (route === "/docs") {
     page = (
-      <div className="w-page">
-        <h2 style={{ margin: "0 0 16px", fontSize: 20 }}>欢迎使用 Velora 云端文档</h2>
-        <p className="meta">从左侧选择一篇文档开始阅读;桌面端写好的文档「同步上云」后会出现在列表里。</p>
+      <div className="w-welcome">
+        <div className="w-welcome-hero">
+          <span className="logo">V</span>
+          <h2>Velora 云端文档</h2>
+          <p>从左侧选择一篇文档开始——打开即编辑,所见即所得,与桌面端同一排版引擎。</p>
+          <div className="w-welcome-keys">
+            <span><kbd>⌘1</kbd>~<kbd>⌘6</kbd> 标题</span>
+            <span><kbd>⌘B</kbd> / <kbd>⌘I</kbd> 加粗 / 斜体</span>
+            <span><kbd>⌘⌥C</kbd> 代码块</span>
+            <span><kbd>⌘⌥M</kbd> Mermaid 图</span>
+            <span><kbd>⌘S</kbd> 立即保存</span>
+          </div>
+        </div>
       </div>
     );
   } else {

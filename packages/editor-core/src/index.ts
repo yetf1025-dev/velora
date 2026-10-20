@@ -12,6 +12,7 @@ export { FrontmatterNode } from "./extensions/frontmatter/FrontmatterNode";
 export { Toc } from "./extensions/toc";
 export { FormattingKeymap } from "./extensions/FormattingKeymap";
 export { SourceMarkers } from "./extensions/sourceMarkers";
+export { MermaidNode } from "./extensions/mermaid/MermaidNode";
 export { SvgBlockParser, SvgNode } from "./extensions/svg/SvgNode";
 export { SvgCanvasEditor } from "./extensions/svg/SvgCanvasEditor";
 export { HtmlBlock, HtmlBlockParser } from "./extensions/htmlblock/HtmlNode";

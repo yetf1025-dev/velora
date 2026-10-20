@@ -28,7 +28,8 @@ export function veloraBaseExtensions() {
     Image,
     TaskList,
     TaskItem.configure({ nested: true }),
-    TableKit,
+    // renderWrapper 与桌面 VeloraEditor 一致:超宽表格在列内横向滚动
+    TableKit.configure({ table: { renderWrapper: true } }),
     MermaidNode,
     DetailsNode,
     TocNode,

@@ -41,3 +41,4 @@ server/.env
 server/data/
 server/data/
 .env.prod
+deploy/runtime/

@@ -17,9 +17,16 @@ export const commentsRoute = new Hono<AppEnv>();
 
 commentsRoute.use("/docs/:id/comments*", authMiddleware);
 
+/** :id 非整数直接 404,不进 SQL(NaN 曾打穿 WHERE 子句) */
+function intParam(raw: string): number | null {
+  const n = Number(raw);
+  return Number.isInteger(n) ? n : null;
+}
+
 commentsRoute.post("/docs/:id/comments", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOf(user.id, docId);
   if (!role) return c.json({ error: { code: "NOT_FOUND" } }, 404);
 
@@ -72,7 +79,8 @@ commentsRoute.post("/docs/:id/comments", async (c) => {
 
 commentsRoute.get("/docs/:id/comments", async (c) => {
   const user = c.get("user");
-  const docId = Number(c.req.param("id"));
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOf(user.id, docId);
   if (!role) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const rows = await db

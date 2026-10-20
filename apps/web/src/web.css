@@ -76,27 +76,34 @@ a:hover { text-decoration: underline; }
 }
 .w-width-ctl button.active { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm); }
 
-/* ---- 编辑格式工具栏(可编辑用户常驻) ---- */
-.w-ftoolbar {
-  display: flex; align-items: center; gap: 2px; flex-wrap: wrap;
-  background: var(--surface); border: 1px solid var(--border);
-  border-radius: 8px; padding: 4px; margin-bottom: 10px;
-  position: sticky; top: 0; z-index: 10; box-shadow: var(--shadow-sm);
+/* ---- 编辑列(块手柄定位基准) ---- */
+.w-editor-col { position: relative; }
+
+/* ---- 块手柄菜单(每行左侧抓手点开;桌面端同款动作集) ---- */
+.w-block-menu {
+  position: absolute;
+  top: 28px; left: -8px;
+  z-index: 40; min-width: 190px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--vl-shadow);
+  padding: 5px;
+  display: flex; flex-direction: column;
 }
-.w-tbtn {
-  min-width: 28px; height: 28px; padding: 0 6px;
-  border: none; background: transparent; border-radius: 6px;
-  color: var(--text-2); font-size: 13px; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
+.w-block-item {
+  display: flex; justify-content: space-between; align-items: center; gap: 18px;
+  border: none; background: transparent; cursor: pointer;
+  padding: 6px 10px; border-radius: 6px;
+  font-size: 13px; color: var(--text); text-align: left;
 }
-.w-tbtn:hover { background: #f0f0f2; color: var(--text); }
-.w-tbtn.active { background: var(--primary-soft); color: var(--primary); }
-.w-tsep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
-.w-tselect {
-  border: none; background: transparent; font-size: 13px;
-  color: var(--text); padding: 4px 6px; border-radius: 6px; cursor: pointer;
+.w-block-item:hover { background: var(--vl-panel-active); }
+.w-block-item.danger { color: var(--vl-danger); }
+.w-block-shortcut {
+  font-size: 11px; color: var(--text-3);
+  font-family: var(--mono);
 }
-.w-tselect:hover { background: #f0f0f2; }
+.w-block-sep { height: 1px; background: var(--border); margin: 4px 8px; }
 
 /* ---- 布局骨架:左侧栏 + 主区 ---- */
 .w-shell { display: flex; height: 100vh; overflow: hidden; }

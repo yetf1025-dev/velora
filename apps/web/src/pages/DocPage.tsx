@@ -21,6 +21,7 @@ import { api, CloudAuthError } from "../lib/api";
 import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
+import { WebBlockHandle } from "../components/BlockHandle";
 import "@velora/editor-core/editor.css";
 import "@velora/editor-core/extensions/mermaid/mermaid.css";
 import "@velora/editor-core/extensions/details/details.css";
@@ -83,55 +84,7 @@ function SelectionToolbar({ editor }: { editor: Editor }): React.ReactNode {
   );
 }
 
-/** 格式工具栏(可编辑用户常驻置顶;标题注明快捷键) */
-function FormatToolbar({ editor }: { editor: Editor }): React.ReactNode {
-  const chain = () => editor.chain().focus();
-  const Btn = ({ active, onClick, title, children }: { active?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
-    <button type="button" className={`w-tbtn ${active ? "active" : ""}`} title={title} onMouseDown={(e) => e.preventDefault()} onClick={onClick}>
-      {children}
-    </button>
-  );
-  const Sep = () => <span className="w-tsep" />;
-  const levels = ["1", "2", "3"] as const;
-  const current = levels.find((l) => editor.isActive("heading", { level: Number(l) }));
-
-  return (
-    <div className="w-ftoolbar">
-      <select
-        className="w-tselect"
-        value={current ? `h${current}` : "p"}
-        onChange={(e) => {
-          const v = e.target.value;
-          if (v === "p") chain().setParagraph().run();
-          else chain().setHeading({ level: Number(v.slice(1)) as 1 | 2 | 3 }).run();
-        }}
-      >
-        <option value="p">正文 ⌘0</option>
-        <option value="h1">标题 1 ⌘1</option>
-        <option value="h2">标题 2 ⌘2</option>
-        <option value="h3">标题 3 ⌘3</option>
-      </select>
-      <Sep />
-      <Btn active={editor.isActive("bold")} title="加粗 ⌘B" onClick={() => chain().toggleBold().run()}><strong>B</strong></Btn>
-      <Btn active={editor.isActive("italic")} title="斜体 ⌘I" onClick={() => chain().toggleItalic().run()}><em>I</em></Btn>
-      <Btn active={editor.isActive("strike")} title="删除线 ⇧⌘S" onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
-      <Btn active={editor.isActive("code")} title="行内代码" onClick={() => chain().toggleCode().run()}>{"<>"}</Btn>
-      <Sep />
-      <Btn active={editor.isActive("bulletList")} title="无序列表 ⌘⌥U" onClick={() => chain().toggleBulletList().run()}>•≡</Btn>
-      <Btn active={editor.isActive("orderedList")} title="有序列表 ⌘⌥O" onClick={() => chain().toggleOrderedList().run()}>1≡</Btn>
-      <Btn active={editor.isActive("taskList")} title="任务列表 ⌘⌥T" onClick={() => chain().toggleTaskList().run()}>☑</Btn>
-      <Btn active={editor.isActive("blockquote")} title="引用 ⌘⌥Q" onClick={() => chain().toggleBlockquote().run()}>❝</Btn>
-      <Sep />
-      <Btn active={editor.isActive("codeBlock")} title="代码块 ⌘⌥C" onClick={() => chain().toggleCodeBlock().run()}>{"{ }"}</Btn>
-      <Btn title="Mermaid 图 ⌘⌥M" onClick={() => chain().insertMermaid().run()}>◇</Btn>
-      <Btn title="分割线" onClick={() => chain().setHorizontalRule().run()}>—</Btn>
-      <Btn title="表格" onClick={() => chain().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()}>⊞</Btn>
-      <Sep />
-      <Btn title="撤销" onClick={() => chain().undo().run()}>↶</Btn>
-      <Btn title="重做" onClick={() => chain().redo().run()}>↷</Btn>
-    </div>
-  );
-}
+/** 格式操作走「每行左侧块手柄」(BlockHandle,与桌面端一致)+ 选中浮动工具栏 + 快捷键 */
 
 export function DocPage({
   docId,
@@ -156,6 +109,7 @@ export function DocPage({
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
   const clientRef = useRef<CloudWsClient | null>(null);
   const editorRef = useRef<Editor | null>(null);
+  const editorColRef = useRef<HTMLDivElement | null>(null);
   const versionRef = useRef(0);
   const dirtyRef = useRef(false);
   const applyingRef = useRef(false);
@@ -439,8 +393,6 @@ export function DocPage({
           </div>
         ) : null}
 
-        {canEdit && editor ? <FormatToolbar editor={editor} /> : null}
-
         <div
           className="w-article"
           onMouseUp={() => {
@@ -459,7 +411,10 @@ export function DocPage({
             }
           }}
         >
-          {editor ? <EditorContent editor={editor} /> : null}
+          <div className="w-editor-col" ref={editorColRef}>
+            {editor ? <EditorContent editor={editor} /> : null}
+            {editor && canEdit ? <WebBlockHandle editor={editor} containerRef={editorColRef} /> : null}
+          </div>
           {editor && canEdit ? <SelectionToolbar editor={editor} /> : null}
         </div>
 

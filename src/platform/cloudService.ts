@@ -120,7 +120,13 @@ export function createCloudService(baseUrl: string, fetchImpl: typeof fetch = fe
         body: JSON.stringify({ ticket }),
       }),
     updateContent: (id: number, baseVersion: number, contentMd: string) =>
-      request<{ version: number }>(`/api/docs/${id}/content`, {
+      request<{
+        version: number;
+        /** true = 服务端做了三方合并(contentMd 为合并结果) */
+        merged?: boolean;
+        contentMd?: string;
+        conflicts?: { base: string | null; ours: string | null; theirs: string | null }[];
+      }>(`/api/docs/${id}/content`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ baseVersion, contentMd }),

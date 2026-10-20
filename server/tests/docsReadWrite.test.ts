@@ -8,7 +8,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../src/app";
 import { db, pool } from "../src/lib/db";
 import { createSessionToken } from "../src/lib/session";
-import { docCollaborators, documents, users } from "../src/schema";
+import { docCollaborators, docRevisions, documents, users } from "../src/schema";
 
 const P = {
   owner: { username: "__rw_owner", email: "__rw_owner@test", displayName: "O" },
@@ -41,6 +41,8 @@ beforeEach(async () => {
     .insert(documents)
     .values({ title: "RW 文档", ownerId: ids.owner, contentMd: "# v1\n\n初版。" });
   docId = d.insertId;
+  // v1 快照(与生产 POST /docs 一致:合并基线)
+  await db.insert(docRevisions).values({ docId, version: 1, contentMd: "# v1\n\n初版。", userId: ids.owner });
   await db.insert(docCollaborators).values({ docId, userId: ids.owner, role: "owner" });
   await db.insert(docCollaborators).values({ docId, userId: ids.reader, role: "reader" });
 });
@@ -86,7 +88,7 @@ describe("GET /api/docs/:id 读取门禁", () => {
 });
 
 describe("PUT /api/docs/:id/content 乐观锁提交", () => {
-  it("① 版本一致 → 200 version+1;过期 → 409 带云端当前内容", async () => {
+  it("① 版本一致 → 200 version+1;过期基线 → 三方合并 200(同块冲突保云端);无快照基线 → 409 BASE_TOO_OLD", async () => {
     const ok = await app.request(`/api/docs/${docId}/content`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", Cookie: cookies.owner },
@@ -95,19 +97,37 @@ describe("PUT /api/docs/:id/content 乐观锁提交", () => {
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { version: number }).version).toBe(2);
 
-    const conflict = await app.request(`/api/docs/${docId}/content`, {
+    // 基线落后但快照在窗口内:不再 409,服务端三方合并;
+    // 两边都改了首块且不同 → 保留云端,冲突明细带 ours 全文
+    const stale = await app.request(`/api/docs/${docId}/content`, {
       method: "PUT",
       headers: { "Content-Type": "application/json", Cookie: cookies.owner },
       body: JSON.stringify({ baseVersion: 1, contentMd: "# 过期提交" }),
     });
-    expect(conflict.status).toBe(409);
-    const body = (await conflict.json()) as {
-      error: { code: string };
-      current: { version: number; contentMd: string };
+    expect(stale.status).toBe(200);
+    const merged = (await stale.json()) as {
+      version: number;
+      merged: boolean;
+      contentMd: string;
+      conflicts: { ours: string | null; theirs: string | null }[];
     };
-    expect(body.error.code).toBe("VERSION_CONFLICT");
-    expect(body.current.version).toBe(2);
-    expect(body.current.contentMd).toContain("v2");
+    expect(merged.merged).toBe(true);
+    expect(merged.version).toBe(3);
+    expect(merged.contentMd).toContain("v2");
+    expect(merged.contentMd).not.toContain("过期提交");
+    expect(merged.conflicts).toHaveLength(1);
+    expect(merged.conflicts[0].ours).toContain("过期提交");
+
+    // 基线连快照都没有(超出保留窗口)→ 409 BASE_TOO_OLD 兜底
+    const tooOld = await app.request(`/api/docs/${docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookies.owner },
+      body: JSON.stringify({ baseVersion: 0, contentMd: "# x" }),
+    });
+    expect(tooOld.status).toBe(409);
+    const body = (await tooOld.json()) as { error: { code: string }; current: { version: number } };
+    expect(body.error.code).toBe("BASE_TOO_OLD");
+    expect(body.current.version).toBe(3);
   });
 
   it("② reader 提交 → 403", async () => {

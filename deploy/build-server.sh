@@ -21,4 +21,7 @@ ESBUILD=server/node_modules/.bin/esbuild
   --external:fsevents --legal-comments=none
 
 echo '{"name":"velora-server-dist","version":"0.1.0","private":true}' > "$OUT/package.json"
+# 迁移目录随包(migrate.js 从 ./drizzle 按序执行)
+rm -rf "$OUT/drizzle"
+cp -r server/drizzle "$OUT/drizzle"
 echo "built: $OUT (main.js $(du -h "$OUT/main.js" | cut -f1), migrate.js $(du -h "$OUT/migrate.js" | cut -f1))"

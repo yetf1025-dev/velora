@@ -9,7 +9,7 @@ import { app } from "../src/app";
 import { db, pool } from "../src/lib/db";
 import { createSessionToken } from "../src/lib/session";
 import { startServer } from "../src/index";
-import { docCollaborators, documents, users } from "../src/schema";
+import { docCollaborators, docRevisions, documents, users } from "../src/schema";
 
 const PORT = 3207;
 let server: ReturnType<typeof startServer>;
@@ -79,6 +79,8 @@ beforeAll(async () => {
   cookieB = `velora_session=${await createSessionToken(uidB)}`;
   const [d] = await db.insert(documents).values({ title: "bcast", ownerId: uidA, contentMd: "# v1" });
   docId = d.insertId;
+  // v1 快照(与生产 POST /docs 一致:合并基线)
+  await db.insert(docRevisions).values({ docId, version: 1, contentMd: "# v1", userId: uidA });
   await db.insert(docCollaborators).values({ docId, userId: uidA, role: "owner" });
   await db.insert(docCollaborators).values({ docId, userId: uidB, role: "editor" });
 });
@@ -114,7 +116,7 @@ describe("提交整篇广播", () => {
     b.ws.close();
   });
 
-  it("② 冲突提交(409)不广播", async () => {
+  it("② 过期基线提交 → 三方合并 200 并广播合并结果(同块冲突保云端)", async () => {
     const a = await connect(cookieA);
     await take(a, "lockState");
     const res = await app.request(`/api/docs/${docId}/content`, {
@@ -122,10 +124,15 @@ describe("提交整篇广播", () => {
       headers: { "Content-Type": "application/json", Cookie: cookieA },
       body: JSON.stringify({ baseVersion: 1, contentMd: "# 过期" }),
     });
-    expect(res.status).toBe(409);
-    // 短暂等待确认没有 docUpdated
-    await new Promise((r) => setTimeout(r, 300));
-    expect(a.messages.find((m) => m.t === "docUpdated")).toBeUndefined();
+    expect(res.status).toBe(200);
+    const merged = (await res.json()) as { version: number; merged: boolean; contentMd: string };
+    expect(merged.merged).toBe(true);
+    expect(merged.version).toBe(3);
+    // 广播的是合并后的内容(同块冲突保云端 = v2 内容)
+    const msg = await take<{ version: number; contentMd: string }>(a, "docUpdated");
+    expect(msg.version).toBe(3);
+    expect(msg.contentMd).toContain("A 的修改");
+    expect(msg.contentMd).not.toContain("过期");
     a.ws.close();
   });
 });

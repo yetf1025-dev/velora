@@ -36,7 +36,13 @@ export const api = {
   getDoc: (id: number) =>
     request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string }>(`/api/docs/${id}`),
   updateContent: (id: number, baseVersion: number, contentMd: string) =>
-    request<{ version: number }>(`/api/docs/${id}/content`, {
+    request<{
+      version: number;
+      /** true = 服务端做了三方合并(contentMd 为合并结果) */
+      merged?: boolean;
+      contentMd?: string;
+      conflicts?: { base: string | null; ours: string | null; theirs: string | null }[];
+    }>(`/api/docs/${id}/content`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ baseVersion, contentMd }),
     }),

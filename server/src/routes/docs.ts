@@ -4,8 +4,9 @@
  */
 import { Hono } from "hono";
 import { ZipArchive } from "archiver";
-import { and, desc, eq, inArray, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, ne } from "drizzle-orm";
 import { db, withDeadlockRetry } from "../lib/db";
+import { mergeThreeWay, type MergeConflict } from "../lib/merge";
 import {
   isLocalRef,
   readAssetFile,
@@ -20,7 +21,7 @@ import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
-import { docAssets, docCollaborators, documents, users } from "../schema";
+import { docAssets, docCollaborators, docRevisions, documents, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
 function intParam(raw: string): number | null {
@@ -126,6 +127,18 @@ docsRoute.post("/docs", async (c) => {
         );
         await tx.update(documents).set({ contentMd: rewritten }).where(eq(documents.id, doc.insertId));
       }
+      // v1 快照:后续三方合并的初始基线(base=1 必须可解析)
+      await tx.insert(docRevisions).values({
+        docId: doc.insertId,
+        version: 1,
+        contentMd: saved.length > 0
+          ? rewriteAssetRefs(
+              validated.normalized,
+              saved.map((a) => ({ srcPath: a.srcPath, url: a.url })),
+            )
+          : validated.normalized,
+        userId: user.id,
+      });
       await tx.insert(docCollaborators).values({ docId: doc.insertId, userId: user.id, role: "owner" });
       return doc.insertId;
     });
@@ -256,7 +269,20 @@ docsRoute.get("/docs/:id", async (c) => {
   });
 });
 
-/** PUT /api/docs/:id/content —— 乐观锁提交;版本冲突 409 带云端当前内容 */
+/** PUT /api/docs/:id/content —— 版本化提交(快路径)+ 三方合并(慢路径)。
+ *  baseVersion == head → 直接落库;
+ *  baseVersion <  head → 取 revision[baseVersion] 作 base 做 diff3 块级合并,
+ *                       不相交修改自动归并,同块冲突保 theirs 并返回冲突明细;
+ *  baseVersion 超出快照窗口(默认 100 版)→ 409 BASE_TOO_OLD(整篇二选一兜底)。
+ *  每次成功落库都存 doc_revisions 快照,任何一版内容可找回。 */
+const REVISION_KEEP = 100;
+
+/** 冲突明细截断(防超大 payload;全文在 revisions 里) */
+function capConflicts(conflicts: MergeConflict[]): MergeConflict[] {
+  const cap = (s: string | null): string | null => (s && s.length > 2000 ? `${s.slice(0, 2000)}…` : s);
+  return conflicts.map((cf) => ({ base: cap(cf.base), ours: cap(cf.ours), theirs: cap(cf.theirs) }));
+}
+
 docsRoute.put("/docs/:id/content", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
@@ -276,32 +302,67 @@ docsRoute.put("/docs/:id/content", async (c) => {
   if (validated === null) {
     return c.json({ error: { code: "INVALID_MARKDOWN", message: "Markdown 无法解析" } }, 422);
   }
+  // 闭包内保持类型收窄
+  const baseVersion = body.baseVersion;
 
-  const nextVersion = await withDeadlockRetry(async (tx) => {
+  type Outcome = { version: number; contentMd: string; merged: boolean; conflicts: MergeConflict[] };
+
+  const outcome = await withDeadlockRetry(async (tx): Promise<Outcome | null> => {
     // 事务内重读并锁行,防并发提交丢更新
     const [locked] = await tx
-      .select({ version: documents.version })
+      .select({ version: documents.version, contentMd: documents.contentMd })
       .from(documents)
       .where(eq(documents.id, docId))
       .for("update");
-    if (locked.version !== body.baseVersion) {
-      return null;
+
+    let finalMd: string;
+    let conflicts: MergeConflict[] = [];
+    let merged = false;
+    if (locked.version === baseVersion) {
+      finalMd = validated.normalized;
+    } else if (baseVersion < locked.version) {
+      const [baseRev] = await tx
+        .select({ contentMd: docRevisions.contentMd })
+        .from(docRevisions)
+        .where(and(eq(docRevisions.docId, docId), eq(docRevisions.version, baseVersion)));
+      if (!baseRev) return null; // 基线超出快照窗口 → 409 兜底
+      const r = mergeThreeWay(baseRev.contentMd, validated.normalized, locked.contentMd);
+      finalMd = r.merged;
+      conflicts = r.conflicts;
+      merged = true;
+    } else {
+      return null; // baseVersion 超前于 head(异常):409 兜底
     }
+
+    const next = locked.version + 1;
     await tx
       .update(documents)
-      .set({ contentMd: validated.normalized, version: locked.version + 1, updatedAt: new Date() })
+      .set({ contentMd: finalMd, version: next, updatedAt: new Date() })
       .where(eq(documents.id, docId));
-    return locked.version + 1;
+    await tx.insert(docRevisions).values({
+      docId,
+      version: next,
+      contentMd: finalMd,
+      userId: user.id,
+    });
+    await tx
+      .delete(docRevisions)
+      .where(and(eq(docRevisions.docId, docId), lte(docRevisions.version, next - REVISION_KEEP)));
+    return { version: next, contentMd: finalMd, merged, conflicts };
   });
 
-  if (nextVersion === null) {
+  if (outcome === null) {
     const [current] = await db
       .select({ version: documents.version, contentMd: documents.contentMd })
       .from(documents)
       .where(eq(documents.id, docId));
+    const tooOld = baseVersion < current.version;
     return c.json(
       {
-        error: { code: "VERSION_CONFLICT", message: "云端已有他人更新" },
+        error: {
+          code: tooOld ? "BASE_TOO_OLD" : "VERSION_CONFLICT",
+          message: tooOld ? "基线版本过老,无法自动合并" : "云端已有他人更新",
+        },
         current: { version: current.version, contentMd: current.contentMd },
       },
       409,
@@ -310,17 +371,44 @@ docsRoute.put("/docs/:id/content", async (c) => {
   // AD-02:提交成功 → 房间整篇广播(各端 ≤3s 刷新;提交者其他端靠 blockId 恢复选区)
   broadcast(docId, {
     t: "docUpdated",
-    version: nextVersion,
-    contentMd: validated.normalized,
+    version: outcome.version,
+    contentMd: outcome.contentMd,
     by: { userId: user.id, displayName: user.displayName },
   });
   // 锚点失效重匹配(fire-and-forget,失败仅影响 mismatch 展示)
-  void revalidateAnchors(docId, validated.normalized)
+  void revalidateAnchors(docId, outcome.contentMd)
     .then((changed) => {
       if (changed) broadcast(docId, { t: "commentsInvalidated" });
     })
     .catch(() => {});
-  return c.json({ version: nextVersion });
+  return c.json({
+    version: outcome.version,
+    merged: outcome.merged,
+    ...(outcome.merged
+      ? { contentMd: outcome.contentMd, conflicts: capConflicts(outcome.conflicts) }
+      : {}),
+  });
+});
+
+/** GET /api/docs/:id/revisions —— 版本快照列表(不含正文;用于历史面板/调试) */
+docsRoute.get("/docs/:id/revisions", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const rows = await db
+    .select({
+      version: docRevisions.version,
+      userId: docRevisions.userId,
+      displayName: users.displayName,
+      createdAt: docRevisions.createdAt,
+    })
+    .from(docRevisions)
+    .innerJoin(users, eq(users.id, docRevisions.userId))
+    .where(eq(docRevisions.docId, docId))
+    .orderBy(desc(docRevisions.version));
+  return c.json({ revisions: rows });
 });
 
 /** DELETE /api/docs/:id —— 软删除(manager 及以上) */

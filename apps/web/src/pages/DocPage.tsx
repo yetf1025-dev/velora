@@ -104,6 +104,10 @@ export function DocPage({
   const [selPop, setSelPop] = useState<{ x: number; y: number } | null>(null);
   const [commentOpen, setCommentOpen] = useState(false);
   const [conflict, setConflict] = useState<{ cloudVersion: number; cloudMd: string } | null>(null);
+  /** 服务端三方合并后仍冲突的块(ours 全文在列,可逐块找回) */
+  const [blockConflicts, setBlockConflicts] = useState<
+    { base: string | null; ours: string | null; theirs: string | null }[]
+  >([]);
   const [noPerm, setNoPerm] = useState(false);
   const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
@@ -113,6 +117,8 @@ export function DocPage({
   const versionRef = useRef(0);
   const dirtyRef = useRef(false);
   const applyingRef = useRef(false);
+  /** 打字期间到达的远端更新,空闲时补采纳 */
+  const pendingRemoteRef = useRef<{ version: number; contentMd: string } | null>(null);
   const docLoadedRef = useRef(false);
   const noPermAtRef = useRef(0);
   const noPermTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -134,7 +140,10 @@ export function DocPage({
     if (!clientRef.current || !dirtyRef.current) return;
     void clientRef.current.submitCurrent().catch((e: unknown) => {
       const errE = e as { code?: string; payload?: { current?: { version: number; contentMd: string } } };
-      if (errE?.code === "VERSION_CONFLICT" && errE.payload?.current) {
+      if (
+        (errE?.code === "VERSION_CONFLICT" || errE?.code === "BASE_TOO_OLD") &&
+        errE.payload?.current
+      ) {
         handleConflictRef.current(errE.payload.current);
       }
     });
@@ -239,21 +248,48 @@ export function DocPage({
       url: `${location.protocol.replace("http", "ws")}//${location.host}/api/ws?docId=${docId}`,
       submit: async (baseVersion, contentMd) => {
         const r = await api.updateContent(docId, baseVersion, contentMd);
-        versionRef.current = r.version;
-        dirtyRef.current = false;
-        setSaveState(`已保存 v${r.version}`);
+        // dirty 清除:仅当编辑器内容仍是提交快照(请求期间没再打字)
+        if ((editorRef.current?.getMarkdown() ?? "") === contentMd) dirtyRef.current = false;
+        if (r.merged) {
+          // 服务端做了三方合并:空闲(未再打字)才采纳合并结果并推进基线;
+          // 忙则保持旧基线,下一轮防抖提交会带着最新状态再合并(幂等,不丢输入)
+          if (!dirtyRef.current) {
+            versionRef.current = r.version;
+            applyingRef.current = true;
+            applyRemoteDocument(editor, r.contentMd ?? "");
+            applyingRef.current = false;
+          }
+          if (r.conflicts && r.conflicts.length > 0) {
+            setBlockConflicts(r.conflicts);
+            setSaveState(`已合并 v${r.version},${r.conflicts.length} 处块冲突`);
+          } else {
+            setSaveState(`已合并 v${r.version}`);
+          }
+        } else {
+          versionRef.current = r.version;
+          setSaveState(`已保存 v${r.version}`);
+        }
+        // 打字期间到达的远端更新:现在空闲了,补采纳
+        const pendingRemote = pendingRemoteRef.current;
+        if (!dirtyRef.current && pendingRemote && pendingRemote.version > versionRef.current) {
+          versionRef.current = pendingRemote.version;
+          applyingRef.current = true;
+          applyRemoteDocument(editor, pendingRemote.contentMd);
+          applyingRef.current = false;
+          pendingRemoteRef.current = null;
+        }
         return r.version;
       },
       getLocalMd: () => editorRef.current?.getMarkdown() ?? "",
       getLocalVersion: () => versionRef.current,
       onDocUpdated: (contentMd, version) => {
         // 版本闸:自己提交的回声 version 不超前,直接忽略;
-        // 超前 = 他人或自己另一台设备更新 → 应用(本地干净时)
+        // 超前 = 他人或自己另一台设备更新
         if (version <= versionRef.current) return;
         if (dirtyRef.current) {
-          // 本地有未推送修改:不覆盖编辑器,交冲突条由用户决定
-          setConflict({ cloudVersion: version, cloudMd: contentMd });
-          setSaveState("云端有新版本,待处理");
+          // 正在打字:不回灌;挂起等下一次提交(服务端三方合并)后空闲时采纳
+          pendingRemoteRef.current = { version, contentMd };
+          setSaveState("云端有更新,保存时自动合并");
           return;
         }
         versionRef.current = version;
@@ -326,6 +362,29 @@ export function DocPage({
       });
   };
 
+  /** 块冲突逐块找回:把编辑器中该冲突块(theirs)替换回我的版本(ours)并重新保存 */
+  const restoreOursBlock = (idx: number): void => {
+    const cf = blockConflicts[idx];
+    const ed = editorRef.current;
+    if (!cf?.ours || !cf.theirs || !ed) return;
+    const md = ed.getMarkdown();
+    const found = md.indexOf(cf.theirs);
+    if (found === -1) {
+      // 块已不在当前内容里(又被改过):放弃该块的找回入口
+      setBlockConflicts((list) => list.filter((_, i) => i !== idx));
+      return;
+    }
+    const next = md.slice(0, found) + cf.ours + md.slice(found + cf.theirs.length);
+    applyingRef.current = true;
+    applyRemoteDocument(ed, next);
+    applyingRef.current = false;
+    dirtyRef.current = true;
+    setSaveState("编辑中…");
+    if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = setTimeout(flushSave, SAVE_DEBOUNCE_MS);
+    setBlockConflicts((list) => list.filter((_, i) => i !== idx));
+  };
+
   /** 申请编辑权限:飞书通知所有者 */
   const requestAccess = (): void => {
     setReqState("sending");
@@ -372,6 +431,34 @@ export function DocPage({
             <span>☁ 云端已有新版本(v{conflict.cloudVersion}),与你本地未保存的修改冲突</span>
             <button className="w-btn sm" onClick={loadCloud}>载入云端</button>
             <button className="w-btn sm primary" onClick={overwriteCloud}>以本地覆盖</button>
+          </div>
+        ) : null}
+
+        {blockConflicts.length > 0 ? (
+          <div className="w-bconflict">
+            <div className="w-bconflict-head">
+              <span>
+                ⚡ 已自动合并,但 {blockConflicts.length} 处块与云端同时修改(当前保留云端版本,你的版本可逐块找回)
+              </span>
+              <button className="w-noperm-close" title="收起" onClick={() => setBlockConflicts([])}>✕</button>
+            </div>
+            {blockConflicts.map((cf, i) => (
+              <div key={i} className="w-bconflict-item">
+                <div className="side theirs">
+                  <span className="tag">云端</span>
+                  <pre>{cf.theirs ?? "(已删除)"}</pre>
+                </div>
+                <div className="side ours">
+                  <span className="tag">我的</span>
+                  <pre>{cf.ours ?? "(已删除)"}</pre>
+                </div>
+                <div className="ops">
+                  <button className="w-btn sm primary" disabled={!cf.ours} onClick={() => restoreOursBlock(i)}>
+                    用我的
+                  </button>
+                </div>
+              </div>
+            ))}
           </div>
         ) : null}
 

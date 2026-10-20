@@ -53,6 +53,23 @@ export const documents = mysqlTable("documents", {
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
 
+/** 版本快照:每次 PUT 成功存一版;冲突合并的 base、误覆盖找回都靠它。
+ *  每篇保留最近 REVISION_KEEP(默认 100)版,由路由层负责清理。 */
+export const docRevisions = mysqlTable("doc_revisions", {
+  id: int("id").autoincrement().primaryKey(),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  version: int("version").notNull(),
+  contentMd: mediumtext("content_md").notNull(),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  docVersionUq: uniqueIndex("doc_revisions_doc_version_uq").on(t.docId, t.version),
+}));
+
 export const docCollaborators = mysqlTable("doc_collaborators", {
   id: int("id").autoincrement().primaryKey(),
   docId: int("doc_id")

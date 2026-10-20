@@ -8,6 +8,13 @@
       "when": 1792122651216,
       "tag": "0000_clumsy_penance",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1792495999333,
+      "tag": "0001_fuzzy_thunderball",
+      "breakpoints": true
     }
   ]
 }

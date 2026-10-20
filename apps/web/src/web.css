@@ -308,6 +308,33 @@ a.w-card:hover { text-decoration: none; }
 }
 .w-conflict-bar { background: #fffbeb; border: 1px solid #fde68a; color: #92400e; }
 .w-noperm-bar { background: var(--primary-soft); border: 1px solid #c7d2fe; color: #3730a3; }
+
+/* ---- 块冲突面板(三方合并后仍冲突的块,逐块找回) ---- */
+.w-bconflict {
+  background: var(--surface); border: 1px solid #fde68a;
+  border-radius: 10px; padding: 12px 16px; margin-bottom: 10px;
+}
+.w-bconflict-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  font-size: 13px; color: #92400e; margin-bottom: 10px;
+}
+.w-bconflict-item { display: flex; gap: 10px; margin-bottom: 10px; align-items: stretch; }
+.w-bconflict-item .side {
+  flex: 1; min-width: 0; border-radius: 8px; overflow: hidden;
+  border: 1px solid var(--border); background: var(--bg);
+}
+.w-bconflict-item .side .tag {
+  display: inline-block; font-size: 11px; padding: 1px 8px; margin: 6px 6px 0;
+  border-radius: 999px; background: #f4f4f5; color: var(--text-2);
+}
+.w-bconflict-item .side.ours { border-color: #fca5a5; }
+.w-bconflict-item .side.ours .tag { background: #fef2f2; color: var(--danger); }
+.w-bconflict-item pre {
+  margin: 4px 8px 8px; padding: 0; font-size: 12px; line-height: 1.55;
+  font-family: var(--mono); white-space: pre-wrap; word-break: break-word;
+  max-height: 140px; overflow-y: auto; color: var(--text);
+}
+.w-bconflict-item .ops { display: flex; flex-direction: column; justify-content: center; }
 .w-noperm-close {
   margin-left: auto; border: none; background: transparent; cursor: pointer;
   color: inherit; font-size: 13px; padding: 2px 6px; border-radius: 5px;

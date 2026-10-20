@@ -14,6 +14,17 @@ import {
 
 export type CloudStatus = "unconfigured" | "checking" | "authed" | "unauthed" | "error";
 
+/** 内容指纹(FNV-1a 32位,同步无依赖):绑定里记"上次同步时本地内容长什么样",
+ *  重启后据此分辨「本地有未推送修改」与「本地与云端一致」。 */
+export function contentHash(md: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < md.length; i++) {
+    h ^= md.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+
 interface CloudState {
   /** 服务器地址(persist;空 = 未配置) */
   serverUrl: string;
@@ -42,8 +53,11 @@ interface CloudState {
   cloudDoc: { docId: number; version: number } | null;
   setCloudDoc: (v: { docId: number; version: number } | null) => void;
   bumpVersion: (v: number) => void;
-  /** 本地路径 → 云端文档绑定(持久化;打开文件时恢复同步) */
-  bindings: Record<string, { docId: number; version: number }>;
+  /** 本地路径 → 云端文档绑定(持久化;打开文件时恢复同步)。
+   *  contentHash = 上次同步成功时的本地内容指纹(离线修改对账依据)。 */
+  bindings: Record<string, { docId: number; version: number; contentHash?: string }>;
+  /** 更新某路径的绑定(合并旧值;docId 不变时可省) */
+  updateBinding: (filePath: string, v: { docId?: number; version: number; contentHash?: string }) => void;
 
   /** 版本冲突待处理(ConflictDialog 消费) */
   conflict: { docId: number; cloudVersion: number; cloudMd: string } | null;
@@ -102,6 +116,16 @@ export const useCloudStore = create<CloudState>()(
           if (cd && v > cd.version) set({ cloudDoc: { docId: cd.docId, version: v } });
         },
         bindings: {},
+        updateBinding: (filePath, v) => {
+          const old = get().bindings[filePath];
+          if (!old && v.docId == null) return;
+          set({
+            bindings: {
+              ...get().bindings,
+              [filePath]: { docId: v.docId ?? old?.docId ?? 0, version: v.version, contentHash: v.contentHash ?? old?.contentHash },
+            },
+          });
+        },
         conflict: null,
         comments: [],
         setComments: (list) => set({ comments: list }),
@@ -168,10 +192,9 @@ export const useCloudStore = create<CloudState>()(
             const form = buildUploadForm(md, files);
             const created = await get().svc.uploadDoc(form);
             // 绑定本地路径 → 云端文档,持久化并立即启动双向同步
-            const bindings = { ...get().bindings, [filePath]: { docId: created.id, version: created.version } };
+            get().updateBinding(filePath, { docId: created.id, version: created.version, contentHash: contentHash(md) });
             set({
               cloudDoc: { docId: created.id, version: created.version },
-              bindings,
               uploading: false,
               uploadMessage: null,
               lastSyncAt: Date.now(),

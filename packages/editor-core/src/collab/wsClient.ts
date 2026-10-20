@@ -138,7 +138,7 @@ export class CloudWsClient {
     return this.pending;
   }
 
-  /** 乐观锁提交:失败(网络)入 pending;409 抛给调用方(冲突处理);成功清 pending */
+  /** 乐观锁提交:失败(网络)入 pending;409(冲突/基线过老)抛给调用方处理;成功清 pending */
   async submitCurrent(): Promise<number> {
     const base = this.deps.getLocalVersion();
     const md = this.deps.getLocalMd();
@@ -148,7 +148,8 @@ export class CloudWsClient {
       return version;
     } catch (e) {
       const err = e as { code?: string };
-      if (err?.code === "VERSION_CONFLICT") throw e; // 冲突由调用方处理(用户选择)
+      // 冲突由调用方处理(用户选择);基线过老无法自动合并,同样交调用方兜底
+      if (err?.code === "VERSION_CONFLICT" || err?.code === "BASE_TOO_OLD") throw e;
       this.pending = { contentMd: md, baseVersion: base }; // 网络/服务器错 → 待重试
       throw e;
     }
@@ -163,8 +164,8 @@ export class CloudWsClient {
       this.pending = null;
     } catch (e) {
       const err = e as { code?: string };
-      if (err?.code === "VERSION_CONFLICT") {
-        // 冲突留待用户处理;不再自动重试
+      if (err?.code === "VERSION_CONFLICT" || err?.code === "BASE_TOO_OLD") {
+        // 冲突/基线过老留待用户处理;不再自动重试
         this.pending = null;
         throw e;
       }

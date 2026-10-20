@@ -1,20 +1,28 @@
 /**
  * 云端同步桌面桥(Task 23):编辑器 ↔ 云端文档的双向同步管道。
- * - startCloudSync:组装 CloudWsClient(提交走 cloudService;远端改动写盘+编辑器刷新;冲突置状态)
- * - scheduleLocalPush:本地变更 2s 防抖推送(VeloraEditor onUpdate 调)
- * - 回声:by.userId===me 的 docUpdated 不回写;写盘前 notifySelfWriteStart 吸文件监听回声
+ * - startCloudSync:组装 CloudWsClient(提交走 cloudService;远端改动写盘+编辑器刷新)
+ * - 打开即对账(三方):绑定指纹 vs 本地文件 vs 云端 head —— 本地离线修改自动合并推送,
+ *   云端领先且本地未动则快进拉取,不再互相盲推(方案B)
+ * - scheduleLocalPush:本地变更 2s 防抖推送;服务端 baseVersion 落后时走三方合并
+ * - 打字期间(dirty)远端更新只排队不回灌;空闲后采纳,输入永不丢
+ * - 退出冲刷:window 关闭时 best-effort 同步提交(fetch keepalive)
  */
 import { applyRemoteDocument, CloudWsClient } from "@velora/editor-core";
 import type { CloudService } from "./cloudService";
 import type { Editor } from "@tiptap/core";
 import { useAppStore } from "../state/appStore";
-import { useCloudStore } from "../state/cloudStore";
+import { contentHash, useCloudStore } from "../state/cloudStore";
 import { getCleanMarkdownForAi } from "../editor/editorController";
 import { writeTextFile } from "./fileService";
 import { notifySelfWriteStart } from "./fileWatcher";
 
 let client: CloudWsClient | null = null;
 let pushTimer: ReturnType<typeof setTimeout> | null = null;
+let cancelled = false;
+/** 打字期间到达的远端更新(空闲补采纳) */
+let pendingRemote: { version: number; contentMd: string } | null = null;
+/** 退出冲刷监听器(同步安装一次) */
+let quitFlushInstalled = false;
 
 function wsUrl(serverUrl: string, docId: number): string {
   const token = useCloudStore.getState().token ?? "";
@@ -29,17 +37,68 @@ function applyRemoteToEditor(contentMd: string): void {
 async function writeRemoteToDisk(contentMd: string): Promise<void> {
   const filePath = useAppStore.getState().currentFilePath;
   if (!filePath) return;
-  // 本地有未推送修改时不被远端覆盖(用户手动处理冲突)
-  if (useAppStore.getState().dirty) {
-    console.warn("[cloudSync] 本地有未推送修改,跳过远端写盘(待冲突处理)");
-    return;
-  }
+  // 本地有未推送修改时不被远端覆盖(排队等合并)
+  if (useAppStore.getState().dirty) return;
   notifySelfWriteStart();
   try {
     await writeTextFile(filePath, contentMd);
   } catch {
     // 写盘失败不中断同步(下次拉取再对齐)
   }
+}
+
+/** 提交成功后的统一收尾:空闲则采纳合并/排队远端,推进绑定指纹 */
+async function afterSubmit(localMd: string, version: number, mergedMd?: string): Promise<void> {
+  const st = useAppStore.getState();
+  const filePath = st.currentFilePath;
+  const nowLocal = st.cloudSyncTargetEditor ? getCleanMarkdownForAi() : localMd;
+  const idle = !st.dirty && nowLocal === localMd;
+  if (idle) {
+    const finalMd = mergedMd ?? localMd;
+    if (mergedMd && mergedMd !== localMd) {
+      applyRemoteToEditor(mergedMd);
+      await writeRemoteToDisk(mergedMd);
+    }
+    useCloudStore.getState().bumpVersion(version);
+    if (filePath) {
+      useCloudStore.getState().updateBinding(filePath, { version, contentHash: contentHash(finalMd) });
+    }
+    useCloudStore.setState({ lastSyncAt: Date.now() });
+    // 空闲了:补采纳打字期间排队的远端更新
+    if (pendingRemote && pendingRemote.version > version) {
+      const rem = pendingRemote;
+      pendingRemote = null;
+      useCloudStore.getState().bumpVersion(rem.version);
+      applyRemoteToEditor(rem.contentMd);
+      await writeRemoteToDisk(rem.contentMd);
+      if (filePath) {
+        useCloudStore.getState().updateBinding(filePath, { version: rem.version, contentHash: contentHash(rem.contentMd) });
+      }
+    }
+  } else {
+    // 忙(打字中):不回灌不推进,下一轮防抖提交会带最新状态再合并(幂等)
+    if (mergedMd) pendingRemote = { version, contentMd: mergedMd };
+  }
+}
+
+/** 退出冲刷:窗口关闭时 best-effort 同步推送未保存修改 */
+function installQuitFlush(): void {
+  if (quitFlushInstalled || typeof window === "undefined") return;
+  quitFlushInstalled = true;
+  window.addEventListener("beforeunload", () => {
+    const c = client;
+    if (!c || !c.pendingEdit) return;
+    const { serverUrl, token } = useCloudStore.getState();
+    const cd = useCloudStore.getState().cloudDoc;
+    if (!cd) return;
+    const body = JSON.stringify({ baseVersion: cd.version, contentMd: c.pendingEdit.contentMd });
+    void fetch(`${serverUrl.replace(/\/+$/, "")}/api/docs/${cd.docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token ?? ""}` },
+      body,
+      keepalive: true,
+    }).catch(() => {});
+  });
 }
 
 /** 启动某云端文档的同步(打开上云文档时调用) */
@@ -49,25 +108,33 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
   const { svc, me } = useCloudStore.getState();
   if (!me) return;
   useCloudStore.getState().setCloudDoc({ docId: opts.docId, version: opts.version });
+  installQuitFlush();
 
   client = new CloudWsClient({
     url: wsUrl(opts.serverUrl, opts.docId),
     submit: async (baseVersion, contentMd) => {
       const r = await svc.updateContent(opts.docId, baseVersion, contentMd);
-      useCloudStore.getState().bumpVersion(r.version);
-      useCloudStore.setState({ lastSyncAt: Date.now() });
+      await afterSubmit(contentMd, r.version, r.merged ? r.contentMd : undefined);
       return r.version;
     },
     getLocalMd: getCleanMarkdownForAi,
     getLocalVersion: () => useCloudStore.getState().cloudDoc?.version ?? opts.version,
     onDocUpdated: (contentMd, version) => {
-      // 版本闸:自己提交的回声(version 不超前)直接忽略;同账号其他端
-      // (Web/另一台桌面)的更新 version 会超前,照常应用——双端同步不再互盲
+      // 版本闸:自己提交的回声 version 不超前,直接忽略
       const known = useCloudStore.getState().cloudDoc?.version ?? 0;
       if (version <= known) return;
+      if (useAppStore.getState().dirty) {
+        // 打字中:排队,绝不回灌(未提交输入不丢);下一轮提交合并后空闲时采纳
+        pendingRemote = { version, contentMd };
+        return;
+      }
       useCloudStore.getState().bumpVersion(version);
       applyRemoteToEditor(contentMd);
       void writeRemoteToDisk(contentMd);
+      const filePath = useAppStore.getState().currentFilePath;
+      if (filePath) {
+        useCloudStore.getState().updateBinding(filePath, { version, contentHash: contentHash(contentMd) });
+      }
     },
     onCommentAdded: (comment) => {
       useCloudStore.getState().addCommentLocal(
@@ -101,33 +168,51 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
   });
   client.connect();
 
-  // 打开即对比版本:落后于云端 → 立刻拉取(WPS 式;dirty 时走冲突)
+  // 打开即对账(三方):绑定指纹(上次同步的本地内容) vs 本地文件 vs 云端 head
   void (async () => {
     try {
       const d = await opts.svc.getDoc(opts.docId);
-      if (cancelled || d.version <= opts.version) return;
-      useCloudStore.getState().bumpVersion(d.version);
-      if (useAppStore.getState().dirty) {
-        useCloudStore.setState({
-          conflict: { docId: opts.docId, cloudVersion: d.version, cloudMd: d.contentMd },
-        });
+      if (cancelled) return;
+      const filePath = useAppStore.getState().currentFilePath;
+      const binding = filePath ? useCloudStore.getState().bindings[filePath] : undefined;
+      const localMd = getCleanMarkdownForAi();
+      const localHash = contentHash(localMd);
+      const headHash = contentHash(d.contentMd);
+      const baseHash = binding?.contentHash ?? null;
+
+      // ① 本地 == 云端:对齐
+      if (localHash === headHash) {
+        useCloudStore.getState().bumpVersion(d.version);
+        if (filePath) useCloudStore.getState().updateBinding(filePath, { version: d.version, contentHash: localHash });
         return;
       }
-      applyRemoteToEditor(d.contentMd);
-      await writeRemoteToDisk(d.contentMd);
-      useCloudStore.setState({ lastSyncAt: Date.now() });
+      // ② 本地未动(还是上次同步的样子),云端领先:快进拉取
+      if (localHash === baseHash && d.version > opts.version) {
+        useCloudStore.getState().bumpVersion(d.version);
+        if (!useAppStore.getState().dirty) {
+          applyRemoteToEditor(d.contentMd);
+          await writeRemoteToDisk(d.contentMd);
+          useCloudStore.setState({ lastSyncAt: Date.now() });
+        } else {
+          pendingRemote = { version: d.version, contentMd: d.contentMd };
+        }
+        if (filePath) useCloudStore.getState().updateBinding(filePath, { version: d.version, contentHash: headHash });
+        return;
+      }
+      // ③ 本地有修改(离线编辑过):提交,服务端三方合并(云端也动过)或直接落库(云端没动)
+      const r = await opts.svc.updateContent(opts.docId, opts.version, localMd);
+      await afterSubmit(localMd, r.version, r.merged ? r.contentMd : undefined);
     } catch {
       // 拉取失败:ws 已在,后续提交/广播会再对齐
     }
   })();
-
 }
 
-let cancelled = false;
 export function stopCloudSync(): void {
   cancelled = true;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
+  pendingRemote = null;
   client?.close();
   client = null;
   useCloudStore.getState().setCloudDoc(null);
@@ -164,7 +249,10 @@ export function scheduleLocalPush(delayMs = 2000): void {
   pushTimer = setTimeout(() => {
     void client?.submitCurrent().catch((e: unknown) => {
       const err = e as { code?: string; payload?: { current?: { version: number; contentMd: string } } };
-      if (err?.code === "VERSION_CONFLICT" && err.payload?.current) {
+      if (
+        (err?.code === "VERSION_CONFLICT" || err?.code === "BASE_TOO_OLD") &&
+        err.payload?.current
+      ) {
         const current = err.payload.current;
         useCloudStore.setState({
           conflict: {
@@ -179,7 +267,7 @@ export function scheduleLocalPush(delayMs = 2000): void {
   }, delayMs);
 }
 
-/** 冲突解决:以某一方为准并恢复同步 */
+/** 冲突解决:以某一方为准并恢复同步(整篇二选一兜底;常规冲突已由三方合并消解) */
 export async function resolveConflict(keep: "cloud" | "local"): Promise<void> {
   const conflict = useCloudStore.getState().conflict;
   if (!conflict) return;
@@ -193,7 +281,7 @@ export async function resolveConflict(keep: "cloud" | "local"): Promise<void> {
   // 以本地为准:用云端最新 version 作基线强推一次;仍冲突则重开对话框
   try {
     const r = await useCloudStore.getState().svc.updateContent(conflict.docId, conflict.cloudVersion, getCleanMarkdownForAi());
-    useCloudStore.getState().bumpVersion(r.version);
+    await afterSubmit(getCleanMarkdownForAi(), r.version, r.merged ? r.contentMd : undefined);
   } catch {
     const doc = await useCloudStore.getState().svc.getDoc(conflict.docId);
     useCloudStore.setState({ conflict: { docId: conflict.docId, cloudVersion: doc.version, cloudMd: doc.contentMd } });

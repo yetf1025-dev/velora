@@ -78,6 +78,12 @@ a:hover { text-decoration: underline; }
 
 /* ---- 编辑列(块手柄定位基准) ---- */
 .w-editor-col { position: relative; }
+/* 抓手命中区加大(太难点中) */
+.w-editor-col .vl-block-handle-btn {
+  min-width: 24px; min-height: 30px;
+  padding: 4px 5px; font-size: 15px; line-height: 1;
+  align-items: center; justify-content: center;
+}
 
 /* ---- 块手柄菜单(每行左侧抓手点开;桌面端同款动作集) ---- */
 .w-block-menu {

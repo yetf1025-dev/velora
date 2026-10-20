@@ -43,6 +43,9 @@ export function BlockHandle({
     if (!container) return;
 
     const onMove = (e: MouseEvent) => {
+      // 只处理正文上的移动:移到手柄/菜单上不定位也不触发隐藏
+      // (否则悬停手柄 ~300ms 手柄会自己消失,点不中)
+      if (!(e.target instanceof Node) || !editor.view.dom.contains(e.target)) return;
       const posInfo = editor.view.posAtCoords({
         left: e.clientX,
         top: e.clientY,

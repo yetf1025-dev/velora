@@ -37,7 +37,7 @@ export function WebBlockHandle({
         setHandle(null);
         handlePosRef.current = null;
       }
-    }, 300);
+    }, 500);
   }, [menuOpen]);
 
   useEffect(() => {
@@ -45,6 +45,9 @@ export function WebBlockHandle({
     if (!container) return;
 
     const onMove = (e: MouseEvent) => {
+      // 只处理正文上的移动:鼠标移到手柄/菜单/两侧留白上时不定位、
+      // 更不触发隐藏(否则悬停手柄 ~500ms 手柄会自己消失,无法点击)
+      if (!(e.target instanceof Node) || !editor.view.dom.contains(e.target)) return;
       const posInfo = editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
       if (!posInfo) {
         scheduleHide();
@@ -89,6 +92,7 @@ export function WebBlockHandle({
     };
 
     const onLeave = (): void => scheduleHide();
+    // 容器 mouseleave:指针离开列(且不在手柄等后代上)才真正隐藏
     container.addEventListener("mousemove", onMove);
     container.addEventListener("mouseleave", onLeave);
     return () => {

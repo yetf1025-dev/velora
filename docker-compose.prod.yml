@@ -63,6 +63,7 @@ services:
     volumes:
       - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
       - /opt/velora/web-dist:/usr/share/nginx/html:ro
+      - /opt/velora/downloads:/opt/velora/downloads:ro
     depends_on:
       - api
 

@@ -333,3 +333,13 @@ a.w-card:hover { text-decoration: none; }
 .w-share .row { display: flex; align-items: center; gap: 8px; margin: 8px 0; flex-wrap: wrap; }
 .w-share .result { display: flex; justify-content: space-between; align-items: center; padding: 4px 0; }
 .w-share .collab { display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px dashed var(--border); }
+
+/* ---- 侧栏下载入口 ---- */
+.w-side-dl {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 10px; padding: 8px 10px;
+  background: var(--primary-soft); border-radius: 8px;
+  color: var(--primary); font-size: 12px; font-weight: 500;
+}
+.w-side-dl:hover { background: #e0e7ff; text-decoration: none; }
+.w-side-dl .m { font-size: 11px; color: var(--text-3); font-weight: 400; }

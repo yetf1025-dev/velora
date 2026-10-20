@@ -90,6 +90,11 @@ export function DocListPanel({
 
       <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
 
+      <a className="w-side-dl" href="/downloads/Velora.dmg" title="macOS 安装包">
+        <span>⬇ 下载桌面端</span>
+        <span className="m">macOS</span>
+      </a>
+
       <div className="w-side-user" title={me.feishuBound ? "" : "飞书未绑定"}>
         <span className="avatar">{me.displayName.slice(0, 1)}</span>
         <span>

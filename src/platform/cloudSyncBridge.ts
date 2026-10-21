@@ -34,11 +34,11 @@ function applyRemoteToEditor(contentMd: string): void {
   if (editor) applyRemoteDocument(editor, contentMd);
 }
 
-async function writeRemoteToDisk(contentMd: string): Promise<void> {
+async function writeRemoteToDisk(contentMd: string, force = false): Promise<void> {
   const filePath = useAppStore.getState().currentFilePath;
   if (!filePath) return;
-  // 本地有未推送修改时不被远端覆盖(排队等合并)
-  if (useAppStore.getState().dirty) return;
+  // 本地有未推送修改时不被远端覆盖(排队等合并);显式回滚例外
+  if (!force && useAppStore.getState().dirty) return;
   notifySelfWriteStart();
   try {
     await writeTextFile(filePath, contentMd);
@@ -240,6 +240,34 @@ export function requestLockForCurrentBlock(editor: Editor): void {
 /** 手动请求某块锁(设置面板等) */
 export function requestLockForBlock(blockId: string): void {
   client?.lock(blockId);
+}
+
+/** 回滚到云端历史版本(历史对话框调用):
+ *  服务端以该版内容新建版本 → 本地采纳(编辑器+磁盘+绑定指纹)。
+ *  回滚后其他端经 docUpdated 广播自动对齐。 */
+export async function rollbackCloudVersion(
+  docId: number,
+  version: number,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const svc = useCloudStore.getState().svc;
+    const r = await svc.request<{ version: number; contentMd: string; rolledBackTo: number }>(
+      `/api/docs/${docId}/rollback`,
+      { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ version }) },
+    );
+    useCloudStore.getState().bumpVersion(r.version);
+    applyRemoteToEditor(r.contentMd);
+    await writeRemoteToDisk(r.contentMd, true);
+    const filePath = useAppStore.getState().currentFilePath;
+    if (filePath) {
+      useCloudStore.getState().updateBinding(filePath, { version: r.version, contentHash: contentHash(r.contentMd) });
+    }
+    useCloudStore.setState({ lastSyncAt: Date.now() });
+    useAppStore.setState({ dirty: false });
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : String(e) };
+  }
 }
 
 /** 本地变更 → 2s 防抖推送(VeloraEditor onUpdate 非 programmatic 且已上云时调用) */

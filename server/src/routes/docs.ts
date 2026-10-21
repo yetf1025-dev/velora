@@ -411,6 +411,91 @@ docsRoute.get("/docs/:id/revisions", async (c) => {
   return c.json({ revisions: rows });
 });
 
+/** GET /api/docs/:id/revisions/:version —— 单版本正文(历史面板预览) */
+docsRoute.get("/docs/:id/revisions/:version", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  const version = intParam(c.req.param("version"));
+  if (docId === null || version === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const [row] = await db
+    .select({
+      version: docRevisions.version,
+      contentMd: docRevisions.contentMd,
+      displayName: users.displayName,
+      createdAt: docRevisions.createdAt,
+    })
+    .from(docRevisions)
+    .innerJoin(users, eq(users.id, docRevisions.userId))
+    .where(and(eq(docRevisions.docId, docId), eq(docRevisions.version, version)));
+  if (!row) return c.json({ error: { code: "NOT_FOUND", message: "版本不存在或已超出保留窗口" } }, 404);
+  return c.json(row);
+});
+
+/** POST /api/docs/:id/rollback { version } —— 回滚到历史版本。
+ *  回滚 = 以该版内容创建新版本:历史链不断,回滚本身可再回滚;广播 docUpdated。 */
+docsRoute.post("/docs/:id/rollback", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  if (!WRITE_ROLES.has(access.role)) {
+    return c.json({ error: { code: "FORBIDDEN", message: "无编辑权限" } }, 403);
+  }
+  const body = (await c.req.json().catch(() => null)) as { version?: unknown } | null;
+  if (!body || typeof body.version !== "number" || !Number.isInteger(body.version)) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "需要 version" } }, 400);
+  }
+  const targetVersion = body.version;
+
+  const result = await withDeadlockRetry(async (tx): Promise<{ version: number; contentMd: string } | null> => {
+    const [locked] = await tx
+      .select({ version: documents.version })
+      .from(documents)
+      .where(eq(documents.id, docId))
+      .for("update");
+    if (targetVersion === locked.version) return null; // 已是当前版本,无需回滚
+    const [rev] = await tx
+      .select({ contentMd: docRevisions.contentMd })
+      .from(docRevisions)
+      .where(and(eq(docRevisions.docId, docId), eq(docRevisions.version, targetVersion)));
+    if (!rev) return null; // 超出保留窗口
+    const next = locked.version + 1;
+    await tx
+      .update(documents)
+      .set({ contentMd: rev.contentMd, version: next, updatedAt: new Date() })
+      .where(eq(documents.id, docId));
+    await tx.insert(docRevisions).values({
+      docId,
+      version: next,
+      contentMd: rev.contentMd,
+      userId: user.id,
+    });
+    await tx
+      .delete(docRevisions)
+      .where(and(eq(docRevisions.docId, docId), lte(docRevisions.version, next - REVISION_KEEP)));
+    return { version: next, contentMd: rev.contentMd };
+  });
+
+  if (result === null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "版本无效(不存在/已是当前版本/超出保留窗口)" } }, 400);
+  }
+  broadcast(docId, {
+    t: "docUpdated",
+    version: result.version,
+    contentMd: result.contentMd,
+    by: { userId: user.id, displayName: user.displayName },
+  });
+  void revalidateAnchors(docId, result.contentMd)
+    .then((changed) => {
+      if (changed) broadcast(docId, { t: "commentsInvalidated" });
+    })
+    .catch(() => {});
+  return c.json({ version: result.version, contentMd: result.contentMd, rolledBackTo: targetVersion });
+});
+
 /** DELETE /api/docs/:id —— 软删除(manager 及以上) */
 docsRoute.delete("/docs/:id", async (c) => {
   const user = c.get("user");

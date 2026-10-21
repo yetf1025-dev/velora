@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { useAppStore } from "../state/appStore";
 import { useCloudStore } from "../state/cloudStore";
+import { CloudHistoryDialog } from "./cloud/CloudHistoryDialog";
 
 function relativeTime(ts: number | null): string {
   if (!ts) return "";
@@ -28,6 +29,7 @@ export function CloudTitleBarActions() {
   const currentFilePath = useAppStore((s) => s.currentFilePath);
   const dirty = useAppStore((s) => s.dirty);
   const [, tick] = useState(0);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // 相对时间每分钟刷新
   useEffect(() => {
@@ -74,20 +76,30 @@ export function CloudTitleBarActions() {
           {uploading ? (
             <span style={{ fontSize: 11, color: "var(--vl-text-muted)" }}>{uploadMessage ?? "同步中…"}</span>
           ) : cloudDoc ? (
-            dirty ? (
+            <>
               <button
                 className="vl-btn"
                 style={{ fontSize: 11, padding: "2px 10px" }}
-                title="把本地修改推送到云端"
-                onClick={() => void doUpload()}
+                title="云端版本历史:查看/回滚到任意已保存版本"
+                onClick={() => setHistoryOpen(true)}
               >
-                ↑ 推送到云端
+                ⟲ 历史
               </button>
-            ) : (
-              <span style={{ fontSize: 11, color: "var(--ok)" }} title="本地与云端一致">
-                ✓ 已同步{lastSyncAt ? ` · ${relativeTime(lastSyncAt)}` : ""}
-              </span>
-            )
+              {dirty ? (
+                <button
+                  className="vl-btn"
+                  style={{ fontSize: 11, padding: "2px 10px" }}
+                  title="把本地修改推送到云端"
+                  onClick={() => void doUpload()}
+                >
+                  ↑ 推送到云端
+                </button>
+              ) : (
+                <span style={{ fontSize: 11, color: "var(--ok)" }} title="本地与云端一致">
+                  ✓ 已同步{lastSyncAt ? ` · ${relativeTime(lastSyncAt)}` : ""}
+                </span>
+              )}
+            </>
           ) : (
             <button
               className="vl-btn"
@@ -115,6 +127,10 @@ export function CloudTitleBarActions() {
         >
           {me.displayName}
         </span>
+      ) : null}
+
+      {cloudDoc ? (
+        <CloudHistoryDialog open={historyOpen} onOpenChange={setHistoryOpen} docId={cloudDoc.docId} />
       ) : null}
     </div>
   );

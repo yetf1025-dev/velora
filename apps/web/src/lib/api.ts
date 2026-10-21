@@ -67,6 +67,15 @@ export const api = {
     }),
   listComments: (id: number) =>
     request<{ comments: { id: number; displayName: string; body: string; createdAt: string; mismatch: boolean; anchor: { quote: string } }[] }>(`/api/docs/${id}/comments`),
+  listRevisions: (id: number) =>
+    request<{ revisions: { version: number; displayName: string; createdAt: string }[] }>(`/api/docs/${id}/revisions`),
+  getRevision: (id: number, version: number) =>
+    request<{ version: number; contentMd: string; displayName: string; createdAt: string }>(`/api/docs/${id}/revisions/${version}`),
+  rollback: (id: number, version: number) =>
+    request<{ version: number; contentMd: string; rolledBackTo: number }>(`/api/docs/${id}/rollback`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ version }),
+    }),
   addComment: (id: number, body: string, anchor: { quote: string; prefix: string; suffix: string }) =>
     request<{ comment: { id: number } }>(`/api/docs/${id}/comments`, {
       method: "POST", headers: { "Content-Type": "application/json" },

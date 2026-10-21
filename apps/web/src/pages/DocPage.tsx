@@ -22,6 +22,7 @@ import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { WebBlockHandle } from "../components/BlockHandle";
+import { RevisionPanel } from "../components/RevisionPanel";
 import "@velora/editor-core/editor.css";
 import "@velora/editor-core/extensions/mermaid/mermaid.css";
 import "@velora/editor-core/extensions/details/details.css";
@@ -110,6 +111,7 @@ export function DocPage({
   >([]);
   const [noPerm, setNoPerm] = useState(false);
   const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
+  const [revOpen, setRevOpen] = useState(false);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
   const clientRef = useRef<CloudWsClient | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -385,6 +387,20 @@ export function DocPage({
     setBlockConflicts((list) => list.filter((_, i) => i !== idx));
   };
 
+  /** 历史面板回滚完成:采纳新版本内容(服务端已广播,版本闸会滤掉自己的回声) */
+  const handleRollback = (rolledTo: number, newVersion: number, contentMd: string): void => {
+    versionRef.current = newVersion;
+    dirtyRef.current = false;
+    const ed = editorRef.current;
+    if (ed) {
+      applyingRef.current = true;
+      applyRemoteDocument(ed, contentMd);
+      applyingRef.current = false;
+    }
+    setSaveState(`已回滚到 v${rolledTo}(现 v${newVersion})`);
+    setRevOpen(false);
+  };
+
   /** 申请编辑权限:飞书通知所有者 */
   const requestAccess = (): void => {
     setReqState("sending");
@@ -422,6 +438,7 @@ export function DocPage({
                 <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>{label}</button>
               ))}
             </div>
+            <button className="w-btn sm" onClick={() => setRevOpen(true)} title="版本历史与回滚">⟲ 历史</button>
             <a className="w-btn sm" href={api.exportUrl(docId)}>导出</a>
           </div>
         </div>
@@ -581,6 +598,16 @@ export function DocPage({
         </div>
 
         <SharePanel docId={docId} docTitle={doc.title} role={doc.role} />
+
+        {revOpen ? (
+          <RevisionPanel
+            docId={docId}
+            currentVersion={versionRef.current}
+            canEdit={canEdit}
+            onClose={() => setRevOpen(false)}
+            onRollback={handleRollback}
+          />
+        ) : null}
       </div>
     </div>
   );

@@ -21,7 +21,7 @@ import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
-import { docAssets, docCollaborators, docRevisions, documents, users } from "../schema";
+import { docAssets, docCollaborators, docRevisions, documents, folders, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
 function intParam(raw: string): number | null {
@@ -59,17 +59,19 @@ docsRoute.post("/docs", async (c) => {
   const contentType = c.req.header("content-type") ?? "";
   let contentMd: unknown;
   let titleField: unknown;
+  let folderField: unknown;
   const uploaded: { srcPath: string; bytes: Uint8Array; mime: string }[] = [];
 
   if (contentType.includes("multipart/form-data")) {
     const form = await c.req.parseBody({ all: true });
     contentMd = form["contentMd"];
     titleField = form["title"];
+    folderField = form["folderId"];
     if (typeof contentMd !== "string") {
       return c.json({ error: { code: "BAD_REQUEST", message: "缺少 contentMd" } }, 400);
     }
     for (const [name, value] of Object.entries(form)) {
-      if (name === "contentMd" || name === "title") continue;
+      if (name === "contentMd" || name === "title" || name === "folderId") continue;
       if (value instanceof File) {
         uploaded.push({
           srcPath: name,
@@ -80,13 +82,14 @@ docsRoute.post("/docs", async (c) => {
     }
   } else {
     const body = (await c.req.json().catch(() => null)) as
-      | { title?: unknown; contentMd?: unknown }
+      | { title?: unknown; contentMd?: unknown; folderId?: unknown }
       | null;
     if (!body || typeof body.contentMd !== "string") {
       return c.json({ error: { code: "BAD_REQUEST", message: "缺少 contentMd" } }, 400);
     }
     contentMd = body.contentMd;
     titleField = body.title;
+    folderField = body.folderId;
   }
 
   const validated = validateAndNormalize(contentMd as string);
@@ -97,6 +100,16 @@ docsRoute.post("/docs", async (c) => {
     typeof titleField === "string" && titleField.trim() !== ""
       ? titleField.trim()
       : (validated.titleCandidate ?? "未命名文档");
+  const folderRaw = typeof folderField === "string" ? Number(folderField) : folderField;
+  let folderId: number | null =
+    typeof folderRaw === "number" && Number.isInteger(folderRaw) ? folderRaw : null;
+  if (folderId !== null) {
+    const [folder] = await db
+      .select({ id: folders.id })
+      .from(folders)
+      .where(and(eq(folders.id, folderId), eq(folders.ownerId, user.id)));
+    if (!folder) folderId = null; // 目录不存在/非本人 → 落根目录
+  }
 
   // 收集正文引用到的本地资产(只处理引用到的;多余上传忽略)
   const used = uploaded.filter((f) => isLocalRef(f.srcPath) && validated.normalized.includes(f.srcPath));
@@ -107,7 +120,7 @@ docsRoute.post("/docs", async (c) => {
     docId = await withDeadlockRetry(async (tx) => {
       const [doc] = await tx
         .insert(documents)
-        .values({ title, ownerId: user.id, contentMd: validated.normalized });
+        .values({ title, ownerId: user.id, contentMd: validated.normalized, folderId });
       for (const f of used) {
         const asset = await saveAssetFile(f.srcPath, f.bytes, f.mime);
         saved.push(asset);
@@ -207,6 +220,7 @@ docsRoute.get("/docs", async (c) => {
       version: documents.version,
       status: documents.status,
       updatedAt: documents.updatedAt,
+      folderId: documents.folderId,
       role: docCollaborators.role,
     })
     .from(documents)
@@ -231,6 +245,7 @@ docsRoute.get("/docs/shared", async (c) => {
       title: documents.title,
       version: documents.version,
       updatedAt: documents.updatedAt,
+      folderId: documents.folderId,
       role: docCollaborators.role,
     })
     .from(documents)
@@ -388,6 +403,50 @@ docsRoute.put("/docs/:id/content", async (c) => {
       ? { contentMd: outcome.contentMd, conflicts: capConflicts(outcome.conflicts) }
       : {}),
   });
+});
+
+/** PATCH /api/docs/:id/folder {folderId|null} —— 移动文档到目录(manager 及以上;
+ *  仅云端组织路径,不影响本地文件与同步) */
+docsRoute.patch("/docs/:id/folder", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const role = await roleOf(user.id, docId);
+  if (!atLeast(role, "manager")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  const body = (await c.req.json().catch(() => null)) as { folderId?: unknown } | null;
+  const raw = body?.folderId;
+  let folderId: number | null = typeof raw === "number" && Number.isInteger(raw) ? raw : null;
+  if (folderId !== null) {
+    const [folder] = await db
+      .select({ id: folders.id })
+      .from(folders)
+      .where(and(eq(folders.id, folderId), eq(folders.ownerId, user.id)));
+    if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "目录不存在" } }, 400);
+  }
+  await db.update(documents).set({ folderId }).where(eq(documents.id, docId));
+  return c.json({ folderId });
+});
+
+/** GET /api/docs/:id/assets —— 资产清单(reader 及以上;桌面「打开云端文档」
+ *  下载资产到本地相对路径并还原引用用) */
+docsRoute.get("/docs/:id/assets", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId);
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const rows = await db
+    .select({
+      assetId: docAssets.assetId,
+      filename: docAssets.filename,
+      srcPath: docAssets.srcPath,
+      mime: docAssets.mime,
+    })
+    .from(docAssets)
+    .where(eq(docAssets.docId, docId));
+  return c.json({ assets: rows });
 });
 
 /** GET /api/docs/:id/revisions —— 版本快照列表(不含正文;用于历史面板/调试) */

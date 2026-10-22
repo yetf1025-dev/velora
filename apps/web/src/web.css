@@ -151,6 +151,13 @@ a:hover { text-decoration: underline; }
   display: flex; align-items: center; gap: 9px;
   border-top: 1px solid var(--border); padding-top: 10px; font-size: 12px;
 }
+.w-side-user-info { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.4; }
+.w-side-user-info .m { font-size: 11px; color: var(--text-3); }
+.w-side-token-btn {
+  flex: none; border: 1px solid var(--border); background: var(--surface);
+  border-radius: 7px; padding: 4px 8px; cursor: pointer; color: var(--text-2); font-size: 13px;
+}
+.w-side-token-btn:hover { border-color: var(--primary); color: var(--primary); }
 .w-side-user .avatar {
   width: 30px; height: 30px; border-radius: 50%;
   background: var(--primary-soft); color: var(--primary);
@@ -541,3 +548,47 @@ a.w-card:hover { text-decoration: none; }
 }
 .w-side-dl:hover { background: #e0e7ff; text-decoration: none; }
 .w-side-dl .m { font-size: 11px; color: var(--text-3); font-weight: 400; }
+
+/* ---- 顶部分享弹层 ---- */
+.w-share-pop {
+  width: 560px; max-width: 94vw; max-height: 82vh; overflow-y: auto;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: var(--vl-shadow); padding: 6px 18px 18px;
+}
+.w-share-pop .w-share { margin-top: 0; border: none; padding: 0; }
+
+/* ---- API Token 面板 ---- */
+.w-token-panel {
+  width: 620px; max-width: 94vw; max-height: 80vh; overflow-y: auto;
+  background: var(--surface); border-radius: 14px;
+  box-shadow: var(--vl-shadow); padding: 6px 18px 18px;
+  display: flex; flex-direction: column; gap: 14px;
+}
+.w-token-create { display: flex; gap: 8px; }
+.w-token-once {
+  border: 1px solid #bbf7d0; background: #f0fdf4;
+  border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px;
+}
+.w-token-secret {
+  display: flex; align-items: center; gap: 10px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 8px 12px;
+}
+.w-token-secret code {
+  flex: 1; font-family: var(--mono); font-size: 12.5px;
+  white-space: nowrap; overflow-x: auto; color: var(--text);
+}
+.w-token-list { display: flex; flex-direction: column; }
+.w-token-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 2px; border-bottom: 1px solid var(--border);
+}
+.w-token-item:last-child { border-bottom: none; }
+.w-token-item .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.w-token-item .info .meta { font-size: 11.5px; }
+
+/* ---- 分享按钮(outline 强调) ---- */
+.w-btn.primary-outline {
+  background: var(--primary-soft); border-color: #c7d2fe; color: var(--primary);
+}
+.w-btn.primary-outline:hover:not(:disabled) { background: #e0e7ff; }

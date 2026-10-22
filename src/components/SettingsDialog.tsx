@@ -508,6 +508,65 @@ function CloudTab() {
           <div className="vl-settings-hint">也可通过飞书扫码登录(见登录页)。</div>
         </div>
       ) : null}
+
+      {status === "authed" ? <CloudDocList /> : null}
+    </div>
+  );
+}
+
+/** 云端文档列表:「打开到本地」建立本地↔云端映射并启动双向同步 */
+function CloudDocList() {
+  const myDocs = useCloudStore((s) => s.myDocs);
+  const sharedDocs = useCloudStore((s) => s.sharedDocs);
+  const bindings = useCloudStore((s) => s.bindings);
+  const [opening, setOpening] = useState<number | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+
+  const boundDocIds = new Set(Object.values(bindings).map((b) => b.docId));
+
+  const openToLocal = async (docId: number): Promise<void> => {
+    if (opening !== null) return;
+    setOpening(docId);
+    setMessage(null);
+    const { openCloudDocToLocal } = await import("../platform/cloudDownload");
+    const r = await openCloudDocToLocal(docId);
+    setOpening(null);
+    if (r.ok === "cancel") return;
+    setMessage(r.ok ? `已下载并建立同步:${r.path}` : r.error);
+  };
+
+  const row = (d: { id: number; title: string; updatedAt: string; role: string }): React.ReactNode => (
+    <div key={d.id} className="flex items-center gap-2 border-b py-1.5 last:border-b-0" style={{ borderColor: "var(--vl-border)" }}>
+      <span className="flex-1 truncate" title={d.title}>{d.title}</span>
+      {boundDocIds.has(d.id) ? (
+        <span className="vl-settings-hint" style={{ padding: 0 }}>已绑定本地</span>
+      ) : null}
+      <button
+        className="vl-btn"
+        style={{ fontSize: 11, padding: "2px 10px" }}
+        disabled={opening !== null}
+        title="下载到本地(含资产)并建立双向同步"
+        onClick={() => void openToLocal(d.id)}
+      >
+        {opening === d.id ? "下载中…" : "打开到本地"}
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="font-medium">云端文档(打开到本地即建立同步)</span>
+      <div className="max-h-44 overflow-y-auto rounded-md p-1" style={{ background: "var(--vl-panel)" }}>
+        {myDocs.map(row)}
+        {sharedDocs.length > 0 ? (
+          <div className="vl-settings-hint" style={{ padding: "4px 2px" }}>共享给我的:</div>
+        ) : null}
+        {sharedDocs.map(row)}
+        {myDocs.length === 0 && sharedDocs.length === 0 ? (
+          <div className="vl-settings-hint">云端暂无文档</div>
+        ) : null}
+      </div>
+      {message ? <div className="vl-settings-hint">{message}</div> : null}
     </div>
   );
 }

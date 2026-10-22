@@ -27,4 +27,5 @@ tauri-plugin-dialog = "2"
 notify = "8.2.0"
 reqwest = { version = "0.13.4", features = ["json", "stream"] }
 futures-util = "0.3"
+base64 = "0.22"
 

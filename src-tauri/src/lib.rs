@@ -135,6 +135,19 @@ fn write_file(path: String, content: String) -> Result<(), String> {
     atomic_write(Path::new(&path), &content)
 }
 
+/// 写二进制文件(资产下载等;base64 传输避免 JSON 字符串编码损坏) */
+#[tauri::command]
+fn write_binary_file(path: String, data_b64: String) -> Result<(), String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(data_b64.as_bytes())
+        .map_err(|e| e.to_string())?;
+    if let Some(parent) = Path::new(&path).parent() {
+        std::fs::create_dir_all(parent).map_err(|e: std::io::Error| e.to_string())?;
+    }
+    std::fs::write(Path::new(&path), &bytes).map_err(|e: std::io::Error| e.to_string())
+}
+
 // ── 崩溃恢复草稿(未保存文档的会话快照,存 app data 目录) ────────────
 
 #[tauri::command]
@@ -494,6 +507,7 @@ pub fn run() {
             read_file_binary,
             backup_file,
             write_file,
+            write_binary_file,
             read_dir_tree,
             git_status,
             git_commit_all,

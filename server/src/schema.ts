@@ -49,9 +49,39 @@ export const documents = mysqlTable("documents", {
   version: int("version").notNull().default(1),
   status: mysqlEnum("status", ["active", "archived", "deleted"]).notNull().default("active"),
   linkShare: mysqlEnum("link_share", ["none", "read"]).notNull().default("none"),
+  /** 云端目录(null = 根);仅组织用,不参与权限 */
+  folderId: int("folder_id"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
 });
+
+/** 云端目录(树形,属于创建者;仅文档组织,不影响权限/同步) */
+export const folders = mysqlTable("folders", {
+  id: int("id").autoincrement().primaryKey(),
+  ownerId: int("owner_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 191 }).notNull(),
+  parentId: int("parent_id"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+/** API Token:AI 工具/脚本以用户身份调用 OpenAPI。
+ *  明文 vlt_<32hex> 仅创建时返回;库存 sha256。 */
+export const apiTokens = mysqlTable("api_tokens", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 191 }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull(),
+  /** 明文前 12 位,列表展示识别用 */
+  prefix: varchar("prefix", { length: 16 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  lastUsedAt: timestamp("last_used_at"),
+}, (t) => ({
+  tokenHashUq: uniqueIndex("api_tokens_token_hash_uq").on(t.tokenHash),
+}));
 
 /** 版本快照:每次 PUT 成功存一版;冲突合并的 base、误覆盖找回都靠它。
  *  每篇保留最近 REVISION_KEEP(默认 100)版,由路由层负责清理。 */

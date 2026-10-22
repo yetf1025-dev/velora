@@ -15,6 +15,13 @@
       "when": 1792495999333,
       "tag": "0001_fuzzy_thunderball",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1792640073184,
+      "tag": "0002_melodic_loners",
+      "breakpoints": true
     }
   ]
 }

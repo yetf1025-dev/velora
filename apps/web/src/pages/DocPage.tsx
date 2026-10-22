@@ -112,6 +112,7 @@ export function DocPage({
   const [noPerm, setNoPerm] = useState(false);
   const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
   const [revOpen, setRevOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
   const clientRef = useRef<CloudWsClient | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -453,6 +454,13 @@ export function DocPage({
           </div>
           <div className="w-doc-actions">
             {saveState ? <span className={`w-save-chip ${statusTone}`}>{saveState}</span> : null}
+            <button
+              className="w-btn sm primary-outline"
+              title="分享链接 / 邀请协作"
+              onClick={() => setShareOpen(true)}
+            >
+              ⤴ 分享
+            </button>
             <div className="w-width-ctl">
               {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
                 <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>{label}</button>
@@ -617,7 +625,17 @@ export function DocPage({
           ))}
         </div>
 
-        <SharePanel docId={docId} docTitle={doc.title} role={doc.role} />
+        {shareOpen ? (
+          <div className="w-rev-overlay" onClick={(e) => e.target === e.currentTarget && setShareOpen(false)}>
+            <div className="w-share-pop">
+              <div className="w-rev-head">
+                <h3>分享与协作</h3>
+                <button className="w-noperm-close" title="关闭" onClick={() => setShareOpen(false)}>✕</button>
+              </div>
+              <SharePanel docId={docId} docTitle={doc.title} role={doc.role} />
+            </div>
+          </div>
+        ) : null}
 
         {revOpen ? (
           <RevisionPanel

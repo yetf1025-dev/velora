@@ -23,6 +23,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export type Folder = { id: number; name: string; parentId: number | null };
+export type DocSummary = {
+  id: number; title: string; version: number; updatedAt: string; role: string; folderId: number | null;
+};
+export type ApiToken = {
+  id: number; name: string; prefix: string; createdAt: string; lastUsedAt: string | null;
+};
+
 export const api = {
   request,
   me: () => request<{ id: number; displayName: string; feishuBound: boolean }>("/api/me"),
@@ -31,10 +39,46 @@ export const api = {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
     }),
-  listDocs: () => request<{ docs: { id: number; title: string; updatedAt: string; role: string }[] }>("/api/docs"),
-  listShared: () => request<{ docs: { id: number; title: string; updatedAt: string; role: string }[] }>("/api/docs/shared"),
+  listDocs: () => request<{ docs: DocSummary[] }>("/api/docs"),
+  listShared: () => request<{ docs: DocSummary[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
     request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string }>(`/api/docs/${id}`),
+  createDoc: (contentMd: string, title?: string, folderId?: number | null) =>
+    request<{ id: number; version: number; title: number | string }>(`/api/docs`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ contentMd, title, folderId: folderId ?? null }),
+    }),
+  moveDoc: (id: number, folderId: number | null) =>
+    request<{ folderId: number | null }>(`/api/docs/${id}/folder`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folderId }),
+    }),
+  listFolders: () => request<{ folders: Folder[] }>("/api/folders"),
+  createFolder: (name: string, parentId?: number | null) =>
+    request<{ id: number; name: string; parentId: number | null }>("/api/folders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, parentId: parentId ?? null }),
+    }),
+  renameFolder: (id: number, name: string) =>
+    request<{ ok: boolean }>(`/api/folders/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+  moveFolder: (id: number, parentId: number | null) =>
+    request<{ ok: boolean }>(`/api/folders/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ parentId }),
+    }),
+  deleteFolder: (id: number) =>
+    request<{ ok: boolean }>(`/api/folders/${id}`, { method: "DELETE" }),
+  listTokens: () => request<{ tokens: ApiToken[] }>("/api/tokens"),
+  createToken: (name: string) =>
+    request<{ id: number; name: string; token: string }>("/api/tokens", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+  deleteToken: (id: number) =>
+    request<{ ok: boolean }>(`/api/tokens/${id}`, { method: "DELETE" }),
   updateContent: (id: number, baseVersion: number, contentMd: string) =>
     request<{
       version: number;
@@ -51,22 +95,6 @@ export const api = {
     request<{ ok: boolean; throttled?: boolean; delivered: boolean; ownerName: string }>(`/api/docs/${id}/access-request`, {
       method: "POST",
     }),
-  searchUsers: (q: string) =>
-    request<{ users: { id: number; displayName: string; feishuBound: boolean }[] }>(`/api/users/search?q=${encodeURIComponent(q)}`),
-  invite: (id: number, userId: number, role: string) =>
-    request<{ userId: number; role: string }>(`/api/docs/${id}/collaborators`, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, role }),
-    }),
-  listCollaborators: (id: number) =>
-    request<{ collaborators: { userId: number; role: string; displayName: string }[] }>(`/api/docs/${id}/collaborators`),
-  setShare: (id: number, linkShare: "none" | "read") =>
-    request<{ linkShare: string }>(`/api/docs/${id}/share`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ linkShare }),
-    }),
-  listComments: (id: number) =>
-    request<{ comments: { id: number; displayName: string; body: string; createdAt: string; mismatch: boolean; anchor: { quote: string } }[] }>(`/api/docs/${id}/comments`),
   listRevisions: (id: number) =>
     request<{ revisions: { version: number; displayName: string; createdAt: string }[] }>(`/api/docs/${id}/revisions`),
   getRevision: (id: number, version: number) =>
@@ -76,6 +104,22 @@ export const api = {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ version }),
     }),
+  setShare: (id: number, linkShare: "none" | "read") =>
+    request<{ linkShare: string }>(`/api/docs/${id}/share`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ linkShare }),
+    }),
+  searchUsers: (q: string) =>
+    request<{ users: { id: number; displayName: string; feishuBound: boolean }[] }>(`/api/users/search?q=${encodeURIComponent(q)}`),
+  invite: (id: number, userId: number, role: string) =>
+    request<{ userId: number; role: string }>(`/api/docs/${id}/collaborators`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, role }),
+    }),
+  listCollaborators: (id: number) =>
+    request<{ collaborators: { userId: number; role: string; displayName: string }[] }>(`/api/docs/${id}/collaborators`),
+  listComments: (id: number) =>
+    request<{ comments: { id: number; displayName: string; body: string; createdAt: string; mismatch: boolean; anchor: { quote: string } }[] }>(`/api/docs/${id}/comments`),
   addComment: (id: number, body: string, anchor: { quote: string; prefix: string; suffix: string }) =>
     request<{ comment: { id: number } }>(`/api/docs/${id}/comments`, {
       method: "POST", headers: { "Content-Type": "application/json" },

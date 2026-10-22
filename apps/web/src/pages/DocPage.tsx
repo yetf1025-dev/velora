@@ -22,6 +22,7 @@ import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { WebBlockHandle } from "../components/BlockHandle";
+import { DocToc } from "../components/Toc";
 import { RevisionPanel } from "../components/RevisionPanel";
 import "@velora/editor-core/editor.css";
 import "@velora/editor-core/extensions/mermaid/mermaid.css";
@@ -32,7 +33,7 @@ import "@velora/editor-core/extensions/htmlblock/htmlblock.css";
 import "katex/dist/katex.min.css";
 
 type Doc = Awaited<ReturnType<typeof api.getDoc>>;
-type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number];
+type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number] & { parentId?: number | null };
 
 const SAVE_DEBOUNCE_MS = 1500;
 
@@ -104,6 +105,8 @@ export function DocPage({
   const [selQuote, setSelQuote] = useState<string | null>(null);
   const [selPop, setSelPop] = useState<{ x: number; y: number } | null>(null);
   const [commentOpen, setCommentOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<number | null>(null);
+  const [replyBody, setReplyBody] = useState("");
   const [conflict, setConflict] = useState<{ cloudVersion: number; cloudMd: string } | null>(null);
   /** 服务端三方合并后仍冲突的块(ours 全文在列,可逐块找回) */
   const [blockConflicts, setBlockConflicts] = useState<
@@ -326,6 +329,9 @@ export function DocPage({
       onCommentsInvalidated: () => {
         api.listComments(docId).then((r) => setComments(r.comments)).catch(() => {});
       },
+      onCommentAdded: (comment) => {
+        setComments((prev) => [...prev, comment as Comment]);
+      },
       onStatus: (s) => setSaveState(s === "open" ? "" : s === "connecting" ? "连接中…" : "离线(自动重连)"),
     });
     clientRef.current = client;
@@ -382,6 +388,20 @@ export function DocPage({
           setConflict({ cloudVersion: d.version, cloudMd: d.contentMd });
         });
       });
+  };
+
+  const sendComment = (body: string, anchor?: { quote: string; prefix: string; suffix: string }, parentId?: number): void => {
+    api.addComment(docId, body, anchor, parentId)
+      .then(() => api.listComments(docId))
+      .then((r) => {
+        setComments(r.comments);
+        setCommentBody("");
+        setCommentOpen(false);
+        setSelQuote(null);
+        setReplyTo(null);
+        setReplyBody("");
+      })
+      .catch((e2) => setErr({ code: 500, message: e2.message }));
   };
 
   /** 块冲突逐块找回:把编辑器中该冲突块(theirs)替换回我的版本(ours)并重新保存 */
@@ -445,6 +465,8 @@ export function DocPage({
   return (
     <div className="w-page" style={{ maxWidth: "none" }}>
       <div className="w-content-wrap">
+        <DocToc editor={editor} />
+        <div className="w-doc-main">
         <div className="w-doc-header">
           <div className="w-doc-title-wrap">
             <h1 className="w-doc-title">{doc.title}</h1>
@@ -573,15 +595,7 @@ export function DocPage({
                 onChange={(e) => setCommentBody(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" && commentBody.trim()) {
-                    api.addComment(docId, commentBody, { quote: selQuote!, prefix: "", suffix: "" })
-                      .then(() => api.listComments(docId))
-                      .then((r) => {
-                        setComments(r.comments);
-                        setCommentBody("");
-                        setCommentOpen(false);
-                        setSelQuote(null);
-                      })
-                      .catch((e2) => setErr({ code: 500, message: e2.message }));
+                    sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
                   }
                 }}
               />
@@ -589,15 +603,7 @@ export function DocPage({
                 className="w-btn primary"
                 disabled={!commentBody.trim()}
                 onClick={() => {
-                  api.addComment(docId, commentBody, { quote: selQuote!, prefix: "", suffix: "" })
-                    .then(() => api.listComments(docId))
-                    .then((r) => {
-                      setComments(r.comments);
-                      setCommentBody("");
-                      setCommentOpen(false);
-                      setSelQuote(null);
-                    })
-                    .catch((e2) => setErr({ code: 500, message: e2.message }));
+                  sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
                 }}
               >
                 提交
@@ -609,20 +615,64 @@ export function DocPage({
         <div className="w-comments">
           <h3>评论({comments.length})</h3>
           {comments.length === 0 ? <div className="w-empty">还没有评论——选中正文文字即可添加</div> : null}
-          {comments.map((c) => (
-            <div key={c.id} className={`w-comment ${c.mismatch ? "mismatch" : ""}`}>
-              <span className="avatar">{c.displayName.slice(0, 1)}</span>
-              <div style={{ flex: 1 }}>
-                <div>
-                  <strong style={{ fontSize: 13 }}>{c.displayName}</strong>
-                  <span className="meta"> {new Date(c.createdAt).toLocaleString()}</span>
+          {(() => {
+            const tops = comments.filter((c) => c.parentId == null);
+            const repliesOf = (id: number) => comments.filter((c) => c.parentId === id);
+            const CommentRow = ({ c, reply }: { c: Comment; reply?: boolean }): React.ReactNode => (
+              <div className={`w-comment ${reply ? "reply" : ""} ${c.mismatch ? "mismatch" : ""}`}>
+                <span className="avatar">{(c as Comment & { displayName?: string }).displayName?.slice(0, 1) ?? "?"}</span>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div>
+                    <strong style={{ fontSize: 13 }}>{(c as Comment & { displayName?: string }).displayName}</strong>
+                    <span className="meta"> {new Date(c.createdAt).toLocaleString()}</span>
+                  </div>
+                  <div className="body">{c.body}</div>
+                  {!reply && c.anchor?.quote ? (
+                    <span className="quote">「{c.anchor.quote.slice(0, 40)}」</span>
+                  ) : null}
+                  {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
+                  {!reply ? (
+                    <button
+                      type="button"
+                      className="w-reply-btn"
+                      onClick={() => {
+                        setReplyTo(replyTo === c.id ? null : c.id);
+                        setReplyBody("");
+                      }}
+                    >
+                      回复
+                    </button>
+                  ) : null}
+                  {replyTo === c.id ? (
+                    <div className="w-reply-box">
+                      <input
+                        className="w-input"
+                        style={{ flex: 1 }}
+                        placeholder={`回复 ${(c as Comment & { displayName?: string }).displayName}…`}
+                        value={replyBody}
+                        autoFocus
+                        onChange={(e) => setReplyBody(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" && replyBody.trim()) sendComment(replyBody.trim(), undefined, c.id);
+                        }}
+                      />
+                      <button
+                        className="w-btn sm primary"
+                        disabled={!replyBody.trim()}
+                        onClick={() => sendComment(replyBody.trim(), undefined, c.id)}
+                      >
+                        回复
+                      </button>
+                    </div>
+                  ) : null}
+                  {!reply
+                    ? repliesOf(c.id).map((r) => <CommentRow key={r.id} c={r} reply />)
+                    : null}
                 </div>
-                <div className="body">{c.body}</div>
-                {c.anchor?.quote ? <span className="quote">「{c.anchor.quote.slice(0, 40)}」</span> : null}
-                {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
               </div>
-            </div>
-          ))}
+            );
+            return tops.map((c) => <CommentRow key={c.id} c={c} />);
+          })()}
         </div>
 
         {shareOpen ? (
@@ -646,6 +696,7 @@ export function DocPage({
             onRollback={handleRollback}
           />
         ) : null}
+        </div>
       </div>
     </div>
   );

@@ -68,7 +68,11 @@ a:hover { text-decoration: underline; }
 
 /* ---- 内容宽度可调 ---- */
 .w-main-inner { display: flex; flex-direction: column; align-items: center; }
-.w-content-wrap { width: var(--content-w, 880px); max-width: 100%; transition: width 0.15s; }
+.w-content-wrap {
+  width: var(--content-w, 880px); max-width: 100%;
+  display: flex; gap: 18px; align-items: flex-start;
+}
+.w-doc-main { flex: 1; min-width: 0; }
 .w-width-ctl { display: inline-flex; gap: 2px; background: #ececee; border-radius: 6px; padding: 2px; }
 .w-width-ctl button {
   border: none; background: transparent; padding: 2px 8px;
@@ -592,3 +596,42 @@ a.w-card:hover { text-decoration: none; }
   background: var(--primary-soft); border-color: #c7d2fe; color: var(--primary);
 }
 .w-btn.primary-outline:hover:not(:disabled) { background: #e0e7ff; }
+
+/* ---- 文档目录(左列) ---- */
+.w-toc {
+  position: sticky; top: 64px; flex: none; width: 198px;
+  max-height: calc(100vh - 110px); overflow-y: auto;
+  font-size: 12.5px; padding: 10px 8px 10px 0;
+  border-right: 1px solid var(--border);
+  scrollbar-width: thin;
+}
+.w-toc-title {
+  font-size: 11px; font-weight: 600; color: var(--text-3);
+  letter-spacing: 0.06em; margin: 2px 0 6px 10px;
+}
+.w-toc-item {
+  display: block; width: 100%; text-align: left;
+  border: none; background: transparent; cursor: pointer;
+  color: var(--text-2); font-size: 12.5px; line-height: 1.45;
+  padding: 3px 10px; border-radius: 6px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  border-left: 2px solid transparent;
+}
+.w-toc-item:hover { background: #f0f0f2; color: var(--text); }
+.w-toc-item.active { color: var(--primary); font-weight: 600; border-left-color: var(--primary); background: var(--primary-soft); }
+.w-toc-item.lv2 { } /* 缩进由内联 paddingLeft 控制 */
+@media (max-width: 1180px) { .w-toc { display: none; } }
+
+/* ---- 评论楼中楼 ---- */
+.w-comment.reply { margin-top: 8px; padding: 0; border-bottom: none; }
+.w-comment.reply .avatar { width: 24px; height: 24px; font-size: 11px; }
+.w-reply-btn {
+  border: none; background: transparent; cursor: pointer;
+  color: var(--text-3); font-size: 12px; padding: 2px 6px; border-radius: 5px;
+  margin-top: 2px;
+}
+.w-reply-btn:hover { color: var(--primary); background: var(--primary-soft); }
+.w-reply-box { display: flex; gap: 8px; margin-top: 8px; }
+
+/* ---- 导入按钮(label 包 input) ---- */
+.w-import-btn { position: relative; cursor: pointer; }

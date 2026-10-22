@@ -110,6 +110,33 @@ export function DocListPanel({
     }
   };
 
+  /** 导入本地 md:多选,标题取文件名(首个 heading 优先由服务端提取) */
+  const importFiles = (files: FileList | null): void => {
+    if (!files || files.length === 0) return;
+    void (async () => {
+      let okCount = 0;
+      const failures: string[] = [];
+      for (const f of Array.from(files)) {
+        if (!/\.(md|markdown|txt)$/i.test(f.name)) {
+          failures.push(`${f.name}(非 Markdown)`);
+          continue;
+        }
+        try {
+          const md = await f.text();
+          const title = f.name.replace(/\.(md|markdown|txt)$/i, "");
+          await api.createDoc(md, title, activeFolder);
+          okCount += 1;
+        } catch (e) {
+          failures.push(`${f.name}:${e instanceof Error ? e.message : String(e)}`);
+        }
+      }
+      reload();
+      window.alert(
+        `导入完成:成功 ${okCount} 篇${failures.length > 0 ? `\n失败:\n${failures.join("\n")}` : ""}`,
+      );
+    })();
+  };
+
   const newFolder = async (): Promise<void> => {
     const name = window.prompt("目录名称");
     if (!name || !name.trim()) return;
@@ -232,6 +259,19 @@ export function DocListPanel({
         </div>
         <button className="w-btn sm" disabled={busy} title="新建文档(当前目录)" onClick={() => void newDoc()}>＋ 文档</button>
         <button className="w-btn sm" title="新建目录" onClick={() => void newFolder()}>＋ 目录</button>
+        <label className="w-btn sm w-import-btn" title="导入本地 Markdown 文件(可多选)">
+          ⬆ 导入
+          <input
+            type="file"
+            accept=".md,.markdown,.txt"
+            multiple
+            hidden
+            onChange={(e) => {
+              importFiles(e.target.files);
+              e.target.value = "";
+            }}
+          />
+        </label>
       </div>
 
       <div

@@ -120,9 +120,14 @@ export const api = {
     request<{ collaborators: { userId: number; role: string; displayName: string }[] }>(`/api/docs/${id}/collaborators`),
   listComments: (id: number) =>
     request<{ comments: { id: number; displayName: string; body: string; createdAt: string; mismatch: boolean; anchor: { quote: string } }[] }>(`/api/docs/${id}/comments`),
-  addComment: (id: number, body: string, anchor: { quote: string; prefix: string; suffix: string }) =>
+  addComment: (
+    id: number,
+    body: string,
+    anchor?: { quote: string; prefix: string; suffix: string },
+    parentId?: number,
+  ) =>
     request<{ comment: { id: number } }>(`/api/docs/${id}/comments`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ body, anchor }),
+      body: JSON.stringify({ body, anchor, parentId }),
     }),
 };

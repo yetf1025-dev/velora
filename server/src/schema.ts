@@ -141,6 +141,8 @@ export const comments = mysqlTable("comments", {
   body: text("body").notNull(),
   /** 锚定:{ quote, prefix, suffix } 文本三元组(W3C Annotation 简化版) */
   anchorJson: json("anchor_json").notNull(),
+  /** 回复:父评论 id(顶层为 null);楼中楼 */
+  parentId: int("parent_id"),
   /** 文档更新后锚定文字无法命中 → 标记失效(不删除) */
   mismatch: boolean("mismatch").notNull().default(false),
   resolved: boolean("resolved").notNull().default(false),

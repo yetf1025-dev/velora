@@ -395,12 +395,13 @@ a.w-card:hover { text-decoration: none; }
 }
 .w-zoom-stage:active { cursor: grabbing; }
 .w-zoom-svg {
+  /* 宽度由 React style 驱动(缩放基准);svg 以 100% 跟随,等比缩放 */
+  flex: none;
   background: var(--surface); border-radius: 12px; padding: 28px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
-  /* 平移用 transform(无缩放,不触发光栅化模糊);缩放直接改 svg 布局宽 */
   transform-origin: center center;
 }
-.w-zoom-svg svg { display: block; }
+.w-zoom-svg svg { display: block; width: 100%; height: auto; }
 
 /* ---- 选中浮动工具栏(格式行) ---- */
 .w-bubble {

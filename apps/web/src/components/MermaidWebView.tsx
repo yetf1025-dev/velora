@@ -110,13 +110,13 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  // svg 变化:解析 viewBox,算初始适配宽并应用
+  // svg 变化:解析 viewBox,算初始适配宽(不直接写 svg 内联样式——
+  // 重渲染可能重设 innerHTML 导致手工样式丢失;宽度由卡片 React style 承载)
   useEffect(() => {
     const el = cardRef.current?.querySelector("svg");
     if (!el) return;
     const vb = (el.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
     if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return;
-    el.style.maxWidth = "none";
     const fit = Math.round(
       Math.max(160, Math.min(window.innerWidth * 0.86, window.innerHeight * 0.8 * (vb[2] / vb[3]))),
     );
@@ -125,15 +125,6 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
     setTx(0);
     setTy(0);
   }, [svg]);
-
-  // 缩放:宽度直接写进 svg 布局(非 transform scale,矢量始终清晰)
-  useEffect(() => {
-    const el = cardRef.current?.querySelector("svg");
-    if (el && zoomW > 0) {
-      el.style.width = `${zoomW}px`;
-      el.style.height = "auto";
-    }
-  }, [zoomW, fittedW]);
 
   const zoomBy = (factor: number): void => {
     setZoomW((w) => Math.round(Math.min(12000, Math.max(120, w * factor))));
@@ -196,10 +187,12 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
         <button type="button" title="关闭 (Esc)" onClick={onClose}>✕</button>
       </div>
       <div ref={stageRef} className="w-zoom-stage" onMouseDown={startPan}>
+        {/* 宽度在卡片上由 React style 驱动(svg 以 width:100% 跟随):
+            手工写的 svg 内联样式会在重渲染中被重置,导致拖拽时缩放丢失 */}
         <div
           ref={cardRef}
           className="w-zoom-svg"
-          style={{ transform: `translate(${tx}px, ${ty}px)` }}
+          style={{ width: zoomW > 0 ? `${zoomW}px` : undefined, transform: `translate(${tx}px, ${ty}px)` }}
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       </div>

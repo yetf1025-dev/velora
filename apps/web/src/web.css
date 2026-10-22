@@ -462,6 +462,32 @@ a.w-card:hover { text-decoration: none; }
 }
 .w-rev-foot .meta { flex: 1; font-size: 12px; }
 
+/* ---- 版本差异视图 ---- */
+.w-rev-nodiff { padding: 32px; text-align: center; color: var(--text-3); }
+.w-rev-diff { display: flex; flex-direction: column; gap: 10px; }
+.w-diff-row { border-radius: 8px; overflow: hidden; border: 1px solid var(--border); }
+.w-diff-row > .tag,
+.w-diff-row .side .tag {
+  display: inline-block; font-size: 11px; font-weight: 600;
+  padding: 2px 10px; border-radius: 0 0 6px 0;
+}
+.w-diff-row pre {
+  margin: 0; padding: 10px 14px; font-size: 12.5px; line-height: 1.6;
+  font-family: var(--mono); white-space: pre-wrap; word-break: break-word;
+  max-height: 220px; overflow-y: auto;
+}
+.w-diff-row.add { border-color: #fecaca; }
+.w-diff-row.add > .tag { background: #fef2f2; color: #b91c1c; }
+.w-diff-row.add pre { background: #fff5f5; }
+.w-diff-row.del { border-color: #bbf7d0; }
+.w-diff-row.del > .tag { background: #f0fdf4; color: #15803d; }
+.w-diff-row.del pre { background: #f0fdf4; }
+.w-diff-row.mod { display: flex; flex-direction: column; gap: 0; border-color: #fde68a; }
+.w-diff-row.mod .side { display: flex; flex-direction: column; min-width: 0; }
+.w-diff-row.mod .side.cur { border-bottom: 1px dashed var(--border); }
+.w-diff-row.mod .side.cur .tag { background: #fef2f2; color: #b91c1c; }
+.w-diff-row.mod .side.old .tag { background: #f0fdf4; color: #15803d; }
+
 /* ---- 侧栏下载入口 ---- */
 .w-side-dl {
   display: flex; justify-content: space-between; align-items: center;

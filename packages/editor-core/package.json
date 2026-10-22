@@ -8,10 +8,12 @@
   "exports": {
     ".": "./src/index.ts",
     "./markdown": "./src/markdown.ts",
+    "./diff": "./src/diff.ts",
     "./*": "./src/*"
   },
   "dependencies": {
     "@tiptap/core": "^3.32.0",
+    "@tiptap/extension-code-block-lowlight": "^3.32.0",
     "@tiptap/extension-image": "^3.32.0",
     "@tiptap/extension-list": "^3.32.0",
     "@tiptap/extension-mathematics": "^3.32.0",
@@ -19,6 +21,7 @@
     "@tiptap/markdown": "^3.32.0",
     "@tiptap/pm": "^3.32.0",
     "@tiptap/starter-kit": "^3.32.0",
+    "lowlight": "^3.3.0",
     "marked": "^18.0.9",
     "zustand": "^5.0.14"
   },

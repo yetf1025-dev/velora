@@ -12,90 +12,16 @@
  *   冲突以 {base, ours, theirs} 全文返回——ours 一方不会丢
  *   (调用方另存 revision,可逐块找回)。
  *
- * 块切分:按空行切;围栏代码(```/~~~)、$$ 数学块、首部 frontmatter、
- * <svg> 原始块内部的空行不切分(保持原子块)。
+ * 块切分与 LCS 匹配来自 @velora/editor-core diff.ts(与 Web 端差异视图同源)。
  */
+import { matchIndices, splitBlocks } from "@velora/editor-core/diff";
+
+export { splitBlocks } from "@velora/editor-core/diff";
 
 export type MergeConflict = { base: string | null; ours: string | null; theirs: string | null };
 export type MergeResult = { merged: string; conflicts: MergeConflict[] };
 
-/** 顶层块切分(围栏感知) */
-export function splitBlocks(md: string): string[] {
-  const lines = md.split("\n");
-  const blocks: string[] = [];
-  let cur: string[] = [];
-  let fence: string | null = null; // "```" | "~~~" | "$$" | "---" | "<svg"
 
-  const flush = (): void => {
-    const text = cur.join("\n").trim();
-    if (text !== "") blocks.push(text);
-    cur = [];
-  };
-
-  for (let i = 0; i < lines.length; i++) {
-    const line = lines[i];
-    const trimmed = line.trim();
-
-    if (fence === null) {
-      if (trimmed.startsWith("```")) fence = "```";
-      else if (trimmed.startsWith("~~~")) fence = "~~~";
-      else if (trimmed === "$$") fence = "$$";
-      else if (i === 0 && trimmed === "---") fence = "---";
-      else if (trimmed.startsWith("<svg")) fence = "<svg";
-    } else {
-      const closes =
-        (fence === "---" && trimmed === "---") ||
-        (fence === "$$" && trimmed === "$$") ||
-        (fence === "<svg" && trimmed.includes("</svg>")) ||
-        ((fence === "```" || fence === "~~~") && trimmed.startsWith(fence));
-      if (closes) {
-        cur.push(line);
-        const nextBlank = i + 1 < lines.length && lines[i + 1].trim() === "";
-        if (nextBlank || i === lines.length - 1 || fence === "---" || fence === "<svg") {
-          flush();
-          fence = null;
-        }
-        continue;
-      }
-    }
-
-    if (fence === null && trimmed === "") {
-      flush();
-    } else {
-      cur.push(line);
-    }
-  }
-  flush();
-  return blocks;
-}
-
-/** LCS 匹配:返回 a[i] → b 中匹配下标(null = 无匹配)。
- *  块数通常在几十到几百,O(n·m) 足够;内容相等才匹配。 */
-function matchIndices(a: string[], b: string[]): (number | null)[] {
-  const n = a.length;
-  const m = b.length;
-  const dp: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0));
-  for (let i = n - 1; i >= 0; i--) {
-    for (let j = m - 1; j >= 0; j--) {
-      dp[i][j] = a[i] === b[j] ? dp[i + 1][j + 1] + 1 : Math.max(dp[i + 1][j], dp[i][j + 1]);
-    }
-  }
-  const result: (number | null)[] = new Array(n).fill(null);
-  let i = 0;
-  let j = 0;
-  while (i < n && j < m) {
-    if (a[i] === b[j]) {
-      result[i] = j;
-      i++;
-      j++;
-    } else if (dp[i + 1][j] >= dp[i][j + 1]) {
-      i++;
-    } else {
-      j++;
-    }
-  }
-  return result;
-}
 
 /** diff3:以「两边都未改动的 base 块」为锚点,把不稳定区按变更方归并 */
 export function mergeThreeWay(baseMd: string, oursMd: string, theirsMd: string): MergeResult {

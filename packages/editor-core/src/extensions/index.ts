@@ -8,6 +8,8 @@ import { Image } from "@tiptap/extension-image";
 import { TaskItem, TaskList } from "@tiptap/extension-list";
 import { TableKit } from "@tiptap/extension-table";
 import { Mathematics } from "@tiptap/extension-mathematics";
+import CodeBlockLowlight from "@tiptap/extension-code-block-lowlight";
+import { createLowlight, common } from "lowlight";
 import { DetailsNode } from "./details/DetailsNode";
 import { FrontmatterNode } from "./frontmatter/FrontmatterNode";
 import { HtmlBlock, HtmlBlockParser } from "./htmlblock/HtmlNode";
@@ -17,13 +19,22 @@ import { TocNode } from "./toc/TocNode";
 import { SvgBlockParser, SvgNode } from "./svg/SvgNode";
 import { BlockIdPlugin } from "../plugins/blockId";
 
+/** 语法高亮代码块(lowlight common 全语言);替换 StarterKit 内置的无高亮版本 */
+const lowlight = createLowlight(common);
+export const CodeBlockHighlight = CodeBlockLowlight.configure({
+  lowlight,
+  defaultLanguage: "plaintext",
+});
+
 export function veloraBaseExtensions() {
   return [
     BlockIdPlugin,
     FrontmatterNode,
     StarterKit.configure({
       heading: { levels: [1, 2, 3, 4, 5, 6] },
+      codeBlock: false,
     }),
+    CodeBlockHighlight,
     Markdown,
     Image,
     TaskList,

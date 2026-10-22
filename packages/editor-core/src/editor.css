@@ -239,3 +239,46 @@
   font-size: 0.6em;
   user-select: none;
 }
+
+/* ── 代码块语法高亮(lowlight/hljs,GitHub Light)──── */
+.velora-editor pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 0;
+  background: none;
+}
+.velora-editor code.hljs { padding: 0; background: none; }
+.velora-editor .hljs-comment,
+.velora-editor .hljs-quote { color: #6a737d; font-style: italic; }
+.velora-editor .hljs-keyword,
+.velora-editor .hljs-selector-tag,
+.velora-editor .hljs-meta-keyword,
+.velora-editor .hljs-doctag,
+.velora-editor .hljs-section,
+.velora-editor .hljs-name { color: #d73a49; }
+.velora-editor .hljs-string,
+.velora-editor .hljs-regexp,
+.velora-editor .hljs-addition,
+.velora-editor .hljs-attribute,
+.velora-editor .hljs-meta .hljs-string { color: #032f62; }
+.velora-editor .hljs-number,
+.velora-editor .hljs-literal,
+.velora-editor .hljs-variable,
+.velora-editor .hljs-template-variable,
+.velora-editor .hljs-type,
+.velora-editor .hljs-selector-class,
+.velora-editor .hljs-selector-attr,
+.velora-editor .hljs-selector-pseudo { color: #005cc5; }
+.velora-editor .hljs-title,
+.velora-editor .hljs-title.class_,
+.velora-editor .hljs-title.function_ { color: #6f42c1; }
+.velora-editor .hljs-attr,
+.velora-editor .hljs-property,
+.velora-editor .hljs-params { color: #e36209; }
+.velora-editor .hljs-built_in,
+.velora-editor .hljs-symbol,
+.velora-editor .hljs-bullet,
+.velora-editor .hljs-link { color: #e36209; }
+.velora-editor .hljs-deletion { color: #b31d28; }
+.velora-editor .hljs-emphasis { font-style: italic; }
+.velora-editor .hljs-strong { font-weight: 600; }

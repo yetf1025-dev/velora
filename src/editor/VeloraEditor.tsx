@@ -18,7 +18,7 @@ import { Mermaid } from "./extensions/mermaid";
 import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "@velora/editor-core/extensions/htmlblock";
 import { IndentedCodeFix } from "@velora/editor-core/extensions/indentedCodeFix/IndentedCodeFix";
-import { BLOCK_ID_FILL_META, CollabLock } from "@velora/editor-core";
+import { BLOCK_ID_FILL_META, CollabLock, CodeBlockHighlight } from "@velora/editor-core";
 import { scheduleLocalPush } from "../platform/cloudSyncBridge";
 import { useCloudStore } from "../state/cloudStore";
 import { BlockHandle } from "./BlockHandle";
@@ -202,7 +202,10 @@ export function VeloraEditor() {
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3, 4, 5, 6] },
+        codeBlock: false,
       }),
+      // lowlight 语法高亮代码块(与 Web 端同装配)
+      CodeBlockHighlight,
       Markdown,
       FrontmatterNode,
       Image,

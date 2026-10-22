@@ -10,7 +10,7 @@
  *   从当前显示大小连续缩放;拖拽平移、Esc/点背景关闭
  * 图源来自文档节点(非用户 HTML),mermaid loose 模式渲染。
  */
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
@@ -19,6 +19,22 @@ import { NodeViewWrapper } from "@tiptap/react";
 let renderChain: Promise<unknown> = Promise.resolve();
 /** 全局图 id 计数器(跨组件唯一,避免临时 DOM id 冲突) */
 let globalSeq = 0;
+
+/** 离屏测量容器:mermaid.render 会往指定容器挂临时测量元素,
+ *  默认挂 document.body —— 大文档串行渲染时 body 布局被逐次扰动,
+ *  表现为页面左右抖动。固定离屏容器彻底消除。 */
+let measureHost: HTMLElement | null = null;
+function getMeasureHost(): HTMLElement {
+  if (!measureHost || !measureHost.isConnected) {
+    measureHost = document.createElement("div");
+    measureHost.style.position = "fixed";
+    measureHost.style.left = "-99999px";
+    measureHost.style.top = "0";
+    measureHost.style.width = "2000px";
+    document.body.appendChild(measureHost);
+  }
+  return measureHost;
+}
 
 function enqueueRender(task: () => Promise<void>): Promise<void> {
   const next = renderChain.then(task, task);
@@ -83,7 +99,10 @@ function DiagramPlaceholder({ source }: { source: string }): React.ReactNode {
 
 /** 全屏放大:滚轮/按钮直接改 svg 布局宽度(矢量重排,任何倍率清晰、
  *  从当前大小连续缩放);拖拽平移、Esc/点背景关闭 */
-function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): React.ReactNode {
+function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => void }): React.ReactNode {
+  // 字符串级剥掉 mermaid 内联 max-width(如 max-width: 800px):
+  // 大屏下初始适配宽常超过它,保留会被钳制 —— 放大无效果
+  const svg = useMemo(() => rawSvg.replace(/max-width:[^;"]+;?/g, ""), [rawSvg]);
   const [fittedW, setFittedW] = useState(0); // 初始适配宽(100% 基准)
   const [zoomW, setZoomW] = useState(0);
   const [tx, setTx] = useState(0);
@@ -208,7 +227,7 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
         const mod = await import("mermaid");
         const mermaid = mod.default;
         mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose" });
-        const { svg: out } = await mermaid.render(`mmd-w-${globalSeq++}`, source);
+        const { svg: out } = await mermaid.render(`mmd-w-${globalSeq++}`, source, getMeasureHost());
         if (cancelled || seq !== seqRef.current) return;
         setSvg(out);
         setError(null);

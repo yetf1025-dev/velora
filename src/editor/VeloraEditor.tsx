@@ -247,6 +247,9 @@ export function VeloraEditor() {
     onUpdate: ({ editor, transaction }) => {
       // blockId 初始/增量填充是 attr-only 变更,不构成用户编辑(防止打开文档即"脏")
       if (transaction.getMeta(BLOCK_ID_FILL_META)) return;
+      // 纯 meta 事务(如协同 lockState)不改文档,不是用户编辑——
+      // 否则 WS 握手即推 lockState 会把「打开文档」误判为脏 → 幽灵推送
+      if (!transaction.docChanged) return;
       // 文档变更后,若 InspectorContext 的 pos 越界则清掉(防止组件用旧 pos 访问新文档)
       const ctx = useAppStore.getState().inspectorContext;
       if (ctx && ctx.pos > editor.state.doc.content.size) {

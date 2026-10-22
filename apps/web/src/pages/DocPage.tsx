@@ -15,7 +15,7 @@ import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
-  FormattingKeymap, SourceMarkers, MermaidNode,
+  FormattingKeymap, SourceMarkers, MermaidNode, BLOCK_ID_FILL_META,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { ErrorPage } from "./ErrorPage";
@@ -121,6 +121,9 @@ export function DocPage({
   const applyingRef = useRef(false);
   /** 打字期间到达的远端更新,空闲时补采纳 */
   const pendingRemoteRef = useRef<{ version: number; contentMd: string } | null>(null);
+  /** 上次与云端一致时的内容(指纹):提交前比对,内容没变不提交——
+   *  兜住一切"伪编辑"(meta 事务/属性填充等)触发的幽灵提交 */
+  const syncedMdRef = useRef<string | null>(null);
   const docLoadedRef = useRef(false);
   const noPermAtRef = useRef(0);
   const noPermTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,6 +143,11 @@ export function DocPage({
       saveTimerRef.current = null;
     }
     if (!clientRef.current || !dirtyRef.current) return;
+    // 内容指纹:与上次同步一致 = 伪编辑,不提交(否则会洗内容/假冲突)
+    if (syncedMdRef.current !== null && (editorRef.current?.getMarkdown() ?? "") === syncedMdRef.current) {
+      dirtyRef.current = false;
+      return;
+    }
     void clientRef.current.submitCurrent().catch((e: unknown) => {
       const errE = e as { code?: string; payload?: { current?: { version: number; contentMd: string } } };
       if (
@@ -200,8 +208,13 @@ export function DocPage({
         return false;
       },
     },
-    onUpdate: () => {
+    onUpdate: ({ transaction }) => {
       if (applyingRef.current) return; // 远端应用/载入文档,不是用户编辑
+      // 只认真实编辑:lockState 等纯 meta 事务(WS 握手即推)不改文档,
+      // 若不排除会把「打开文档」误判成本地修改 → 幽灵提交 → 假冲突
+      if (!transaction.docChanged) return;
+      // blockId 补齐是 attr 填充(docChanged=true),也不是用户编辑
+      if (transaction.getMeta(BLOCK_ID_FILL_META)) return;
       if (!clientRef.current) return;
       dirtyRef.current = true;
       setSaveState("编辑中…");
@@ -227,6 +240,7 @@ export function DocPage({
           applyingRef.current = false;
           ed.setEditable(d.canEdit);
         }
+        syncedMdRef.current = d.contentMd;
         docLoadedRef.current = true;
       })
       .catch((e) => {
@@ -260,6 +274,7 @@ export function DocPage({
             applyingRef.current = true;
             applyRemoteDocument(editor, r.contentMd ?? "");
             applyingRef.current = false;
+            syncedMdRef.current = r.contentMd ?? contentMd;
           }
           if (r.conflicts && r.conflicts.length > 0) {
             setBlockConflicts(r.conflicts);
@@ -269,6 +284,7 @@ export function DocPage({
           }
         } else {
           versionRef.current = r.version;
+          syncedMdRef.current = contentMd;
           setSaveState(`已保存 v${r.version}`);
         }
         // 打字期间到达的远端更新:现在空闲了,补采纳
@@ -278,6 +294,7 @@ export function DocPage({
           applyingRef.current = true;
           applyRemoteDocument(editor, pendingRemote.contentMd);
           applyingRef.current = false;
+          syncedMdRef.current = pendingRemote.contentMd;
           pendingRemoteRef.current = null;
         }
         return r.version;
@@ -298,6 +315,7 @@ export function DocPage({
         applyingRef.current = true;
         applyRemoteDocument(editor, contentMd);
         applyingRef.current = false;
+        syncedMdRef.current = contentMd;
         setSaveState(`已同步 v${version}`);
       },
       onLockState: (locks) => editor.commands.setCollabLockState(locks),
@@ -343,6 +361,7 @@ export function DocPage({
       applyingRef.current = false;
     }
     setConflict(null);
+    syncedMdRef.current = conflict.cloudMd;
     setSaveState(`已载入云端 v${conflict.cloudVersion}`);
   };
 
@@ -397,6 +416,7 @@ export function DocPage({
       applyRemoteDocument(ed, contentMd);
       applyingRef.current = false;
     }
+    syncedMdRef.current = contentMd;
     setSaveState(`已回滚到 v${rolledTo}(现 v${newVersion})`);
     setRevOpen(false);
   };

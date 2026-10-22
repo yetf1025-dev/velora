@@ -107,7 +107,6 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
   const [zoomW, setZoomW] = useState(0);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
-  const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
@@ -166,6 +165,25 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
     setTy(0);
   };
 
+  /** 拖拽平移:window 级 mousemove(不依赖 pointer capture,各浏览器行为一致) */
+  const startPan = (e: React.MouseEvent): void => {
+    if (e.button !== 0) return;
+    e.preventDefault(); // 防止拖出文本选区
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const stx = tx;
+    const sty = ty;
+    const onMove = (ev: MouseEvent): void => {
+      setTx(stx + (ev.clientX - sx));
+      setTy(sty + (ev.clientY - sy));
+    };
+    const onUp = (): void => {
+      window.removeEventListener("mousemove", onMove);
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp, { once: true });
+  };
+
   const pct = fittedW > 0 ? Math.round((zoomW / fittedW) * 100) : 100;
 
   return createPortal(
@@ -177,23 +195,7 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
         <span className="w-zoom-pct">{pct}%</span>
         <button type="button" title="关闭 (Esc)" onClick={onClose}>✕</button>
       </div>
-      <div
-        ref={stageRef}
-        className="w-zoom-stage"
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          dragRef.current = { x: e.clientX, y: e.clientY, tx, ty };
-        }}
-        onPointerMove={(e) => {
-          const d = dragRef.current;
-          if (!d) return;
-          setTx(d.tx + (e.clientX - d.x));
-          setTy(d.ty + (e.clientY - d.y));
-        }}
-        onPointerUp={() => {
-          dragRef.current = null;
-        }}
-      >
+      <div ref={stageRef} className="w-zoom-stage" onMouseDown={startPan}>
         <div
           ref={cardRef}
           className="w-zoom-svg"
@@ -215,6 +217,26 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
   const [busy, setBusy] = useState(true);
   const [zoomOpen, setZoomOpen] = useState(false);
   const seqRef = useRef(0);
+  const diagramRef = useRef<HTMLDivElement | null>(null);
+  // svg 的 ref 镜像:原生监听器闭包里读最新值
+  const svgRef = useRef<string | null>(null);
+  svgRef.current = svg;
+
+  // 原生 mousedown 打开放大(不依赖 React 冒泡):
+  // PM 对 atom 节点的选中/拖拽手势会在 mousedown 上做文章(首次点击拦截
+  // click、已选中节点再按启动拖拽),元素自身的原生监听永远最先执行
+  useEffect(() => {
+    const el = diagramRef.current;
+    if (!el) return;
+    const onDown = (e: MouseEvent): void => {
+      if (e.button !== 0) return;
+      if (!svgRef.current) return;
+      e.preventDefault(); // 不让 PM 把这次按下变成节点拖拽
+      setZoomOpen(true);
+    };
+    el.addEventListener("mousedown", onDown);
+    return () => el.removeEventListener("mousedown", onDown);
+  }, []);
 
   useEffect(() => {
     if (editing) return;
@@ -279,12 +301,10 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
         </button>
       ) : (
         <div
+          ref={diagramRef}
           className="vl-mermaid-diagram"
           title="点击放大(滚轮缩放 / 拖拽平移 / Esc 退出)"
           style={{ cursor: svg ? "zoom-in" : "default" }}
-          onClick={() => {
-            if (svg) setZoomOpen(true);
-          }}
           dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
         >
           {busy && !svg ? <DiagramPlaceholder source={source} /> : null}

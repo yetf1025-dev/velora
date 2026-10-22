@@ -371,6 +371,7 @@ a.w-card:hover { text-decoration: none; }
   position: fixed; inset: 0; z-index: 80;
   background: rgba(24, 24, 27, 0.78);
   display: flex; align-items: center; justify-content: center;
+  user-select: none; -webkit-user-select: none;
 }
 .w-zoom-toolbar {
   position: absolute; top: 14px; right: 14px; z-index: 2;

@@ -23,13 +23,30 @@ function enqueueRender(task: () => Promise<void>): Promise<void> {
   return next;
 }
 
-/** 全屏放大:滚轮缩放(以指针为中心简化为中心缩放)、拖拽平移、Esc/点背景关闭 */
+/** 全屏放大:滚轮缩放、拖拽平移、Esc/点背景关闭 */
 function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): React.ReactNode {
   const [scale, setScale] = useState(1);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
   const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
+
+  // 初始适配:mermaid svg 带 width="100%" + 内联 max-width,在内容自适应的
+  // 放大卡片里会塌缩成 0(表现为"空白图")。按 viewBox 显式算适配像素宽。
+  useEffect(() => {
+    const el = cardRef.current?.querySelector("svg");
+    if (!el) return;
+    const vb = (el.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
+    if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return;
+    el.style.maxWidth = "none";
+    const fitW = Math.min(
+      window.innerWidth * 0.86,
+      (window.innerHeight * 0.8) * (vb[2] / vb[3]),
+    );
+    el.style.width = `${Math.max(160, Math.round(fitW))}px`;
+    el.style.height = "auto";
+  }, [svg]);
 
   // 滚轮缩放:必须非 passive 才能阻止页面滚动
   useEffect(() => {
@@ -84,6 +101,7 @@ function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): Re
         }}
       >
         <div
+          ref={cardRef}
           className="w-zoom-svg"
           style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})` }}
           dangerouslySetInnerHTML={{ __html: svg }}

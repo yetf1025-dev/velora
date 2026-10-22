@@ -392,8 +392,8 @@ a.w-card:hover { text-decoration: none; }
   transform-origin: center center;
   will-change: transform;
 }
-/* 放大态用自然尺寸(解除编辑器内 max-width 约束),超大图初始按视口适配 */
-.w-zoom-svg svg { max-width: 86vw; max-height: 80vh; width: auto; height: auto; }
+/* 尺寸由 JS 按 viewBox 显式适配(mermaid 的 width=100% 在此容器会塌缩为 0) */
+.w-zoom-svg svg { display: block; }
 
 /* ---- 选中浮动工具栏(格式行) ---- */
 .w-bubble {

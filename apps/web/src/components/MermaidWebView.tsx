@@ -2,11 +2,24 @@
  * Mermaid Web NodeView:编辑器内实时渲染图表(对齐桌面端体验)。
  * - 查看态:mermaid.render 渲染 SVG;失败显示错误条并可进源码编辑
  * - 编辑态:textarea 改源码,失焦/⌘Enter 提交写回节点属性
+ * - 全局串行渲染队列 + 全局唯一 id:大文档几十张图同时挂载时,
+ *   并发 render 会互相覆盖临时 DOM(id 撞车)导致大部分图空白
  * 图源来自文档节点(非用户 HTML),mermaid loose 模式渲染。
  */
 import { useEffect, useRef, useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
+
+/** 全局渲染队列:mermaid.render 一次只跑一张(链式 Promise) */
+let renderChain: Promise<unknown> = Promise.resolve();
+/** 全局图 id 计数器(跨组件唯一,避免临时 DOM id 冲突) */
+let globalSeq = 0;
+
+function enqueueRender(task: () => Promise<void>): Promise<void> {
+  const next = renderChain.then(task, task);
+  renderChain = next.catch(() => {});
+  return next;
+}
 
 export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React.ReactNode {
   const source = (node.attrs.source as string) ?? "";
@@ -22,22 +35,23 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
     const seq = ++seqRef.current;
     let cancelled = false;
     setBusy(true);
-    void import("mermaid")
-      .then(async (mod) => {
+    void enqueueRender(async () => {
+      if (cancelled || seq !== seqRef.current) return;
+      try {
+        const mod = await import("mermaid");
         const mermaid = mod.default;
         mermaid.initialize({ startOnLoad: false, theme: "neutral", securityLevel: "loose" });
-        const { svg: out } = await mermaid.render(`mmd-w-${seq}`, source);
+        const { svg: out } = await mermaid.render(`mmd-w-${globalSeq++}`, source);
         if (cancelled || seq !== seqRef.current) return;
         setSvg(out);
         setError(null);
-      })
-      .catch((e: unknown) => {
+      } catch (e) {
         if (cancelled || seq !== seqRef.current) return;
         setError(e instanceof Error ? e.message : String(e));
-      })
-      .finally(() => {
+      } finally {
         if (!cancelled && seq === seqRef.current) setBusy(false);
-      });
+      }
+    });
     return () => {
       cancelled = true;
     };

@@ -358,6 +358,13 @@ a.w-card:hover { text-decoration: none; }
   opacity: 0.9; pointer-events: none;
 }
 .w-mermaid-loading { color: var(--text-3); font-size: 13px; padding: 24px; }
+/* 渲染中占位:高度由 JS 按缓存宽高比预留(无缓存时给足默认高度,减少跳动) */
+.vl-mermaid-placeholder {
+  width: 100%; min-height: 200px;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--text-3); font-size: 13px;
+  background: var(--bg); border-radius: 8px;
+}
 
 /* ---- 图表全屏放大(滚轮缩放/拖拽平移) ---- */
 .w-zoom-backdrop {
@@ -389,10 +396,9 @@ a.w-card:hover { text-decoration: none; }
 .w-zoom-svg {
   background: var(--surface); border-radius: 12px; padding: 28px;
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  /* 平移用 transform(无缩放,不触发光栅化模糊);缩放直接改 svg 布局宽 */
   transform-origin: center center;
-  will-change: transform;
 }
-/* 尺寸由 JS 按 viewBox 显式适配(mermaid 的 width=100% 在此容器会塌缩为 0) */
 .w-zoom-svg svg { display: block; }
 
 /* ---- 选中浮动工具栏(格式行) ---- */

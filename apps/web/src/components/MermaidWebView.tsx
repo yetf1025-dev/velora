@@ -4,10 +4,13 @@
  * - 编辑态:textarea 改源码,失焦/⌘Enter 提交写回节点属性
  * - 全局串行渲染队列 + 全局唯一 id:大文档几十张图同时挂载时,
  *   并发 render 会互相覆盖临时 DOM(id 撞车)导致大部分图空白
- * - 点击图放大(滚轮缩放/拖拽平移/Esc 关闭,桌面端同体验)
+ * - 宽高比缓存(localStorage):渲染前按缓存预留占位高度,文档打开
+ *   不再因图逐张弹出而抖动;首次渲染后回填缓存
+ * - 点击图放大:直接改 svg 布局宽度(矢量重排,任何倍率清晰),
+ *   从当前显示大小连续缩放;拖拽平移、Esc/点背景关闭
  * 图源来自文档节点(非用户 HTML),mermaid loose 模式渲染。
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
@@ -23,30 +26,100 @@ function enqueueRender(task: () => Promise<void>): Promise<void> {
   return next;
 }
 
-/** 全屏放大:滚轮缩放、拖拽平移、Esc/点背景关闭 */
+/* ── 宽高比缓存(跨会话):预留占位高度,消除文档打开时的布局抖动 ── */
+type AspectMeta = { ar: number; mw: number | null }; // 宽高比、mermaid 内联 max-width(px)
+const ASPECT_KEY = "velora-mermaid-aspect";
+const aspectCache = new Map<string, AspectMeta>(Object.entries(readCache()));
+
+function readCache(): Record<string, AspectMeta> {
+  try {
+    return JSON.parse(localStorage.getItem(ASPECT_KEY) ?? "{}") as Record<string, AspectMeta>;
+  } catch {
+    return {};
+  }
+}
+function saveCache(): void {
+  // 容量控制:最多保留 400 条
+  const entries = [...aspectCache.entries()].slice(-400);
+  try {
+    localStorage.setItem(ASPECT_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch {
+    // 存储满等异常:忽略(只是失去占位缓存)
+  }
+}
+function fnv(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16);
+}
+/** 从渲染产物解析宽高比与内联 max-width */
+function parseMeta(svg: string): AspectMeta | null {
+  const vb = svg.match(/viewBox="([-\d.eE]+) ([-\d.eE]+) ([-\d.eE]+) ([-\d.eE]+)"/);
+  if (!vb || !(Number(vb[3]) > 0) || !(Number(vb[4]) > 0)) return null;
+  const mwMatch = svg.match(/max-width:\s*([\d.]+)px/);
+  return { ar: Number(vb[3]) / Number(vb[4]), mw: mwMatch ? Number(mwMatch[1]) : null };
+}
+
+/** 渲染中占位:按缓存的宽高比预留高度(容器宽/内联 max-width 内 contain) */
+function DiagramPlaceholder({ source }: { source: string }): React.ReactNode {
+  const meta = aspectCache.get(fnv(source)) ?? null;
+  const ref = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !meta) return;
+    const avail = (el.parentElement?.clientWidth ?? 0) - 32; // 容器 padding 16×2
+    const w = Math.min(avail, meta.mw ?? avail);
+    el.style.height = `${Math.max(80, Math.round(w / meta.ar))}px`;
+  });
+  return (
+    <div ref={ref} className="vl-mermaid-placeholder">
+      图表渲染中…
+    </div>
+  );
+}
+
+/** 全屏放大:滚轮/按钮直接改 svg 布局宽度(矢量重排,任何倍率清晰、
+ *  从当前大小连续缩放);拖拽平移、Esc/点背景关闭 */
 function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): React.ReactNode {
-  const [scale, setScale] = useState(1);
+  const [fittedW, setFittedW] = useState(0); // 初始适配宽(100% 基准)
+  const [zoomW, setZoomW] = useState(0);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
   const dragRef = useRef<{ x: number; y: number; tx: number; ty: number } | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const cardRef = useRef<HTMLDivElement | null>(null);
 
-  // 初始适配:mermaid svg 带 width="100%" + 内联 max-width,在内容自适应的
-  // 放大卡片里会塌缩成 0(表现为"空白图")。按 viewBox 显式算适配像素宽。
+  // svg 变化:解析 viewBox,算初始适配宽并应用
   useEffect(() => {
     const el = cardRef.current?.querySelector("svg");
     if (!el) return;
     const vb = (el.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
     if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return;
     el.style.maxWidth = "none";
-    const fitW = Math.min(
-      window.innerWidth * 0.86,
-      (window.innerHeight * 0.8) * (vb[2] / vb[3]),
+    const fit = Math.round(
+      Math.max(160, Math.min(window.innerWidth * 0.86, window.innerHeight * 0.8 * (vb[2] / vb[3]))),
     );
-    el.style.width = `${Math.max(160, Math.round(fitW))}px`;
-    el.style.height = "auto";
+    setFittedW(fit);
+    setZoomW(fit);
+    setTx(0);
+    setTy(0);
   }, [svg]);
+
+  // 缩放:宽度直接写进 svg 布局(非 transform scale,矢量始终清晰)
+  useEffect(() => {
+    const el = cardRef.current?.querySelector("svg");
+    if (el && zoomW > 0) {
+      el.style.width = `${zoomW}px`;
+      el.style.height = "auto";
+    }
+  }, [zoomW, fittedW]);
+
+  const zoomBy = (factor: number): void => {
+    setZoomW((w) => Math.round(Math.min(12000, Math.max(120, w * factor))));
+  };
 
   // 滚轮缩放:必须非 passive 才能阻止页面滚动
   useEffect(() => {
@@ -54,7 +127,7 @@ function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): Re
     if (!el) return;
     const onWheel = (e: WheelEvent): void => {
       e.preventDefault();
-      setScale((s) => Math.min(8, Math.max(0.2, s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))));
+      zoomBy(e.deltaY < 0 ? 1.15 : 1 / 1.15);
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -69,18 +142,20 @@ function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): Re
   }, [onClose]);
 
   const reset = (): void => {
-    setScale(1);
+    setZoomW(fittedW);
     setTx(0);
     setTy(0);
   };
 
+  const pct = fittedW > 0 ? Math.round((zoomW / fittedW) * 100) : 100;
+
   return createPortal(
     <div className="w-zoom-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-zoom-toolbar">
-        <button type="button" title="放大" onClick={() => setScale((s) => Math.min(8, s * 1.25))}>＋</button>
-        <button type="button" title="缩小" onClick={() => setScale((s) => Math.max(0.2, s / 1.25))}>－</button>
+        <button type="button" title="放大" onClick={() => zoomBy(1.25)}>＋</button>
+        <button type="button" title="缩小" onClick={() => zoomBy(1 / 1.25)}>－</button>
         <button type="button" title="重置" onClick={reset}>适应</button>
-        <span className="w-zoom-pct">{Math.round(scale * 100)}%</span>
+        <span className="w-zoom-pct">{pct}%</span>
         <button type="button" title="关闭 (Esc)" onClick={onClose}>✕</button>
       </div>
       <div
@@ -103,7 +178,7 @@ function DiagramZoom({ svg, onClose }: { svg: string; onClose: () => void }): Re
         <div
           ref={cardRef}
           className="w-zoom-svg"
-          style={{ transform: `translate(${tx}px, ${ty}px) scale(${scale})` }}
+          style={{ transform: `translate(${tx}px, ${ty}px)` }}
           dangerouslySetInnerHTML={{ __html: svg }}
         />
       </div>
@@ -137,6 +212,12 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
         if (cancelled || seq !== seqRef.current) return;
         setSvg(out);
         setError(null);
+        // 回填宽高比缓存(下次打开即有稳定占位)
+        const meta = parseMeta(out);
+        if (meta) {
+          aspectCache.set(fnv(source), meta);
+          saveCache();
+        }
       } catch (e) {
         if (cancelled || seq !== seqRef.current) return;
         setError(e instanceof Error ? e.message : String(e));
@@ -187,25 +268,11 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
           }}
           dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
         >
-          {busy && !svg ? <span className="w-mermaid-loading">图表渲染中…</span> : null}
+          {busy && !svg ? <DiagramPlaceholder source={source} /> : null}
         </div>
       )}
 
       {zoomOpen && svg ? <DiagramZoom svg={svg} onClose={() => setZoomOpen(false)} /> : null}
-
-      {!editing && !error ? (
-        <button
-          type="button"
-          className="vl-mermaid-edit"
-          title="编辑 Mermaid 源码"
-          onClick={() => {
-            setDraft(source);
-            setEditing(true);
-          }}
-        >
-          ✎
-        </button>
-      ) : null}
     </NodeViewWrapper>
   );
 }

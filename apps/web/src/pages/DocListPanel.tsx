@@ -1,18 +1,23 @@
 /**
- * 左侧栏:品牌 + 目录树与文档列表 + 新建 + 用户区。
- * - 目录树:根目录(全部)/ 自建目录,点击过滤文档;新建目录/重命名/删除
- * - 拖拽:文档拖到目录(或根)→ 云端移动(不影响本地文件);目录拖到目录
- * - 「API Token」入口在用户区(管理供 AI 工具调用的凭证)
+ * 左侧栏(macOS Finder 风格):
+ * - 导航:我的文档 / 最近 / 收藏 / 与我共享
+ * - 我的文档:mac 文件夹图标目录树(缩进 + 引导线展示层级)+ 文档列表
+ * - 收藏:星标文档(落库 doc_stars,跨设备);行内 hover 星标即切
+ * - 最近:本机最近打开(localStorage,最多 20 条;按打开时间倒序)
+ * - 拖拽:文档拖到目录(或根)→ 云端移动;目录拖到目录(防成环)
+ * - 搜索:顶栏输入关键字 → 只列命中(标题或所属目录名)的文档
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api, type DocSummary, type Folder } from "../lib/api";
-import { TokenPanel } from "../components/TokenPanel";
-
-type Me = { id: number; displayName: string; feishuBound: boolean };
+import { copyText } from "../lib/clipboard";
+import { ChevronIcon, ClockIcon, FileIcon, FolderIcon, PeopleIcon, StackIcon, StarIcon } from "../components/icons";
+import { readRecent } from "../lib/recent";
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "所有者", manager: "可管理", editor: "可编辑", reader: "可阅读",
 };
+
+type Tab = "mine" | "recent" | "starred" | "shared";
 
 /** 目录的子孙集合(防拖拽成环) */
 function descendants(folders: Folder[], id: number): Set<number> {
@@ -29,13 +34,25 @@ function descendants(folders: Folder[], id: number): Set<number> {
   return out;
 }
 
+/** 相对时间:1 分钟内「刚刚」,当天显示时分,否则显示日期 */
+function relTime(at: Date | null): string {
+  if (!at) return "—";
+  const diff = Date.now() - at.getTime();
+  if (diff < 60_000) return "刚刚";
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  const sameDay = at.toDateString() === new Date().toDateString();
+  return sameDay
+    ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    : at.toLocaleDateString([], { month: "2-digit", day: "2-digit" });
+}
+
 export function DocListPanel({
   route,
-  me,
+  query,
   navigate,
 }: {
   route: string;
-  me: Me;
+  query: string;
   navigate: (to: string) => void;
 }): React.ReactNode {
   const [mine, setMine] = useState<DocSummary[]>([]);
@@ -43,15 +60,17 @@ export function DocListPanel({
   const [folders, setFolders] = useState<Folder[]>([]);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [activeFolder, setActiveFolder] = useState<number | null>(null); // null = 全部
-  const [tab, setTab] = useState<"mine" | "shared">("mine");
-  const [tokenOpen, setTokenOpen] = useState(false);
+  const [tab, setTab] = useState<Tab>("mine");
   const [dragOver, setDragOver] = useState<number | "root" | null>(null);
   const [menuFolder, setMenuFolder] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const reloadTick = useRef(0);
+  const [offline, setOffline] = useState(false);
+  const [reloadTick, setReloadTick] = useState(0);
+  const [recentTick, setRecentTick] = useState(0); // 最近列表刷新信号
+  const [dlOpen, setDlOpen] = useState(false); // 桌面端下载弹窗(安装说明)
 
   const reload = (): void => {
-    reloadTick.current += 1;
+    setReloadTick((tick) => tick + 1);
   };
   useEffect(() => {
     void (async () => {
@@ -60,14 +79,22 @@ export function DocListPanel({
         setMine(a.docs);
         setShared(b.docs);
         setFolders(f.folders);
-      } catch { /* 网络失败保持旧列表 */ }
+        setOffline(false);
+      } catch {
+        setOffline(true); // 网络失败保持旧列表,底部标红提示
+      }
     })();
-  }, [route, reloadTick.current]);
+  }, [route, reloadTick]);
 
-  const docs = tab === "mine" ? mine : shared;
+  // 进入面板/路由变化时刷新「最近」(DocPage 打开文档会写 localStorage)
+  useEffect(() => {
+    setRecentTick((t) => t + 1);
+  }, [route]);
+
+  const allDocs = useMemo(() => [...mine, ...shared], [mine, shared]);
   const activeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
 
-  // 目录树:parent → children
+  // 目录树:parent → children(按名称排序)
   const childrenOf = useMemo(() => {
     const m = new Map<number | null, Folder[]>();
     for (const f of folders) {
@@ -75,23 +102,75 @@ export function DocListPanel({
       list.push(f);
       m.set(f.parentId, list);
     }
+    for (const list of m.values()) list.sort((a, b) => a.name.localeCompare(b.name, "zh"));
     return m;
   }, [folders]);
 
-  const visibleDocs = activeFolder === null ? docs : docs.filter((d) => d.folderId === activeFolder);
+  const q = query.trim().toLowerCase();
+  const searching = q !== "";
+  const matchedFolders = useMemo(
+    () => new Set(folders.filter((f) => f.name.toLowerCase().includes(q)).map((f) => f.id)),
+    [folders, q],
+  );
+  // 点目录 = 该目录及其全部子目录下的文档(此前只匹配直属文档,子目录里的像"丢了")
+  const activeScope = useMemo(
+    () => (activeFolder === null ? null : new Set([activeFolder, ...descendants(folders, activeFolder)])),
+    [folders, activeFolder],
+  );
+  const folderDocs = useMemo(
+    () => (activeScope === null ? mine : mine.filter((d) => d.folderId != null && activeScope.has(d.folderId))),
+    [mine, activeScope],
+  );
+
+  // 目录深度表:文档行随所属目录缩进,与树的层级对齐
+  const depthOf = useMemo(() => {
+    const m = new Map<number, number>();
+    const walk = (id: number, d: number): void => {
+      m.set(id, d);
+      for (const c of childrenOf.get(id) ?? []) walk(c.id, d + 1);
+    };
+    for (const f of childrenOf.get(null) ?? []) walk(f.id, 0);
+    return m;
+  }, [childrenOf]);
+  const depthOfDoc = (d: DocSummary): number =>
+    d.folderId == null ? 0 : depthOf.get(d.folderId) ?? 0;
+
+  /** 「最近」:本机打开顺序 → 现存文档(打开时间倒序) */
+  const recentDocs = useMemo(() => {
+    void recentTick;
+    const order = new Map(readRecent().map((r, i) => [r.id, i]));
+    return allDocs
+      .filter((d) => order.has(d.id))
+      .sort((a, b) => (order.get(a.id) ?? 0) - (order.get(b.id) ?? 0));
+  }, [allDocs, recentTick]);
+
+  const starredDocs = useMemo(() => allDocs.filter((d) => d.starred), [allDocs]);
+
+  /** 星标切换:乐观更新,失败回滚 */
+  const toggleStar = (doc: DocSummary): void => {
+    const next = !doc.starred;
+    const patch = (list: DocSummary[]): DocSummary[] =>
+      list.map((x) => (x.id === doc.id ? { ...x, starred: next } : x));
+    setMine((l) => patch(l));
+    setShared((l) => patch(l));
+    void (next ? api.starDoc(doc.id) : api.unstarDoc(doc.id)).catch(() => {
+      setMine((l) => patch(l));
+      setShared((l) => patch(l));
+    });
+  };
 
   const startResize = (e: React.MouseEvent): void => {
     e.preventDefault();
     const startX = e.clientX;
-    const startW = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 250;
+    const startW = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 238;
     const onMove = (ev: MouseEvent): void => {
-      const w = Math.min(480, Math.max(200, Math.round(startW + ev.clientX - startX)));
+      const w = Math.min(480, Math.max(190, Math.round(startW + ev.clientX - startX)));
       document.documentElement.style.setProperty("--sidebar-w", `${w}px`);
     };
     const onUp = (): void => {
       document.removeEventListener("mousemove", onMove);
       document.removeEventListener("mouseup", onUp);
-      const w = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 250;
+      const w = document.querySelector(".w-sidebar")?.getBoundingClientRect().width ?? 238;
       localStorage.setItem("velora-sidebar-w", String(Math.round(w)));
     };
     document.addEventListener("mousemove", onMove);
@@ -102,7 +181,9 @@ export function DocListPanel({
     if (busy) return;
     setBusy(true);
     try {
-      const r = await api.createDoc("# 未命名文档\n\n", undefined, activeFolder);
+      const name = window.prompt("文档标题", "未命名文档");
+      if (!name?.trim()) return;
+      const r = await api.createDoc(`# ${name.trim()}\n\n`, name.trim(), searching ? null : activeFolder);
       navigate(`/doc/${r.id}/read`);
       reload();
     } catch { /* 失败静默,列表不变 */ } finally {
@@ -124,7 +205,7 @@ export function DocListPanel({
         try {
           const md = await f.text();
           const title = f.name.replace(/\.(md|markdown|txt)$/i, "");
-          await api.createDoc(md, title, activeFolder);
+          await api.createDoc(md, title, searching ? null : activeFolder);
           okCount += 1;
         } catch (e) {
           failures.push(`${f.name}:${e instanceof Error ? e.message : String(e)}`);
@@ -137,11 +218,13 @@ export function DocListPanel({
     })();
   };
 
-  const newFolder = async (): Promise<void> => {
-    const name = window.prompt("目录名称");
-    if (!name || !name.trim()) return;
+  const newFolder = async (parentId: number | null): Promise<void> => {
+    const parent = folders.find((f) => f.id === parentId);
+    const name = window.prompt(parent ? `在「${parent.name}」下新建子目录` : "目录名称");
+    if (!name?.trim()) return;
     try {
-      await api.createFolder(name.trim(), activeFolder);
+      await api.createFolder(name.trim(), parentId);
+      if (parentId !== null) setExpanded((s) => new Set(s).add(parentId));
       reload();
     } catch (e) {
       window.alert(e instanceof Error ? e.message : String(e));
@@ -156,7 +239,7 @@ export function DocListPanel({
     if (!Number.isInteger(id)) return;
     try {
       if (kind === "doc") {
-        const doc = docs.find((d) => d.id === id);
+        const doc = mine.find((d) => d.id === id);
         if ((doc?.folderId ?? null) === target) return;
         await api.moveDoc(id, target);
       } else if (kind === "folder") {
@@ -175,15 +258,23 @@ export function DocListPanel({
     }
   };
 
+  /** mac 风格目录行:chevron + 文件夹图标 + 名称 + 递归计数 + 菜单;子级缩进 + 引导线 */
   const folderRow = (f: Folder, depth: number): React.ReactNode => {
     const isOpen = expanded.has(f.id);
     const isActive = activeFolder === f.id;
     const isOver = dragOver === f.id;
+    const kids = childrenOf.get(f.id) ?? [];
+    /** 递归文档数(含子目录) */
+    const count = (id: number): number => {
+      let n = mine.filter((d) => d.folderId === id).length;
+      for (const c of childrenOf.get(id) ?? []) n += count(c.id);
+      return n;
+    };
     return (
       <div key={f.id}>
         <div
           className={`w-side-folder ${isActive ? "active" : ""} ${isOver ? "over" : ""}`}
-          style={{ paddingLeft: 8 + depth * 14 }}
+          style={{ paddingLeft: 4 + depth * 16 }}
           draggable
           onDragStart={(e) => e.dataTransfer.setData("text/velora", `folder:${f.id}`)}
           onDragOver={(e) => {
@@ -199,27 +290,46 @@ export function DocListPanel({
           <button
             type="button"
             className="w-side-caret"
+            title={isOpen ? "收起" : "展开"}
             onClick={() => setExpanded((s) => {
               const n = new Set(s);
               if (n.has(f.id)) n.delete(f.id); else n.add(f.id);
               return n;
             })}
           >
-            {(childrenOf.get(f.id)?.length ?? 0) > 0 ? (isOpen ? "▾" : "▸") : "·"}
+            {kids.length > 0 ? <ChevronIcon expanded={isOpen} /> : null}
           </button>
-          <button type="button" className="w-side-folder-name" onClick={() => setActiveFolder(isActive ? null : f.id)}>
-            📁 {f.name}
-          </button>
+          <span className="w-side-fico" title={f.name}><FolderIcon open={isOpen} /></span>
           <button
             type="button"
-            className="w-side-folder-menu"
-            title="重命名 / 删除"
+            className="w-side-folder-name"
+            title={f.name}
+            onClick={() => {
+              if (isActive) {
+                setActiveFolder(null);
+              } else {
+                setActiveFolder(f.id);
+                setExpanded((sp) => new Set(sp).add(f.id)); // 过滤的同时展开,子目录可见
+              }
+            }}
+          >
+            {f.name}
+          </button>
+          <span className="w-side-folder-cnt">{count(f.id)}</span>
+          <button
+            type="button"
+            className={`w-side-folder-menu ${menuFolder === f.id ? "open" : ""}`}
+            title="新建子目录 / 重命名 / 删除"
             onClick={() => setMenuFolder(menuFolder === f.id ? null : f.id)}
           >
             ⋯
           </button>
           {menuFolder === f.id ? (
             <span className="w-side-folder-pop" onMouseLeave={() => setMenuFolder(null)}>
+              <button type="button" onClick={() => {
+                setMenuFolder(null);
+                void newFolder(f.id);
+              }}>新建子目录</button>
               <button type="button" onClick={async () => {
                 setMenuFolder(null);
                 const name = window.prompt("新目录名", f.name);
@@ -241,103 +351,238 @@ export function DocListPanel({
             </span>
           ) : null}
         </div>
-        {isOpen ? (childrenOf.get(f.id) ?? []).map((c) => folderRow(c, depth + 1)) : null}
+        {isOpen ? <div className="w-side-children">{kids.map((c) => folderRow(c, depth + 1))}</div> : null}
       </div>
     );
   };
 
-  return (
-    <aside className="w-sidebar" style={{ position: "relative" }}>
-      <div className="brand">
-        <span className="logo">V</span> Velora
-      </div>
-
-      <div className="w-side-toolbar">
-        <div className="w-tabs">
-          <button className={tab === "mine" ? "active" : ""} onClick={() => setTab("mine")}>我的</button>
-          <button className={tab === "shared" ? "active" : ""} onClick={() => setTab("shared")}>共享</button>
-        </div>
-        <button className="w-btn sm" disabled={busy} title="新建文档(当前目录)" onClick={() => void newDoc()}>＋ 文档</button>
-        <button className="w-btn sm" title="新建目录" onClick={() => void newFolder()}>＋ 目录</button>
-        <label className="w-btn sm w-import-btn" title="导入本地 Markdown 文件(可多选)">
-          ⬆ 导入
-          <input
-            type="file"
-            accept=".md,.markdown,.txt"
-            multiple
-            hidden
-            onChange={(e) => {
-              importFiles(e.target.files);
-              e.target.value = "";
-            }}
-          />
-        </label>
-      </div>
-
-      <div
-        className={`w-side-root ${activeFolder === null ? "active" : ""} ${dragOver === "root" ? "over" : ""}`}
-        onClick={() => setActiveFolder(null)}
-        onDragOver={(e) => {
-          e.preventDefault();
-          setDragOver("root");
-        }}
-        onDragLeave={() => setDragOver((v) => (v === "root" ? null : v))}
-        onDrop={(e) => {
-          e.preventDefault();
-          void dropInto(null, e.dataTransfer.getData("text/velora"));
+  /** 文档行(mac 文档图标 + 标题 + hover 星标);缩进随所属目录深度 */
+  const docRow = (d: DocSummary, meta?: string): React.ReactNode => (
+    <a
+      key={d.id}
+      className={`w-side-doc ${activeDocId === d.id ? "active" : ""}`}
+      title={d.title}
+      href={`#/doc/${d.id}/read`}
+      style={{ paddingLeft: 20 + depthOfDoc(d) * 16 }}
+      draggable={tab === "mine"}
+      onDragStart={(e) => {
+        if (tab !== "mine") return;
+        e.dataTransfer.setData("text/velora", `doc:${d.id}`);
+      }}
+      onClick={(ev) => {
+        ev.preventDefault();
+        navigate(`/doc/${d.id}/read`);
+      }}
+    >
+      <span className="t"><FileIcon />{d.title}</span>
+      <span className="m">{meta ?? ROLE_LABEL[d.role] ?? d.role}</span>
+      <button
+        type="button"
+        className={`w-side-doc-star ${d.starred ? "on" : ""}`}
+        title={d.starred ? "取消收藏" : "收藏"}
+        onClick={(ev) => {
+          ev.preventDefault();
+          ev.stopPropagation();
+          toggleStar(d);
         }}
       >
-        {tab === "mine" ? "📚 全部文档" : "🤝 与我共享"}
+        <StarIcon filled={d.starred} />
+      </button>
+    </a>
+  );
+
+  const connText = "云端连接失败,显示缓存列表";
+
+  const recentAt = (id: number): Date | null => {
+    const at = readRecent().find((r) => r.id === id)?.at;
+    return at ? new Date(at) : null;
+  };
+
+  /** 各 tab 的文档清单与空态 */
+  const tabDocs: DocSummary[] = searching
+    ? (tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : folderDocs)
+      .filter((d) => d.title.toLowerCase().includes(q) || (d.folderId != null && matchedFolders.has(d.folderId)))
+    : tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : folderDocs;
+  const emptyHint = searching
+    ? "没有匹配的文档"
+    : tab === "recent" ? "还没有打开过文档" : tab === "starred" ? "暂无收藏——把鼠标放到文档上点 ☆" : tab === "shared" ? "暂无共享文档" : "暂无文档";
+
+  const showTree = tab === "mine" && !searching;
+
+  return (
+    <aside className="w-sidebar">
+      <button
+        type="button"
+        className={`w-navitem ${tab === "mine" ? "active" : ""}`}
+        onClick={() => {
+          setTab("mine");
+          setActiveFolder(null);
+        }}
+      >
+        <span className="ico"><StackIcon /></span>
+        <span className="lbl">我的文档</span>
+        <span className="cnt">{mine.length}</span>
+      </button>
+      <button
+        type="button"
+        className={`w-navitem ${tab === "recent" ? "active" : ""}`}
+        onClick={() => {
+          setTab("recent");
+          setActiveFolder(null); // 切换视图清掉目录过滤,避免残留过滤清空列表
+        }}
+      >
+        <span className="ico"><ClockIcon /></span>
+        <span className="lbl">最近</span>
+        <span className="cnt">{recentDocs.length}</span>
+      </button>
+      <button
+        type="button"
+        className={`w-navitem ${tab === "starred" ? "active" : ""}`}
+        onClick={() => {
+          setTab("starred");
+          setActiveFolder(null);
+        }}
+      >
+        <span className="ico w-navstar"><StarIcon filled={starredDocs.length > 0} /></span>
+        <span className="lbl">收藏</span>
+        <span className="cnt">{starredDocs.length}</span>
+      </button>
+      <button
+        type="button"
+        className={`w-navitem ${tab === "shared" ? "active" : ""}`}
+        onClick={() => {
+          setTab("shared");
+          setActiveFolder(null); // 共享页无目录树,残留过滤曾把列表清空且无法解除
+        }}
+      >
+        <span className="ico"><PeopleIcon /></span>
+        <span className="lbl">与我共享</span>
+        <span className="cnt">{shared.length}</span>
+      </button>
+
+      {tab === "mine" ? (
+        <div className="w-side-actions">
+          <button className="w-btn sm" disabled={busy} title="新建文档(当前目录)" onClick={() => void newDoc()}>＋ 文档</button>
+          <button className="w-btn sm" title="新建目录(当前目录下)" onClick={() => void newFolder(searching ? null : activeFolder)}>＋ 目录</button>
+          <label className="w-btn sm w-import-btn" title="导入本地 Markdown 文件(可多选)">
+            ⬆ 导入
+            <input
+              type="file"
+              accept=".md,.markdown,.txt"
+              multiple
+              hidden
+              onChange={(e) => {
+                importFiles(e.target.files);
+                e.target.value = "";
+              }}
+            />
+          </label>
+        </div>
+      ) : null}
+
+      <div className="w-side-scroll">
+        {searching ? (
+          <div className="w-navtitle">{`搜索「${query.trim()}」· ${tabDocs.length} 篇`}</div>
+        ) : showTree ? (
+          <>
+            <div className="w-navtitle">云端空间</div>
+            <div
+              className={`w-navitem ${activeFolder === null ? "active" : ""} ${dragOver === "root" ? "over" : ""}`}
+              onClick={() => setActiveFolder(null)}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragOver("root");
+              }}
+              onDragLeave={() => setDragOver((v) => (v === "root" ? null : v))}
+              onDrop={(e) => {
+                e.preventDefault();
+                void dropInto(null, e.dataTransfer.getData("text/velora"));
+              }}
+            >
+              <span className="ico"><FolderIcon /></span>
+              <span className="lbl">全部文档</span>
+              <span className="cnt">{mine.length}</span>
+            </div>
+            <div className="w-side-tree">{(childrenOf.get(null) ?? []).map((f) => folderRow(f, 0))}</div>
+          </>
+        ) : (
+          <div className="w-navtitle">
+            {tab === "recent" ? "最近打开(本机)" : tab === "starred" ? "我的收藏" : "共享给我的"}
+          </div>
+        )}
+
+        <div
+          className="w-side-docs"
+          onDragOver={(e) => {
+            if (tab !== "mine" || activeFolder === null || searching) return;
+            e.preventDefault();
+            setDragOver("root");
+          }}
+          onDrop={(e) => {
+            if (tab !== "mine" || activeFolder === null || searching) return;
+            e.preventDefault();
+            void dropInto(null, e.dataTransfer.getData("text/velora"));
+          }}
+        >
+          {tabDocs.map((d) => docRow(d, tab === "recent" ? relTime(recentAt(d.id)) : undefined))}
+          {tabDocs.length === 0 ? <div className="w-side-empty">{emptyHint}</div> : null}
+        </div>
       </div>
 
-      {tab === "mine" ? (childrenOf.get(null) ?? []).map((f) => folderRow(f, 0)) : null}
-
-      <nav className="w-side-docs">
-        {visibleDocs.map((d) => (
-          <a
-            key={d.id}
-            className={`w-side-doc ${activeDocId === d.id ? "active" : ""} ${dragOver === "root" && d.folderId !== null ? "" : ""}`}
-            title={d.title}
-            href={`#/doc/${d.id}/read`}
-            draggable
-            onDragStart={(e) => e.dataTransfer.setData("text/velora", `doc:${d.id}`)}
-            onClick={(ev) => {
-              ev.preventDefault();
-              navigate(`/doc/${d.id}/read`);
-            }}
-          >
-            <span className="t">📄 {d.title}</span>
-            <span className="m">
-              {ROLE_LABEL[d.role] ?? d.role}
-              {d.folderId != null ? " · 已归类" : ""}
-            </span>
-          </a>
-        ))}
-        {docs.length === 0 ? <div className="w-empty" style={{ padding: "12px 0" }}>暂无文档</div> : null}
-        {docs.length > 0 && visibleDocs.length === 0 ? (
-          <div className="w-empty" style={{ padding: "12px 0" }}>此目录暂无文档</div>
+      <div className="w-side-bottom">
+        {offline ? (
+          <div className="conn off">
+            <span className="dot">●</span>
+            <span>{connText}</span>
+          </div>
         ) : null}
-      </nav>
-
-      <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
-
-      <a className="w-side-dl" href="/downloads/Velora.dmg" title="macOS 安装包">
-        <span>⬇ 下载桌面端</span>
-        <span className="m">macOS</span>
-      </a>
-
-      <div className="w-side-user" title={me.feishuBound ? "" : "飞书未绑定"}>
-        <span className="avatar">{me.displayName.slice(0, 1)}</span>
-        <span className="w-side-user-info">
-          {me.displayName}
-          <span className="m">{me.feishuBound ? "飞书已绑定" : "飞书未绑定"}</span>
-        </span>
-        <button type="button" className="w-side-token-btn" title="API Token(供 AI 工具调用)" onClick={() => setTokenOpen(true)}>
-          ⚿
+        <button
+          type="button"
+          className="w-side-dl"
+          title="macOS 安装包(附首次安装说明)"
+          onClick={() => setDlOpen(true)}
+        >
+          <span>⬇ 下载桌面端</span>
+          <span className="m">macOS · 安装必读</span>
         </button>
       </div>
 
-      {tokenOpen ? <TokenPanel onClose={() => setTokenOpen(false)} /> : null}
+      {dlOpen ? (
+        <div className="w-rev-overlay" onClick={(e) => e.target === e.currentTarget && setDlOpen(false)}>
+          <div className="w-export-pop" style={{ width: 470 }}>
+            <div className="w-rev-head">
+              <h3>下载桌面端</h3>
+              <button className="w-noperm-close" title="关闭" onClick={() => setDlOpen(false)}>✕</button>
+            </div>
+            <div className="w-dl-steps">
+              <p className="meta">macOS 版 · 与云端同一排版引擎,本地文件编辑 + 一键上云协同。</p>
+              <div className="step">
+                <b>① 下载安装包</b>
+                <a className="w-btn sm primary" style={{ marginLeft: 10 }} href="/downloads/Velora.dmg" onClick={() => setTimeout(() => setDlOpen(false), 400)}>下载 Velora.dmg(约 9MB)</a>
+              </div>
+              <div className="step">
+                <b>② 首次打开(二选一)</b>
+                <p>把 dmg 里的 <code>Velora.app</code> 拖入「应用程序」,然后:</p>
+                <p><b>方式 A(简单)</b>:在应用程序里 <b>右键 Velora → 打开 → 再点「打开」</b>(仅首次)。</p>
+                <p><b>方式 B(终端)</b>:粘贴执行,解除 macOS 隔离标记:</p>
+                <div className="w-dl-cmd">
+                  <code id="velora-xattr-cmd">xattr -dr com.apple.quarantine /Applications/Velora.app</code>
+                  <button
+                    type="button"
+                    className="w-btn sm"
+                    onClick={() => {
+                      const cmd = document.getElementById("velora-xattr-cmd")?.textContent ?? "";
+                      void copyText(cmd);
+                    }}
+                  >复制</button>
+                </div>
+              </div>
+              <p className="meta" style={{ marginTop: 6 }}>说明:应用未经 Apple 商店分发,Gatekeeper 会提示「已损坏」——文件本身完好,上述操作即放行。dmg 内也附有《README-安装必读.txt》。</p>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
     </aside>
   );
 }

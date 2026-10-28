@@ -49,7 +49,9 @@ describe("schema 迁移", () => {
 
 describe("health 端点", () => {
   it("GET /api/health → {ok:true}", async () => {
-    const res = await fetch("http://localhost:3000/api/health");
+    // 进程内请求:fetch 真实端口会被本机其他服务(如 next dev)顶掉,曾致误报
+    const { app } = await import("../src/app");
+    const res = await app.request("/api/health");
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ ok: true });
   });

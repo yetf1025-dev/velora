@@ -4,7 +4,7 @@
  */
 import { Hono } from "hono";
 import { ZipArchive } from "archiver";
-import { and, desc, eq, inArray, lte, ne } from "drizzle-orm";
+import { and, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
 import { db, withDeadlockRetry } from "../lib/db";
 import { mergeThreeWay, type MergeConflict } from "../lib/merge";
 import {
@@ -21,7 +21,7 @@ import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import { authMiddleware, AppEnv } from "../middleware/auth";
-import { docAssets, docCollaborators, docRevisions, documents, folders, users } from "../schema";
+import { docAssets, docCollaborators, docRevisions, docStars, documents, folders, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
 function intParam(raw: string): number | null {
@@ -210,6 +210,10 @@ docsRoute.get("/assets/:assetId/:filename", async (c) => {
   });
 });
 
+/** 当前用户是否星标了某文档(EXISTS 子查询;MySQL 返回 1/0,须 mapWith(Boolean)) */
+const starredExpr = (userId: number) =>
+  sql`EXISTS(SELECT 1 FROM doc_stars ds WHERE ds.doc_id = ${documents.id} AND ds.user_id = ${userId})`.mapWith(Boolean);
+
 /** GET /api/docs —— 我创建的文档列表 */
 docsRoute.get("/docs", async (c) => {
   const user = c.get("user");
@@ -222,6 +226,7 @@ docsRoute.get("/docs", async (c) => {
       updatedAt: documents.updatedAt,
       folderId: documents.folderId,
       role: docCollaborators.role,
+      starred: starredExpr(user.id),
     })
     .from(documents)
     .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
@@ -247,6 +252,7 @@ docsRoute.get("/docs/shared", async (c) => {
       updatedAt: documents.updatedAt,
       folderId: documents.folderId,
       role: docCollaborators.role,
+      starred: starredExpr(user.id),
     })
     .from(documents)
     .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
@@ -261,6 +267,30 @@ docsRoute.get("/docs/shared", async (c) => {
   return c.json({ docs: rows });
 });
 
+/** PUT /api/docs/:id/star —— 收藏(reader 及以上;个人视角,幂等) */
+docsRoute.put("/docs/:id/star", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const role = await roleOf(user.id, docId);
+  if (!role) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  await db.insert(docStars).values({ userId: user.id, docId }).onDuplicateKeyUpdate({
+    set: { docId },
+  });
+  return c.json({ starred: true });
+});
+
+/** DELETE /api/docs/:id/star —— 取消收藏(幂等) */
+docsRoute.delete("/docs/:id/star", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const role = await roleOf(user.id, docId);
+  if (!role) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  await db.delete(docStars).where(and(eq(docStars.userId, user.id), eq(docStars.docId, docId)));
+  return c.json({ starred: false });
+});
+
 /** GET /api/docs/:id —— 文档全文(reader 及以上;linkShare=read 兜底只读) */
 docsRoute.get("/docs/:id", async (c) => {
   const user = c.get("user");
@@ -270,6 +300,10 @@ docsRoute.get("/docs/:id", async (c) => {
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc, role } = access;
   const [owner] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, doc.ownerId));
+  const [star] = await db
+    .select({ id: docStars.id })
+    .from(docStars)
+    .where(and(eq(docStars.userId, user.id), eq(docStars.docId, docId)));
   return c.json({
     id: doc.id,
     title: doc.title,
@@ -281,6 +315,7 @@ docsRoute.get("/docs/:id", async (c) => {
     role,
     canEdit: WRITE_ROLES.has(role),
     ownerName: owner?.displayName ?? "",
+    starred: star != null,
   });
 });
 
@@ -563,6 +598,22 @@ docsRoute.delete("/docs/:id", async (c) => {
   return c.json({ ok: true });
 });
 
+/** PATCH /api/docs/:id/title —— 重命名(editor 及以上) */
+docsRoute.patch("/docs/:id/title", async (c) => {
+  const user = c.get("user");
+  const docId = Number(c.req.param("id"));
+  const role = await roleOf(user.id, docId);
+  if (!atLeast(role, "editor")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const body = (await c.req.json().catch(() => null)) as { title?: string } | null;
+  const title = body?.title?.trim();
+  if (!title || title.length > 200) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "标题不能为空且不超过 200 字" } }, 400);
+  }
+  await db.update(documents).set({ title, updatedAt: new Date() }).where(eq(documents.id, docId));
+  broadcast(docId, { t: "docRenamed", title, by: { userId: user.id, displayName: user.displayName } });
+  return c.json({ title });
+});
+
 /** PATCH /api/docs/:id/share —— 链接分享开关(manager 及以上) */
 docsRoute.patch("/docs/:id/share", async (c) => {
   const user = c.get("user");
@@ -698,7 +749,14 @@ docsRoute.post("/docs/:id/access-request", async (c) => {
   return c.json({ ok: true, delivered: owner?.feishuOpenId != null, ownerName: owner?.displayName ?? "" });
 });
 
-/** GET /api/docs/:id/export —— 无损导出:md(srcPath 还原)+ 资产 zip(reader 及以上) */
+/** Content-Disposition:ASCII fallback + RFC 5987 filename*(中文文件名) */
+function disposition(base: string, ext: string): string {
+  const ascii = base.replace(/[^\x20-\x7e]/g, "_").replace(/"/g, "") || "doc";
+  return `attachment; filename="${ascii}${ext}"; filename*=UTF-8''${encodeURIComponent(base)}${ext}`;
+}
+
+/** GET /api/docs/:id/export —— 无损导出:md(srcPath 还原)+ 资产 zip(reader 及以上)。
+ *  ?filename= 自定义主文件名(弹窗确认;非法字符清洗,缺省用文档标题) */
 docsRoute.get("/docs/:id/export", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
@@ -706,12 +764,19 @@ docsRoute.get("/docs/:id/export", async (c) => {
   const access = await accessDoc(user.id, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc } = access;
+  const base =
+    (c.req.query("filename") ?? "")
+      .replace(/[\\/:*?"<>|\x00-\x1f]/g, "")
+      .trim()
+      .slice(0, 120) ||
+    doc.title.replace(/[\\/:*?"<>|\x00-\x1f]/g, "").trim().slice(0, 120) ||
+    "doc";
 
   const assets = await db.select().from(docAssets).where(eq(docAssets.docId, docId));
   if (assets.length === 0) {
     return c.body(doc.contentMd, 200, {
       "Content-Type": "text/markdown; charset=utf-8",
-      "Content-Disposition": `attachment; filename="doc.md"`,
+      "Content-Disposition": disposition(base, ".md"),
     });
   }
 
@@ -734,7 +799,7 @@ docsRoute.get("/docs/:id/export", async (c) => {
   // Response body 直接用 archiver 流
   return c.body(archive as unknown as ReadableStream, 200, {
     "Content-Type": "application/zip",
-    "Content-Disposition": `attachment; filename="${encodeURIComponent(doc.title)}.zip"`,
+    "Content-Disposition": disposition(base, ".zip"),
   });
 });
 

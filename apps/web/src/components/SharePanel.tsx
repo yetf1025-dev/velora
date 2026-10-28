@@ -4,6 +4,7 @@
  */
 import { useEffect, useState } from "react";
 import { api } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 
 export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; docTitle: string; role: string }): React.ReactNode {
   const [fetchedRole, setFetchedRole] = useState<string | null>(null);
@@ -51,7 +52,7 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
           <option value="read">知道链接的人可阅读</option>
         </select>
         {linkShare === "read" ? (
-          <button className="w-btn sm" style={{ marginLeft: 8 }} onClick={() => { void navigator.clipboard.writeText(shareUrl); setMsg("链接已复制"); }}>
+          <button className="w-btn sm" style={{ marginLeft: 8 }} onClick={() => { void copyText(shareUrl).then((ok) => setMsg(ok ? "链接已复制" : "复制失败,请手动复制")); }}>
             复制链接
           </button>
         ) : null}

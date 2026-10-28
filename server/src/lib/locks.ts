@@ -115,6 +115,7 @@ export type WsConn = { meta: ConnMeta; ws: WebSocket };
 export function handleLockMessage(docId: number, conn: ConnMeta, msg: { t: string; blockId?: string }): void {
   switch (msg.t) {
     case "lock": {
+      if (conn.readOnly) return;
       if (!msg.blockId) return;
       const r = tryLock(docId, conn, msg.blockId);
       if (r.ok) {
@@ -126,12 +127,14 @@ export function handleLockMessage(docId: number, conn: ConnMeta, msg: { t: strin
       return;
     }
     case "unlock": {
+      if (conn.readOnly) return;
       if (!msg.blockId) return;
       if (unlock(docId, conn.connId, msg.blockId)) broadcastLockState(docId);
       return;
     }
     case "hb": {
-      // 心跳:续期该连接全部锁
+      // 心跳:续期该连接全部锁;回 pong 让客户端确认链路双向通
+      conn.ws.send(JSON.stringify({ t: "pong" }));
       const table = locks.get(docId);
       if (!table) return;
       const now = Date.now();

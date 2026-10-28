@@ -3,7 +3,7 @@
  * 身份合并约定:同一 username 复用已有行(更新 displayName/email/ldapDn),不重复建户。
  */
 import { Hono } from "hono";
-import { setCookie } from "hono/cookie";
+import { deleteCookie, setCookie } from "hono/cookie";
 import { eq } from "drizzle-orm";
 import { db } from "../lib/db";
 import { authenticateLdap } from "../lib/ldap";
@@ -63,4 +63,10 @@ authLdapRoute.post("/auth/ldap", async (c) => {
   });
   // 桌面端(跨源 WebView)无法依赖 cookie,返回 token 走 Bearer
   return c.json({ id: uid, username: loginName, displayName: ldapUser.displayName, token });
+});
+
+/** POST /api/auth/logout —— 清 session cookie */
+authLdapRoute.post("/auth/logout", (c) => {
+  deleteCookie(c, SESSION_COOKIE_NAME, { path: "/" });
+  return c.json({ ok: true });
 });

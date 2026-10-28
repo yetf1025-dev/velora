@@ -201,7 +201,7 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
   );
 }
 
-export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React.ReactNode {
+export function MermaidWebView({ node, updateAttributes, editor }: NodeViewProps): React.ReactNode {
   const source = (node.attrs.source as string) ?? "";
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(source);
@@ -217,7 +217,10 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
 
   // 原生 mousedown 打开放大(不依赖 React 冒泡):
   // PM 对 atom 节点的选中/拖拽手势会在 mousedown 上做文章(首次点击拦截
-  // click、已选中节点再按启动拖拽),元素自身的原生监听永远最先执行
+  // click、已选中节点再按启动拖拽),元素自身的原生监听永远最先执行。
+  // 依赖 [busy, error, editing]:diagram div 只在渲染完成分支存在,首渲染
+  // 期(占位/错误)ref 为 null、effect 空跑一次就再也不挂——深文档滚动后
+  // 图才出现时点击无反应的根因。分支翻转时重挂监听。
   useEffect(() => {
     const el = diagramRef.current;
     if (!el) return;
@@ -229,7 +232,7 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
     };
     el.addEventListener("mousedown", onDown);
     return () => el.removeEventListener("mousedown", onDown);
-  }, []);
+  }, [busy, error, editing]);
 
   useEffect(() => {
     if (editing) return;
@@ -296,13 +299,25 @@ export function MermaidWebView({ node, updateAttributes }: NodeViewProps): React
         <div
           ref={diagramRef}
           className="vl-mermaid-diagram"
-          title="点击放大(滚轮缩放 / 拖拽平移 / Esc 退出)"
+          title="点击放大(滚轮缩放 / 拖拽平移 / Esc 退出)· 角标按钮编辑源码"
           style={{ cursor: svg ? "zoom-in" : "default" }}
           dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
         >
           {busy && !svg ? <DiagramPlaceholder source={source} /> : null}
         </div>
       )}
+
+      {/* 可编辑态才显示角标编辑按钮(hover 出现,与桌面端一致) */}
+      {editor.isEditable ? (
+        <button
+          type="button"
+          className="vl-mermaid-edit"
+          title="编辑 Mermaid 源码"
+          onClick={() => { setDraft(source); setEditing(true); }}
+        >
+          ✎
+        </button>
+      ) : null}
 
       {zoomOpen && svg ? <DiagramZoom svg={svg} onClose={() => setZoomOpen(false)} /> : null}
     </NodeViewWrapper>

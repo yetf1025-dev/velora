@@ -23,12 +23,23 @@ function intParam(raw: string): number | null {
   return Number.isInteger(n) ? n : null;
 }
 
+/** 评论权限:协作者任意角色,或链接分享(read)的访问者——「有阅读权限的即可评论」 */
+async function canComment(userId: number, docId: number): Promise<boolean> {
+  if (await roleOf(userId, docId)) return true;
+  const [doc] = await db
+    .select({ linkShare: documents.linkShare })
+    .from(documents)
+    .where(eq(documents.id, docId));
+  return doc?.linkShare === "read";
+}
+
 commentsRoute.post("/docs/:id/comments", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!role) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  if (!(await canComment(user.id, docId))) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
 
   const body = (await c.req.json().catch(() => null)) as
     | { body?: string; anchor?: Anchor; parentId?: unknown }
@@ -96,15 +107,17 @@ commentsRoute.get("/docs/:id/comments", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!role) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  if (!(await canComment(user.id, docId))) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
   const rows = await db
     .select({
       id: comments.id,
       userId: comments.userId,
       displayName: users.displayName,
       body: comments.body,
-      anchorJson: comments.anchorJson,
+      // 前端与 WS 广播都用 anchor 字段名;直出列名 anchorJson 曾让锚点文字永不显示
+      anchor: comments.anchorJson,
       parentId: comments.parentId,
       mismatch: comments.mismatch,
       createdAt: comments.createdAt,

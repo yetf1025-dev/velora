@@ -103,11 +103,19 @@ export class CloudWsClient {
 
   private startHeartbeat(): void {
     this.stopHeartbeat();
-    this.hbTimer = setInterval(() => this.send({ t: "hb" }), 10_000);
+    // 25s±5s 抖动心跳:低于常见中间设备 30s 空闲超时,随机化避免同网段同步心跳风暴
+    const schedule = (): void => {
+      const delay = 20_000 + Math.floor(Math.random() * 10_000);
+      this.hbTimer = setTimeout(() => {
+        this.send({ t: "hb" });
+        schedule();
+      }, delay);
+    };
+    schedule();
   }
 
   private stopHeartbeat(): void {
-    if (this.hbTimer) clearInterval(this.hbTimer);
+    if (this.hbTimer) clearTimeout(this.hbTimer);
     this.hbTimer = null;
   }
 

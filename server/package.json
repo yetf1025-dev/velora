@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hono/node-server": "^1.13.0",
+    "@modelcontextprotocol/sdk": "^1.32.1",
     "@velora/editor-core": "workspace:*",
     "archiver": "^8.0.0",
     "drizzle-orm": "^0.36.0",
@@ -20,7 +21,8 @@
     "ldapjs": "^3.0.7",
     "mysql2": "^3.11.0",
     "nanoid": "^6.0.2",
-    "ws": "^8.22.0"
+    "ws": "^8.22.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/archiver": "^8.0.0",

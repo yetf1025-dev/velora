@@ -12,6 +12,7 @@ import { docsRoute } from "./routes/docs";
 import { authLdapRoute } from "./routes/authLdap";
 import { meRoute } from "./routes/me";
 import { usersRoute } from "./routes/users";
+import { mcpRoute } from "./routes/mcp";
 
 export const app = new Hono<AppEnv>();
 
@@ -29,6 +30,11 @@ app.use(
     credentials: true,
   }),
 );
+// MCP 端点直连(header Token 鉴权,无 cookie 风险):放开任意来源
+app.use("/api/mcp", cors(
+  { origin: "*", allowHeaders: ["Content-Type", "Authorization", "VELORA_TOKEN", "Mcp-Session-Id", "MCP-Protocol-Version", "Last-Event-ID"], allowMethods: ["GET", "POST", "DELETE", "OPTIONS"] },
+));
+app.use("/mcp", cors({ origin: "*", allowHeaders: ["Content-Type", "Authorization", "VELORA_TOKEN", "Mcp-Session-Id", "MCP-Protocol-Version", "Last-Event-ID"], allowMethods: ["GET", "POST", "DELETE", "OPTIONS"] }));
 
 app.get("/api/health", (c) => c.json({ ok: true }));
 app.route("/api", authFeishuRoute);
@@ -39,3 +45,7 @@ app.route("/api", meRoute);
 app.route("/api", usersRoute);
 app.route("/api", foldersRoute);
 app.route("/api", tokensRoute);
+// MCP over HTTP:自带 vlt_ Token 鉴权,不走 authMiddleware;
+// 双路径注册 —— 客户端 URL 习惯不一(claude code http 传输会拼 /mcp),两种都通
+app.route("/api", mcpRoute);
+app.route("/", mcpRoute);

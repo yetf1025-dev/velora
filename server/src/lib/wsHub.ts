@@ -12,6 +12,8 @@ export type ConnMeta = {
   displayName: string;
   color: string;
   ws: WebSocket;
+  /** 链接分享访问者:只收广播(评论/文档更新),锁消息一律忽略 */
+  readOnly?: boolean;
 };
 
 export const USER_COLORS = [

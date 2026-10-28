@@ -26,6 +26,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export type Folder = { id: number; name: string; parentId: number | null };
 export type DocSummary = {
   id: number; title: string; version: number; updatedAt: string; role: string; folderId: number | null;
+  starred: boolean;
 };
 export type ApiToken = {
   id: number; name: string; prefix: string; createdAt: string; lastUsedAt: string | null;
@@ -34,6 +35,7 @@ export type ApiToken = {
 export const api = {
   request,
   me: () => request<{ id: number; displayName: string; feishuBound: boolean }>("/api/me"),
+  logout: () => request<{ ok: boolean }>("/api/auth/logout", { method: "POST" }),
   loginLdap: (username: string, password: string) =>
     request<{ id: number }>("/api/auth/ldap", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -42,7 +44,11 @@ export const api = {
   listDocs: () => request<{ docs: DocSummary[] }>("/api/docs"),
   listShared: () => request<{ docs: DocSummary[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
-    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string }>(`/api/docs/${id}`),
+    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean }>(`/api/docs/${id}`),
+  starDoc: (id: number) =>
+    request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "PUT" }),
+  unstarDoc: (id: number) =>
+    request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "DELETE" }),
   createDoc: (contentMd: string, title?: string, folderId?: number | null) =>
     request<{ id: number; version: number; title: number | string }>(`/api/docs`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -58,6 +64,12 @@ export const api = {
     request<{ id: number; name: string; parentId: number | null }>("/api/folders", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name, parentId: parentId ?? null }),
+    }),
+  renameDoc: (id: number, title: string) =>
+    request<{ title: string }>(`/api/docs/${id}/title`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ title }),
     }),
   renameFolder: (id: number, name: string) =>
     request<{ ok: boolean }>(`/api/folders/${id}`, {
@@ -90,7 +102,10 @@ export const api = {
       method: "PUT", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ baseVersion, contentMd }),
     }),
-  exportUrl: (id: number) => `/api/docs/${id}/export`,
+  exportUrl: (id: number, filename?: string) =>
+    `/api/docs/${id}/export${filename ? `?filename=${encodeURIComponent(filename)}` : ""}`,
+  listAssets: (id: number) =>
+    request<{ assets: { assetId: number; filename: string }[] }>(`/api/docs/${id}/assets`),
   requestAccess: (id: number) =>
     request<{ ok: boolean; throttled?: boolean; delivered: boolean; ownerName: string }>(`/api/docs/${id}/access-request`, {
       method: "POST",
@@ -119,7 +134,13 @@ export const api = {
   listCollaborators: (id: number) =>
     request<{ collaborators: { userId: number; role: string; displayName: string }[] }>(`/api/docs/${id}/collaborators`),
   listComments: (id: number) =>
-    request<{ comments: { id: number; displayName: string; body: string; createdAt: string; mismatch: boolean; anchor: { quote: string } }[] }>(`/api/docs/${id}/comments`),
+    request<{
+      comments: {
+        id: number; userId: number; displayName: string; body: string; createdAt: string;
+        mismatch: boolean; parentId: number | null;
+        anchor: { quote: string; prefix: string; suffix: string };
+      }[];
+    }>(`/api/docs/${id}/comments`),
   addComment: (
     id: number,
     body: string,

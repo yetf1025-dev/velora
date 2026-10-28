@@ -6,6 +6,7 @@
  */
 import { useEffect, useState } from "react";
 import { api, type ApiToken } from "../lib/api";
+import { copyText } from "../lib/clipboard";
 
 export function TokenPanel({ onClose }: { onClose: () => void }): React.ReactNode {
   const [tokens, setTokens] = useState<ApiToken[]>([]);
@@ -73,7 +74,7 @@ export function TokenPanel({ onClose }: { onClose: () => void }): React.ReactNod
               <button
                 className="w-btn sm"
                 onClick={() => {
-                  void navigator.clipboard.writeText(created);
+                  void copyText(created);
                   setCopied(true);
                 }}
               >

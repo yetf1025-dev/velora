@@ -149,6 +149,20 @@ export const comments = mysqlTable("comments", {
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 
+/** 收藏:个人视角的星标(与协作角色无关,reader 即可收藏),跨设备持久 */
+export const docStars = mysqlTable("doc_stars", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  userDocUq: uniqueIndex("doc_stars_user_doc_uq").on(t.userId, t.docId),
+}));
+
 export const usersRelations = relations(users, ({ many }) => ({
   ownedDocuments: many(documents),
   collaborations: many(docCollaborators),

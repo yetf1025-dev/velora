@@ -18,10 +18,16 @@ import {
   FormattingKeymap, SourceMarkers, MermaidNode, BLOCK_ID_FILL_META,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
+import { StarIcon } from "../components/icons";
+import { touchRecent } from "../lib/recent";
+import { copyText } from "../lib/clipboard";
+import { CommentHighlights, commentHlKey, findQuoteRange } from "../editor/commentHighlights";
+import type { SyncInfo } from "../App";
 import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { WebBlockHandle } from "../components/BlockHandle";
+import { TableTools } from "../components/TableTools";
 import { DocToc } from "../components/Toc";
 import { RevisionPanel } from "../components/RevisionPanel";
 import "@velora/editor-core/editor.css";
@@ -37,6 +43,10 @@ type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number] 
 
 const SAVE_DEBOUNCE_MS = 1500;
 
+const ROLE_LABEL: Record<string, string> = {
+  owner: "所有者", manager: "可管理", editor: "可编辑", reader: "可阅读",
+};
+
 /** Mermaid 带实时渲染的 Web 版节点(替换 base 集中的无视图版本) */
 const MermaidWeb = MermaidNode.extend({
   addNodeView() {
@@ -45,7 +55,7 @@ const MermaidWeb = MermaidNode.extend({
 });
 
 /** 选中文本浮动工具栏(格式行,桌面 SelectionAIToolbar 同布局) */
-function SelectionToolbar({ editor }: { editor: Editor }): React.ReactNode {
+function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: () => void }): React.ReactNode {
   const chain = () => editor.chain().focus();
   const Btn = ({ active, onClick, title, children }: { active?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
     <button
@@ -67,6 +77,16 @@ function SelectionToolbar({ editor }: { editor: Editor }): React.ReactNode {
       }}
     >
       <div className="w-bubble" onMouseDown={(e) => e.preventDefault()}>
+        <button
+          type="button"
+          className="w-bb-comment"
+          title="评论选中文字"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={onComment}
+        >
+          💬 评论
+        </button>
+        <span className="w-bb-sep" />
         <Btn active={editor.isActive("bold")} title="加粗 ⌘B" onClick={() => chain().toggleBold().run()}><strong>B</strong></Btn>
         <Btn active={editor.isActive("italic")} title="斜体 ⌘I" onClick={() => chain().toggleItalic().run()}><em>I</em></Btn>
         <Btn active={editor.isActive("strike")} title="删除线 ⇧⌘S" onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
@@ -76,7 +96,7 @@ function SelectionToolbar({ editor }: { editor: Editor }): React.ReactNode {
           title="复制选中文字"
           onClick={() => {
             const { from, to } = editor.state.selection;
-            void navigator.clipboard.writeText(editor.state.doc.textBetween(from, to, "\n"));
+            void copyText(editor.state.doc.textBetween(from, to, "\n"));
           }}
         >
           ⧉
@@ -86,18 +106,130 @@ function SelectionToolbar({ editor }: { editor: Editor }): React.ReactNode {
   );
 }
 
+/** 评论卡片:与正文引文齐平;回复嵌套渲染,任意层级可继续回复 */
+function CommentCard({
+  c,
+  depth,
+  top,
+  childrenMap,
+  replyTo,
+  replyBody,
+  setReplyTo,
+  setReplyBody,
+  onJump,
+  onSend,
+  onHeight,
+}: {
+  c: Comment;
+  depth: number;
+  /** 顶层卡片在锚定区的纵向位置(undefined = 流式排列在底部) */
+  top?: number;
+  childrenMap: Map<number, Comment[]>;
+  replyTo: number | null;
+  replyBody: string;
+  setReplyTo: (id: number | null) => void;
+  setReplyBody: (s: string) => void;
+  onJump: (quote: string) => void;
+  onSend: (body: string, parentId: number) => void;
+  onHeight?: (id: number, h: number) => void;
+}): React.ReactNode {
+  const name = (c as Comment & { displayName?: string }).displayName;
+  const kids = childrenMap.get(c.id) ?? [];
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  // 顶层卡实测高度上报(含嵌套回复):父级据此精确压栈,避免卡片重叠
+  useEffect(() => {
+    if (depth !== 0 || onHeight == null) return;
+    const el = cardRef.current;
+    if (!el) return;
+    const report = (): void => onHeight(c.id, el.offsetHeight);
+    report();
+    const ro = new ResizeObserver(report);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [c.id, depth, onHeight]);
+  const style: React.CSSProperties = depth === 0
+    ? { position: "absolute", top, left: 0, right: 0 }
+    : {};
+  return (
+    <div
+      ref={cardRef}
+      className={`w-cmt-card ${depth > 0 ? "is-reply" : ""} ${c.mismatch ? "mismatch" : ""}`}
+      style={style}
+      data-comment-id={c.id}
+    >
+      <div className="w-cmt-head">
+        <span className="avatar">{name?.slice(0, 1) ?? "?"}</span>
+        <strong>{name}</strong>
+      </div>
+      <div className="body">{c.body}</div>
+      {depth === 0 && c.anchor?.quote && !c.mismatch ? (
+        <button type="button" className="w-cmt-quote" title="定位到正文" onClick={() => onJump(c.anchor.quote)}>
+          「{c.anchor.quote.slice(0, 40)}」
+        </button>
+      ) : null}
+      {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
+      <button
+        type="button"
+        className="w-reply-btn"
+        onClick={() => {
+          setReplyTo(replyTo === c.id ? null : c.id);
+          setReplyBody("");
+        }}
+      >
+        回复
+      </button>
+      {replyTo === c.id ? (
+        <div className="w-reply-box">
+          <input
+            className="w-input"
+            style={{ flex: 1 }}
+            placeholder={`回复 ${name ?? ""}…`}
+            value={replyBody}
+            autoFocus
+            onChange={(e) => setReplyBody(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && replyBody.trim()) onSend(replyBody.trim(), c.id);
+            }}
+          />
+          <button className="w-btn sm primary" disabled={!replyBody.trim()} onClick={() => onSend(replyBody.trim(), c.id)}>
+            回复
+          </button>
+        </div>
+      ) : null}
+      {kids.map((k) => (
+        <CommentCard
+          key={k.id}
+          c={k}
+          depth={depth + 1}
+          childrenMap={childrenMap}
+          replyTo={replyTo}
+          replyBody={replyBody}
+          setReplyTo={setReplyTo}
+          setReplyBody={setReplyBody}
+          onJump={onJump}
+          onSend={onSend}
+        />
+      ))}
+    </div>
+  );
+}
+
 /** 格式操作走「每行左侧块手柄」(BlockHandle,与桌面端一致)+ 选中浮动工具栏 + 快捷键 */
 
 export function DocPage({
   docId,
   navigate,
   meId,
+  onSync,
 }: {
   docId: number;
   navigate: (to: string) => void;
   meId: number;
+  /** 向顶栏/侧栏上报保存与连接状态 */
+  onSync?: (s: SyncInfo) => void;
 }): React.ReactNode {
   const [doc, setDoc] = useState<Doc | null>(null);
+  const [titleDraft, setTitleDraft] = useState("");
   const [err, setErr] = useState<{ code: number; message: string } | null>(null);
   const [saveState, setSaveState] = useState<string>("");
   const [comments, setComments] = useState<Comment[]>([]);
@@ -107,6 +239,7 @@ export function DocPage({
   const [commentOpen, setCommentOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<number | null>(null);
   const [replyBody, setReplyBody] = useState("");
+  const [commentErr, setCommentErr] = useState<string | null>(null);
   const [conflict, setConflict] = useState<{ cloudVersion: number; cloudMd: string } | null>(null);
   /** 服务端三方合并后仍冲突的块(ours 全文在列,可逐块找回) */
   const [blockConflicts, setBlockConflicts] = useState<
@@ -116,6 +249,25 @@ export function DocPage({
   const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
   const [revOpen, setRevOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportName, setExportName] = useState("");
+  /** null = 探测中;true 有附件 → 导 zip,否则 md */
+  const [exportHasAssets, setExportHasAssets] = useState<boolean | null>(null);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [tocHidden, setTocHidden] = useState(() => localStorage.getItem("velora-toc-hidden") === "1");
+  const [starred, setStarred] = useState(false);
+  /** 顶层评论卡片在右栏中的纵向位置(与正文引文齐平) */
+  const [cardTops, setCardTops] = useState<Map<number, number>>(new Map());
+  /** 顶层卡片实测高度(ResizeObserver 上报;含嵌套回复) */
+  const [cardHeights, setCardHeights] = useState<Map<number, number>>(new Map());
+  const reportCardHeight = useCallback((id: number, h: number): void => {
+    setCardHeights((m) => {
+      if (Math.abs((m.get(id) ?? 0) - h) < 0.5) return m;
+      const n = new Map(m);
+      n.set(id, h);
+      return n;
+    });
+  }, []);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
   const clientRef = useRef<CloudWsClient | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -129,6 +281,11 @@ export function DocPage({
    *  兜住一切"伪编辑"(meta 事务/属性填充等)触发的幽灵提交 */
   const syncedMdRef = useRef<string | null>(null);
   const docLoadedRef = useRef(false);
+  /** WS 是否成功连过一次:区分首连与断线重连(重连需补拉错过的数据) */
+  const everConnectedRef = useRef(false);
+  /** 展开态评论栏实测高度:收起时占位沿用,滚动内容总高不变(防 scrollTop 被钳到顶) */
+  const sideHeightRef = useRef(0);
+  const [sideH, setSideH] = useState(0);
   const noPermAtRef = useRef(0);
   const noPermTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -179,6 +336,7 @@ export function DocPage({
     extensions: [
       ...veloraBaseExtensions().filter((e) => e.name !== "mermaid"),
       MermaidWeb,
+      CommentHighlights,
       CollabLock.configure({
         meUserId: meId,
         onLockRequest: (blockId) => clientRef.current?.lock(blockId),
@@ -231,6 +389,14 @@ export function DocPage({
     editorRef.current = editor;
   }, [editor]);
 
+  // 顶栏/侧栏同步状态:保存态即连接态(离线/冲突标黄)
+  useEffect(() => {
+    if (!onSync) return;
+    const warn = saveState.includes("冲突") || saveState.includes("离线") || saveState.includes("待处理");
+    const ok = saveState === "" || /^已(保存|同步|合并|载入|覆盖|回滚)/.test(saveState);
+    onSync({ text: saveState === "" ? "已连接云端" : saveState, tone: warn ? "warn" : ok ? "ok" : "idle" });
+  }, [saveState, onSync]);
+
   // 载入文档:有权限直接可编辑(无「编辑」按钮,桌面式 WYSIWYG)
   useEffect(() => {
     api.getDoc(docId)
@@ -246,6 +412,8 @@ export function DocPage({
         }
         syncedMdRef.current = d.contentMd;
         docLoadedRef.current = true;
+        setStarred(d.starred);
+        touchRecent(d.id); // 本机「最近」记录
       })
       .catch((e) => {
         if (e instanceof CloudAuthError) return navigate("/");
@@ -256,14 +424,40 @@ export function DocPage({
     };
   }, [docId, navigate, editor]);
 
-  // 评论列表
+  // TOC 显隐唯一来源在此(⌘⌥\ 快捷键在 Toc 内触发回调;☰ 按钮直改)
+  const setTocHiddenState = (next: boolean): void => {
+    setTocHidden(next);
+    localStorage.setItem("velora-toc-hidden", next ? "1" : "0");
+  };
+
+  // 评论列表(有评论时自动展开右侧评论栏)
   useEffect(() => {
-    api.listComments(docId).then((r) => setComments(r.comments)).catch(() => {});
+    api.listComments(docId)
+      .then((r) => {
+        setComments(r.comments);
+        if (r.comments.length > 0) setCommentsOpen(true);
+      })
+      .catch(() => {});
   }, [docId]);
 
-  // WS 协同
+  // 评论 → 正文黄色高亮(Decoration,doc 更新自动跟随)
+  const highlightQuotes = useCallback((list: Comment[]): void => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const quotes = list
+      .filter((c) => c.parentId == null && !c.mismatch && c.anchor?.quote)
+      .map((c) => ({ id: c.id, quote: c.anchor.quote }));
+    ed.view.dispatch(ed.state.tr.setMeta(commentHlKey, { type: "set", quotes }));
+  }, []);
+
   useEffect(() => {
-    if (!doc || !editor || !doc.canEdit) return;
+    if (!editor || !docLoadedRef.current) return;
+    highlightQuotes(comments);
+  }, [comments, editor, highlightQuotes]);
+
+  // WS 协同(只读/链接访问者也连:实时收评论与他人更新;只读不会触发提交/锁)
+  useEffect(() => {
+    if (!doc || !editor) return;
     const client = new CloudWsClient({
       url: `${location.protocol.replace("http", "ws")}//${location.host}/api/ws?docId=${docId}`,
       submit: async (baseVersion, contentMd) => {
@@ -331,8 +525,30 @@ export function DocPage({
       },
       onCommentAdded: (comment) => {
         setComments((prev) => [...prev, comment as Comment]);
+        setCommentsOpen(true);
       },
-      onStatus: (s) => setSaveState(s === "open" ? "" : s === "connecting" ? "连接中…" : "离线(自动重连)"),
+      onStatus: (s) => {
+        setSaveState(s === "open" ? "" : s === "connecting" ? "连接中…" : "离线(自动重连)");
+        // 重连成功:补拉断线期间错过的评论与文档最新版(广播已丢,靠全量对齐)
+        if (s === "open" && everConnectedRef.current) {
+          everConnectedRef.current = true;
+          void api.listComments(docId).then((r) => setComments(r.comments)).catch(() => {});
+          void api.getDoc(docId).then((d) => {
+            if (!dirtyRef.current && d.version > versionRef.current) {
+              versionRef.current = d.version;
+              const ed = editorRef.current;
+              if (ed) {
+                applyingRef.current = true;
+                applyRemoteDocument(ed, d.contentMd);
+                applyingRef.current = false;
+              }
+              syncedMdRef.current = d.contentMd;
+            }
+          }).catch(() => {});
+        } else if (s === "open") {
+          everConnectedRef.current = true;
+        }
+      },
     });
     clientRef.current = client;
     client.connect();
@@ -395,13 +611,153 @@ export function DocPage({
       .then(() => api.listComments(docId))
       .then((r) => {
         setComments(r.comments);
+        setCommentsOpen(true);
         setCommentBody("");
         setCommentOpen(false);
         setSelQuote(null);
         setReplyTo(null);
         setReplyBody("");
+        setCommentErr(null);
       })
-      .catch((e2) => setErr({ code: 500, message: e2.message }));
+      .catch((e2) => {
+        const status = (e2 as { status?: number }).status;
+        setCommentErr(status === 422 ? "锚定文字已不在文档中,请重新选中" : `评论发送失败(${status ?? "网络错误"}),请稍后重试`);
+      });
+  };
+
+  /** 卡片固定在文档位置(与引文同一起点,随正文滚动,滚出视野即离开):
+   *  top 用滚动容器的内容坐标(视口坐标 − 容器视口 top + scrollTop),不随滚动重算;
+   *  重叠按实测高度压栈(高度由 ResizeObserver 上报,数据驱动收敛)。 */
+  const recomputeCardTops = useCallback((): void => {
+    const ed = editorRef.current;
+    const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
+    if (!ed || !main) return;
+    const mRect = main.getBoundingClientRect();
+    const zone = document.querySelector(".w-cmt-anchored") as HTMLElement | null;
+    // 锚定区在文档内容坐标系中的起点(head/composer 之下)
+    const zoneY = zone
+      ? zone.getBoundingClientRect().top - mRect.top + main.scrollTop
+      : 0;
+    const target: { id: number; y: number }[] = [];
+    for (const c of comments) {
+      if (c.parentId != null || c.mismatch || !c.anchor?.quote) continue;
+      const r = findQuoteRange(ed.state.doc, c.anchor.quote);
+      if (!r) continue;
+      try {
+        // 用 DOM Range 取布局坐标:coordsAtPos 对视口外的文字返回视口顶近似值,
+        // 深文档里评论锚定在未滚动区域时卡片全被错误地钳到顶部(要翻顶找评论的根因)
+        const a = ed.view.domAtPos(r.from);
+        const b = ed.view.domAtPos(r.to);
+        const range = document.createRange();
+        range.setStart(a.node, a.offset);
+        range.setEnd(b.node, b.offset);
+        const rect = range.getBoundingClientRect();
+        const contentY = rect.top - mRect.top + main.scrollTop;
+        target.push({ id: c.id, y: Math.max(0, contentY - zoneY) });
+      } catch { /* 位置失效 */ }
+    }
+    target.sort((a, b) => a.y - b.y);
+    const m = new Map<number, number>();
+    let prevBottom = -8;
+    for (const t of target) {
+      const h = cardHeights.get(t.id) ?? 90;
+      const top = Math.max(t.y, prevBottom + 8);
+      m.set(t.id, top);
+      prevBottom = top + h;
+    }
+    setCardTops(m);
+  }, [comments, cardHeights]);
+
+  const commentOpenRef = useRef(false);
+  commentOpenRef.current = commentOpen && selQuote != null;
+  useEffect(() => {
+    if (!commentsOpen) return;
+    recomputeCardTops();
+    let raf = 0;
+    const onChange = (): void => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(recomputeCardTops);
+    };
+    // 内容坐标不随滚动变化;编辑正文(防抖 300ms,输入中不跳动)/窗口尺寸/输入卡开合才重算
+    const onUpdate = (): void => {
+      if (commentOpenRef.current) return;
+      setTimeout(() => {
+        if (!commentOpenRef.current) onChange();
+      }, 300);
+    };
+    editor?.on("update", onUpdate);
+    window.addEventListener("resize", onChange);
+    return () => {
+      editor?.off("update", onUpdate);
+      window.removeEventListener("resize", onChange);
+      cancelAnimationFrame(raf);
+    };
+  }, [commentsOpen, commentOpen, recomputeCardTops, editor, doc]);
+
+  /** 从选中文字发起评论:记住引文,打开右侧评论栏的输入卡 */
+  const startComment = (quote: string): void => {
+    setSelQuote(quote);
+    setCommentOpen(true);
+    setCommentsOpen(true);
+  };
+
+  /** 可编辑态选中文字(BubbleMenu 评论按钮) */
+  const commentFromSelection = (): void => {
+    const ed = editorRef.current;
+    if (!ed) return;
+    const { from, to } = ed.state.selection;
+    const text = ed.state.doc.textBetween(from, to, "\n").trim();
+    if (text) startComment(text);
+  };
+
+  /** 点击评论引文 → 滚动正文到所在块(找不到则静默) */
+  const jumpToQuote = (quote: string): void => {
+    const ed = editorRef.current;
+    const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
+    if (!ed || !main) return;
+    const norm = (t: string): string => t.replace(/\s+/g, "");
+    const target = norm(quote);
+    if (!target) return;
+    let found = -1;
+    ed.state.doc.forEach((node, offset: number) => {
+      if (found >= 0 || !node.isTextblock) return;
+      if (norm(node.textContent).includes(target)) found = offset;
+    });
+    if (found < 0) return;
+    try {
+      // DOM Range 布局坐标(视口外文字 coordsAtPos 返回视口顶近似,深文档跳转会跳错)
+      const a = ed.view.domAtPos(found + 1);
+      const rect = document.createRange();
+      rect.setStart(a.node, a.offset);
+      const box = rect.getBoundingClientRect();
+      main.scrollTo({
+        top: main.scrollTop + box.top - main.getBoundingClientRect().top - 16,
+        behavior: "smooth",
+      });
+    } catch { /* 位置失效 */ }
+  };
+
+  /** 收藏/取消收藏(乐观更新,失败回滚) */
+  const toggleStar = (): void => {
+    const next = !starred;
+    setStarred(next);
+    void (next ? api.starDoc(docId) : api.unstarDoc(docId)).catch(() => setStarred(!next));
+  };
+
+  /** 导出弹窗:打开时探测附件(有 → zip,无 → md),文件名默认文档标题 */
+  const openExport = (): void => {
+    setExportName(doc?.title ?? "");
+    setExportHasAssets(null);
+    setExportOpen(true);
+    void api.listAssets(docId)
+      .then((r) => setExportHasAssets(r.assets.length > 0))
+      .catch(() => setExportHasAssets(false));
+  };
+
+  const doExport = (): void => {
+    const name = (exportName.trim() || doc?.title || "doc").replace(/\.(md|zip)$/i, "");
+    window.location.href = api.exportUrl(docId, name);
+    setExportOpen(false);
   };
 
   /** 块冲突逐块找回:把编辑器中该冲突块(theirs)替换回我的版本(ours)并重新保存 */
@@ -452,46 +808,113 @@ export function DocPage({
       .catch(() => setReqState("offline"));
   };
 
-  if (err) return <ErrorPage code={err.code} message={err.message} navigate={navigate} />;
-  if (!doc) return <div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div>;
+  if (err) return <div className="w-scroll"><ErrorPage code={err.code} message={err.message} navigate={navigate} /></div>;
+  if (!doc) return <div className="w-scroll"><div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div></div>;
 
+  const childrenMap = new Map<number, Comment[]>();
+  for (const c of comments) {
+    if (c.parentId == null) continue;
+    const l = childrenMap.get(c.parentId) ?? [];
+    l.push(c);
+    childrenMap.set(c.parentId, l);
+  }
+  const topComments = comments.filter((c) => c.parentId == null);
+  const anchoredComments = topComments.filter((c) => cardTops.has(c.id));
+  const unanchoredComments = topComments.filter((c) => !cardTops.has(c.id));
+  // 锚定区高度 = 最下方卡片的实际底边(top+height),不留空白余量
+  const anchoredH = anchoredComments.length > 0
+    ? Math.max(...anchoredComments.map((c) => (cardTops.get(c.id) ?? 0) + (cardHeights.get(c.id) ?? 90)))
+    : 0;
+  const sendReply = (body: string, parentId: number): void => {
+    sendComment(body, undefined, parentId);
+  };
+
+  const hasComments = comments.length > 0;
   const canEdit = doc.canEdit;
   const statusTone = saveState.includes("冲突") || saveState.includes("待处理")
     ? "warn"
     : saveState.startsWith("已保存") || saveState.startsWith("已同步")
       ? "ok"
       : "";
+  const charCount = editor
+    ? editor.state.doc.textBetween(0, editor.state.doc.content.size, "").replace(/\s+/g, "").length
+    : 0;
 
   return (
-    <div className="w-page" style={{ maxWidth: "none" }}>
-      <div className="w-content-wrap">
-        <DocToc editor={editor} />
-        <div className="w-doc-main">
-        <div className="w-doc-header">
-          <div className="w-doc-title-wrap">
-            <h1 className="w-doc-title">{doc.title}</h1>
-            <span className="meta">
-              {doc.ownerName} · {saveState || `更新于 ${new Date(doc.updatedAt).toLocaleString()}`}
-            </span>
-          </div>
-          <div className="w-doc-actions">
-            {saveState ? <span className={`w-save-chip ${statusTone}`}>{saveState}</span> : null}
+    <div className="w-doc-root">
+      <div className="w-docbar">
+        <span className="docicon">▤</span>
+        <div className="titles">
+          <div className="w-doctitle">
             <button
-              className="w-btn sm primary-outline"
-              title="分享链接 / 邀请协作"
-              onClick={() => setShareOpen(true)}
+              type="button"
+              className={`w-docstar ${starred ? "on" : ""}`}
+              title={starred ? "取消收藏" : "收藏"}
+              onClick={toggleStar}
             >
-              ⤴ 分享
+              <StarIcon filled={starred} size={14} />
             </button>
-            <div className="w-width-ctl">
-              {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
-                <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>{label}</button>
-              ))}
-            </div>
-            <button className="w-btn sm" onClick={() => setRevOpen(true)} title="版本历史与回滚">⟲ 历史</button>
-            <a className="w-btn sm" href={api.exportUrl(docId)}>导出</a>
+            {canEdit ? (
+              <input
+                className="w-title-input"
+                value={titleDraft}
+                title="点击修改文档名称"
+                onChange={(e) => setTitleDraft(e.target.value)}
+                onBlur={() => {
+                  const t = titleDraft.trim();
+                  if (t && t !== doc.title) {
+                    void api.renameDoc(docId, t).then(() => {
+                      setDoc((d) => (d ? { ...d, title: t } : d));
+                    }).catch((e) => setErr({ code: 500, message: e.message }));
+                  } else {
+                    setTitleDraft(doc.title);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  if (e.key === "Escape") {
+                    setTitleDraft(doc.title);
+                    (e.target as HTMLInputElement).blur();
+                  }
+                }}
+              />
+            ) : (
+              <span title={doc.title}>{doc.title}</span>
+            )}
+          </div>
+          <div className="w-docsub">
+            <span className={statusTone === "warn" ? "warn" : "green"}>● {saveState || "已同步"}</span>
+            {` · ${doc.ownerName} · ${ROLE_LABEL[doc.role] ?? doc.role} · 更新于 ${new Date(doc.updatedAt).toLocaleString()}`}
           </div>
         </div>
+        <div className="spacer" />
+        <div className="acts">
+          {tocHidden ? (
+            <button
+              className="w-pill"
+              title="展开文档目录(⌘⌥\)"
+              onClick={() => setTocHiddenState(false)}
+            >
+              ☰ 目录
+            </button>
+          ) : null}
+          <button className="w-pill" title="版本历史与回滚" onClick={() => setRevOpen(true)}>⟲ 历史版本</button>
+          <button className="w-pill" title="导出 Markdown 与附件" onClick={openExport}>⬇ 导出</button>
+          <button
+            className="w-btn sm primary-soft"
+            title="分享链接 / 邀请协作"
+            onClick={() => setShareOpen(true)}
+          >
+            ↗ 分享
+          </button>
+        </div>
+      </div>
+
+      <div className="w-doc-scroll">
+      <div className="w-main-inner">
+      <div className="w-content-wrap">
+        <DocToc editor={editor} hidden={tocHidden} onToggleHidden={setTocHiddenState} />
+        <div className="w-doc-main">
 
         {conflict ? (
           <div className="w-conflict-bar">
@@ -568,8 +991,9 @@ export function DocPage({
           <div className="w-editor-col" ref={editorColRef}>
             {editor ? <EditorContent editor={editor} /> : null}
             {editor && canEdit ? <WebBlockHandle editor={editor} containerRef={editorColRef} /> : null}
+            {editor && canEdit ? <TableTools editor={editor} /> : null}
           </div>
-          {editor && canEdit ? <SelectionToolbar editor={editor} /> : null}
+          {editor && canEdit ? <SelectionToolbar editor={editor} onComment={commentFromSelection} /> : null}
         </div>
 
         {selPop ? (
@@ -578,102 +1002,9 @@ export function DocPage({
             style={{ position: "fixed", left: selPop.x, top: selPop.y, transform: "translateX(-50%)" }}
           >
             <button onClick={() => { setCommentOpen(true); setSelPop(null); }}>💬 评论</button>
-            <button onClick={() => { void navigator.clipboard.writeText(selQuote!); setSelPop(null); }}>复制</button>
+            <button onClick={() => { void copyText(selQuote!); setSelPop(null); }}>复制</button>
           </div>
         ) : null}
-
-        {commentOpen && selQuote ? (
-          <div className="w-card" style={{ margin: "12px 0" }}>
-            <div className="meta">评:「{selQuote.slice(0, 40)}」</div>
-            <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
-              <input
-                className="w-input"
-                style={{ flex: 1 }}
-                placeholder="写下你的意见…"
-                value={commentBody}
-                autoFocus
-                onChange={(e) => setCommentBody(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && commentBody.trim()) {
-                    sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
-                  }
-                }}
-              />
-              <button
-                className="w-btn primary"
-                disabled={!commentBody.trim()}
-                onClick={() => {
-                  sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
-                }}
-              >
-                提交
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="w-comments">
-          <h3>评论({comments.length})</h3>
-          {comments.length === 0 ? <div className="w-empty">还没有评论——选中正文文字即可添加</div> : null}
-          {(() => {
-            const tops = comments.filter((c) => c.parentId == null);
-            const repliesOf = (id: number) => comments.filter((c) => c.parentId === id);
-            const CommentRow = ({ c, reply }: { c: Comment; reply?: boolean }): React.ReactNode => (
-              <div className={`w-comment ${reply ? "reply" : ""} ${c.mismatch ? "mismatch" : ""}`}>
-                <span className="avatar">{(c as Comment & { displayName?: string }).displayName?.slice(0, 1) ?? "?"}</span>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div>
-                    <strong style={{ fontSize: 13 }}>{(c as Comment & { displayName?: string }).displayName}</strong>
-                    <span className="meta"> {new Date(c.createdAt).toLocaleString()}</span>
-                  </div>
-                  <div className="body">{c.body}</div>
-                  {!reply && c.anchor?.quote ? (
-                    <span className="quote">「{c.anchor.quote.slice(0, 40)}」</span>
-                  ) : null}
-                  {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
-                  {!reply ? (
-                    <button
-                      type="button"
-                      className="w-reply-btn"
-                      onClick={() => {
-                        setReplyTo(replyTo === c.id ? null : c.id);
-                        setReplyBody("");
-                      }}
-                    >
-                      回复
-                    </button>
-                  ) : null}
-                  {replyTo === c.id ? (
-                    <div className="w-reply-box">
-                      <input
-                        className="w-input"
-                        style={{ flex: 1 }}
-                        placeholder={`回复 ${(c as Comment & { displayName?: string }).displayName}…`}
-                        value={replyBody}
-                        autoFocus
-                        onChange={(e) => setReplyBody(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === "Enter" && replyBody.trim()) sendComment(replyBody.trim(), undefined, c.id);
-                        }}
-                      />
-                      <button
-                        className="w-btn sm primary"
-                        disabled={!replyBody.trim()}
-                        onClick={() => sendComment(replyBody.trim(), undefined, c.id)}
-                      >
-                        回复
-                      </button>
-                    </div>
-                  ) : null}
-                  {!reply
-                    ? repliesOf(c.id).map((r) => <CommentRow key={r.id} c={r} reply />)
-                    : null}
-                </div>
-              </div>
-            );
-            return tops.map((c) => <CommentRow key={c.id} c={c} />);
-          })()}
-        </div>
 
         {shareOpen ? (
           <div className="w-rev-overlay" onClick={(e) => e.target === e.currentTarget && setShareOpen(false)}>
@@ -696,6 +1027,183 @@ export function DocPage({
             onRollback={handleRollback}
           />
         ) : null}
+        </div>
+
+        {commentsOpen || hasComments ? (
+          commentsOpen ? (
+          <aside
+            className="w-comments-side"
+            aria-label="评论"
+            ref={(el) => {
+              if (el && el.offsetHeight > 0 && el.offsetHeight !== sideHeightRef.current) {
+                sideHeightRef.current = el.offsetHeight;
+                setSideH(el.offsetHeight);
+              }
+            }}
+          >
+            <div className="w-comments-head">
+              <h3>评论({comments.length})</h3>
+              <button
+                type="button"
+                className="w-noperm-close"
+                title="收起评论栏"
+                onClick={() => {
+                  setCommentsOpen(false);
+                  setCommentOpen(false);
+                  setReplyTo(null);
+                }}
+              >
+                ✕
+              </button>
+            </div>
+
+            {commentOpen && selQuote ? (
+              <div className="w-card w-comment-composer">
+                <div className="meta">评:「{selQuote.slice(0, 40)}」</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
+                  <input
+                    className="w-input"
+                    style={{ flex: 1 }}
+                    placeholder="写下你的意见…"
+                    value={commentBody}
+                    ref={(el) => { el?.focus({ preventScroll: true }); }}
+                    onChange={(e) => setCommentBody(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" && commentBody.trim()) {
+                        sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
+                      }
+                    }}
+                  />
+                  <button
+                    className="w-btn primary"
+                    disabled={!commentBody.trim()}
+                    onClick={() => {
+                      sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
+                    }}
+                  >
+                    提交
+                  </button>
+                </div>
+              </div>
+            ) : null}
+
+            {commentErr ? (
+              <div className="w-comment-err">
+                <span>{commentErr}</span>
+                <button type="button" className="w-noperm-close" title="关闭" onClick={() => setCommentErr(null)}>✕</button>
+              </div>
+            ) : null}
+
+            <div className="w-comments-list">
+              {anchoredComments.length > 0 ? (
+                <div className="w-cmt-anchored" style={{ height: anchoredH }}>
+                  {anchoredComments.map((c) => (
+                    <CommentCard
+                      key={c.id}
+                      c={c}
+                      depth={0}
+                      top={cardTops.get(c.id)}
+                      childrenMap={childrenMap}
+                      replyTo={replyTo}
+                      replyBody={replyBody}
+                      setReplyTo={setReplyTo}
+                      setReplyBody={setReplyBody}
+                      onJump={jumpToQuote}
+                      onSend={sendReply}
+                      onHeight={reportCardHeight}
+                    />
+                  ))}
+                </div>
+              ) : null}
+              {unanchoredComments.map((c) => (
+                <CommentCard
+                  key={c.id}
+                  c={c}
+                  depth={0}
+                  childrenMap={childrenMap}
+                  replyTo={replyTo}
+                  replyBody={replyBody}
+                  setReplyTo={setReplyTo}
+                  setReplyBody={setReplyBody}
+                  onJump={jumpToQuote}
+                  onSend={sendReply}
+                  onHeight={reportCardHeight}
+                />
+              ))}
+              {comments.length === 0 ? (
+                <div className="w-empty">还没有评论——选中正文文字即可添加</div>
+              ) : null}
+            </div>
+          </aside>
+        ) : (
+          /* 收起态:等宽空占位,正文列宽恒定(展开/收起不再挤压布局导致跳顶);FAB 悬浮其上 */
+          hasComments ? (
+            <>
+              <div
+                className="w-comments-side is-placeholder"
+                aria-hidden="true"
+                style={{ height: sideH || undefined }}
+              />
+              <button
+                type="button"
+                className="w-comments-fab"
+                title="展开评论栏"
+                onClick={() => setCommentsOpen(true)}
+              >
+                💬 {comments.length}
+              </button>
+            </>
+          ) : null
+        )) : null}
+      </div>
+      </div>
+      </div>
+
+      {exportOpen ? (
+        <div className="w-rev-overlay" onClick={(e) => e.target === e.currentTarget && setExportOpen(false)}>
+          <div className="w-export-pop">
+            <div className="w-rev-head">
+              <h3>导出文档</h3>
+              <button className="w-noperm-close" title="关闭" onClick={() => setExportOpen(false)}>✕</button>
+            </div>
+            <label className="w-export-field">
+              <span>文件名</span>
+              <input
+                className="w-input"
+                value={exportName}
+                autoFocus
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => setExportName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && exportName.trim()) doExport();
+                }}
+              />
+            </label>
+            <div className="w-export-hint">
+              {exportHasAssets === null
+                ? "正在检查附件…"
+                : exportHasAssets
+                  ? "将导出 .zip(Markdown + 附件,保持原相对路径)"
+                  : "将导出 .md(纯 Markdown 文件)"}
+            </div>
+            <div className="w-export-ops">
+              <button className="w-btn" onClick={() => setExportOpen(false)}>取消</button>
+              <button className="w-btn primary" disabled={!exportName.trim()} onClick={doExport}>导出</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="w-status">
+        <span className={statusTone === "warn" ? "warn" : "green"}>● {saveState || "已保存"}</span>
+        <span>{canEdit ? "可编辑" : "只读"}</span>
+        <span>字数:{charCount}</span>
+        <span>版本 v{versionRef.current}</span>
+        <div className="spacer" />
+        <div className="w-width-ctl" title="正文宽度">
+          {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
+            <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>{label}</button>
+          ))}
         </div>
       </div>
     </div>

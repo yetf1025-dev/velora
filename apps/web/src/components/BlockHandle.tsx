@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { copyText } from "../lib/clipboard";
 
 interface HandleState {
   /** 顶层块位置 */
@@ -26,6 +27,12 @@ export function WebBlockHandle({
   const [handle, setHandle] = useState<HandleState | null>(null);
   const handlePosRef = useRef<number | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
+  /** 展开面板:表格行列选择 / mermaid 类型选择;null = 无 */
+  const [panel, setPanel] = useState<"table" | "mermaid" | null>(null);
+  /** ＋ 按钮进入插入模式:菜单只显示插入项,且新块插到当前块下方 */
+  const [insertMode, setInsertMode] = useState(false);
+  const panelRef = useRef<"table" | "mermaid" | null>(null);
+  panelRef.current = panel;
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const gripRef = useRef<HTMLButtonElement | null>(null);
@@ -55,6 +62,20 @@ export function WebBlockHandle({
       }
       const $pos = editor.state.doc.resolve(posInfo.pos);
       if ($pos.depth < 1) {
+        // atom 块(mermaid/svg/toc 等)命中点 resolve 后 depth=0:
+        // pos 即顶层块自身位置(段落内文字 depth>=1 不走此分支)
+        const at = editor.state.doc.nodeAt(posInfo.pos);
+        if (at && at.isBlock && at.isAtom) {
+          const dom = editor.view.nodeDOM(posInfo.pos) as HTMLElement | null;
+          if (dom) {
+            const r = dom.getBoundingClientRect();
+            const cRect = container.getBoundingClientRect();
+            setHandle({ top: r.top - cRect.top + 2, left: r.left - cRect.left - 30, pos: posInfo.pos });
+            handlePosRef.current = posInfo.pos;
+            if (hideTimer.current) clearTimeout(hideTimer.current);
+            return;
+          }
+        }
         scheduleHide();
         return;
       }
@@ -104,6 +125,8 @@ export function WebBlockHandle({
 
   // 菜单开着时:点击外部/Escape 关闭
   useEffect(() => {
+    if (!menuOpen && !panel) return;
+  }, [menuOpen, panel]);  useEffect(() => {
     if (!menuOpen) return;
     const onDown = (e: MouseEvent): void => {
       const target = e.target as Node;
@@ -142,6 +165,9 @@ export function WebBlockHandle({
       { label: "有序列表", shortcut: "⌘⌥O", run: () => editor.commands.toggleOrderedList() },
       { label: "任务列表", shortcut: "⌘⌥T", run: () => editor.commands.toggleTaskList() },
       { label: "代码块", shortcut: "⌘⌥C", run: () => editor.commands.toggleCodeBlock() },
+      { label: "插入表格 ›", run: () => setPanel("table") },
+      { label: "插入 Mermaid 图 ›", shortcut: "⌘⌥M", run: () => setPanel("mermaid") },
+
     ];
     if (nodeKind === "codeBlock") {
       return [
@@ -155,11 +181,11 @@ export function WebBlockHandle({
     }
     if (nodeKind === "mermaid") {
       const source = (node?.attrs.source as string) ?? "";
-      return [{ label: "复制 Mermaid 源码", run: () => void navigator.clipboard.writeText(source) }];
+      return [{ label: "复制 Mermaid 源码", run: () => void copyText(source)}];
     }
     if (nodeKind === "svgBlock") {
       const source = (node?.attrs.source as string) ?? (node?.attrs.src as string) ?? "";
-      return [{ label: "复制 SVG 源码", run: () => void navigator.clipboard.writeText(String(source)) }];
+      return [{ label: "复制 SVG 源码", run: () => void copyText(String(source)) }];
     }
     if (nodeKind === "toc" || nodeKind === "details") {
       return [];
@@ -169,10 +195,63 @@ export function WebBlockHandle({
 
   const actions = buildActions();
 
+  /** ＋ 模式菜单:只列"可插入的新块";表格/mermaid 走面板,其余直接命令 */
+  const insertActions: MenuAction[] = [
+    { label: "表格 ›", run: () => setPanel("table") },
+    { label: "Mermaid 图 ›", run: () => setPanel("mermaid") },
+    { label: "代码块", run: () => insertBelow(() => editor.commands.setCodeBlock()) },
+    { label: "引用块", run: () => insertBelow(() => editor.commands.setBlockquote()) },
+    { label: "无序列表", run: () => insertBelow(() => editor.commands.toggleBulletList()) },
+    { label: "有序列表", run: () => insertBelow(() => editor.commands.toggleOrderedList()) },
+    { label: "任务列表", run: () => insertBelow(() => editor.commands.toggleTaskList()) },
+    { label: "分割线", run: () => insertBelow(() => editor.commands.setHorizontalRule()) },
+    { label: "图片", run: () => pickImageAndInsert() },
+  ];
+
+  /** 当前块下方插一个空段并执行块型命令(命令作用于该空段) */
+  const insertBelow = (cmd: () => void): void => {
+    editor
+      .chain()
+      .focus()
+      .command(({ tr, dispatch }) => {
+        const pos = handlePosRef.current;
+        if (pos == null || dispatch == null) return false;
+        const blockNode = tr.doc.nodeAt(pos);
+        if (!blockNode) return false;
+        tr.insert(pos + blockNode.nodeSize, tr.doc.type.schema.nodes.paragraph.create());
+        return true;
+      })
+      .setTextSelection(editor.state.selection.to)
+      .run();
+    cmd();
+    setMenuOpen(false);
+    setPanel(null);
+  };
+
+  /** 选本地图片 → 上传 → 当前块下方插入 image 节点 */
+  const pickImageAndInsert = (): void => {
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = "image/*";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        insertBelow(() => editor.chain().focus().setImage({ src: String(reader.result) }).run());
+      };
+      reader.readAsDataURL(file);
+      setMenuOpen(false);
+    };
+    input.click();
+  };
+
   const runAction = (run: () => void): void => {
     focusBlock();
     run();
-    setMenuOpen(false);
+    // 插入面板(table/mermaid)需要菜单保持挂载(面板是菜单兄弟节点);
+    // 其他动作照旧收起菜单
+    if (!panelRef.current) setMenuOpen(false);
     editor.commands.focus();
   };
 
@@ -189,6 +268,24 @@ export function WebBlockHandle({
     handlePosRef.current = null;
   };
 
+  /** 在当前块之后插入 mermaid 图 */
+  const insertMermaid = (source: string): void => {
+    editor
+      .chain()
+      .focus()
+      .command(({ tr, dispatch }) => {
+        const pos = handlePosRef.current;
+        if (pos == null || dispatch == null) return false;
+        const blockNode = tr.doc.nodeAt(pos);
+        if (!blockNode) return false;
+        const end = pos + blockNode.nodeSize;
+        const schema = tr.doc.type.schema;
+        tr.insert(end, [schema.nodes.mermaid.create({ source })]);
+        return true;
+      })
+      .run();
+  };
+
   return (
     <div
       className="vl-block-handle"
@@ -202,15 +299,23 @@ export function WebBlockHandle({
         ref={gripRef}
         type="button"
         className="vl-block-handle-btn"
-        title="块操作(转换格式 / 删除)"
-        onClick={() => setMenuOpen((v) => !v)}
+        title="块操作(转换格式 / 插入 / 删除)"
+        onClick={() => { setInsertMode(false); setMenuOpen((v) => !v); }}
       >
         ⠿
+      </button>
+      <button
+        type="button"
+        className="vl-block-handle-btn vl-block-insert-btn"
+        title="在下方插入"
+        onClick={() => { setInsertMode(true); setMenuOpen(true); }}
+      >
+        ＋
       </button>
 
       {menuOpen ? (
         <div ref={menuRef} className="w-block-menu" role="menu">
-          {actions.map((a) => (
+          {(insertMode ? insertActions : actions).map((a) => (
             <button key={a.label} type="button" role="menuitem" className="w-block-item" onClick={() => runAction(a.run)}>
               <span>{a.label}</span>
               {a.shortcut ? <span className="w-block-shortcut">{a.shortcut}</span> : null}
@@ -222,6 +327,76 @@ export function WebBlockHandle({
           </button>
         </div>
       ) : null}
+
+      {/* 插入面板:表格行列选择 / Mermaid 类型选择(菜单右侧展开) */}
+      {panel === "table" ? (
+        <TableGridPicker
+          onPick={(rows, cols) => {
+            setPanel(null);
+            setMenuOpen(false);
+            editor.chain().focus().insertTable({ rows, cols, withHeaderRow: true }).run();
+          }}
+          onCancel={() => setPanel(null)}
+        />
+      ) : null}
+      {panel === "mermaid" ? (
+        <MermaidTypePicker
+          onPick={(source) => {
+            setPanel(null);
+            setMenuOpen(false);
+            insertMermaid(source);
+          }}
+          onCancel={() => setPanel(null)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/* ── 表格行列网格选择器(8×8 悬停展开,Notion 式) ── */
+function TableGridPicker({ onPick, onCancel }: { onPick: (rows: number, cols: number) => void; onCancel: () => void }): React.ReactNode {
+  const [hover, setHover] = useState({ r: 3, c: 3 });
+  return (
+    <div className="w-insert-panel" onMouseLeave={onCancel}>
+      <div className="w-tbl-grid">
+        {Array.from({ length: 8 }, (_, r) =>
+          Array.from({ length: 8 }, (_, c) => (
+            <button
+              key={`${r}-${c}`}
+              type="button"
+              className={r < hover.r && c < hover.c ? "on" : ""}
+              onMouseEnter={() => setHover({ r: r + 1, c: c + 1 })}
+              onClick={() => onPick(hover.r, hover.c)}
+            />
+          )),
+        )}
+      </div>
+      <div className="w-tbl-grid-label">{hover.r} 行 × {hover.c} 列</div>
+    </div>
+  );
+}
+
+/* ── Mermaid 类型选择(常用图示模板) ── */
+const MERMAID_TEMPLATES: { key: string; name: string; source: string }[] = [
+  { key: "flow", name: "流程图", source: "graph LR\n  A[开始] --> B{条件?}\n  B -- 是 --> C[处理]\n  B -- 否 --> D[结束]\n  C --> D\n" },
+  { key: "seq", name: "时序图", source: "sequenceDiagram\n  participant 用户\n  participant 服务端\n  用户->>服务端: 请求\n  服务端-->>用户: 响应\n" },
+  { key: "class", name: "类图", source: "classDiagram\n  class Doc {\n    +String title\n    +save()\n  }\n  class Comment {\n    +String body\n  }\n  Doc \"1\" --> \"*\" Comment\n" },
+  { key: "state", name: "状态图", source: "stateDiagram-v2\n  [*] --> 草稿\n  草稿 --> 已发布: 发布\n  已发布 --> 草稿: 撤回\n  已发布 --> [*]\n" },
+  { key: "er", name: "ER 图", source: "erDiagram\n  USER ||--o{ DOC : 创建\n  DOC ||--o{ COMMENT : 拥有\n  USER {\n    int id\n    string name\n  }\n" },
+  { key: "gantt", name: "甘特图", source: "gantt\n  title 项目排期\n  dateFormat  YYYY-MM-DD\n  section 阶段一\n  设计 :done, 2026-10-01, 3d\n  开发 :2026-10-04, 5d\n  section 阶段二\n  测试 :2026-10-09, 3d\n" },
+];
+
+function MermaidTypePicker({ onPick, onCancel }: { onPick: (source: string) => void; onCancel: () => void }): React.ReactNode {
+  return (
+    <div className="w-insert-panel" onMouseLeave={onCancel}>
+      <div className="w-mmd-list">
+        {MERMAID_TEMPLATES.map((t) => (
+          <button key={t.key} type="button" onClick={() => onPick(t.source)}>
+            <span className="name">{t.name}</span>
+            <span className="key">{t.key}</span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

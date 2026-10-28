@@ -66,10 +66,7 @@ export function LoginPage({
         <button className="w-btn primary" style={{ width: "100%", justifyContent: "center" }} disabled={!username || !password || busy} onClick={submit}>
           {busy ? "登录中…" : "登录"}
         </button>
-        <div className="divider">或</div>
-        <a className="w-btn" style={{ width: "100%", justifyContent: "center" }} href="/api/auth/feishu/login">
-          飞书扫码登录
-        </a>
+        {/* 飞书登录待企业应用审批,暂屏蔽入口(审批通过后恢复) */}
         <div className="w-login-foot">Velora · 内部协作文档平台</div>
       </div>
     </div>

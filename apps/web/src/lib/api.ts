@@ -44,7 +44,7 @@ export const api = {
   listDocs: () => request<{ docs: DocSummary[] }>("/api/docs"),
   listShared: () => request<{ docs: DocSummary[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
-    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean }>(`/api/docs/${id}`),
+    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean; folderId: number | null }>(`/api/docs/${id}`),
   starDoc: (id: number) =>
     request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "PUT" }),
   unstarDoc: (id: number) =>

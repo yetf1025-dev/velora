@@ -1030,3 +1030,10 @@ a.w-card:hover { text-decoration: none; }
 }
 .w-title-input:hover { border-color: var(--border); }
 .w-title-input:focus { border-color: var(--primary); background: var(--surface); }
+
+/* ---- 标题目录路径(只读前缀) ---- */
+.w-title-path {
+  color: var(--text-3); font-size: 0.85em; font-weight: 400;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw;
+  user-select: none;
+}

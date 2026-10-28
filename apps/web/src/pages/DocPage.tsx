@@ -230,6 +230,7 @@ export function DocPage({
 }): React.ReactNode {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
+  const [folderPath, setFolderPath] = useState("");
   const [err, setErr] = useState<{ code: number; message: string } | null>(null);
   const [saveState, setSaveState] = useState<string>("");
   const [comments, setComments] = useState<Comment[]>([]);
@@ -405,6 +406,21 @@ export function DocPage({
       .then((d) => {
         setDoc(d);
         setTitleDraft(d.title);
+        // 拼目录全路径(改名只改文件名,路径展示只读)
+        if (d.folderId == null) {
+          setFolderPath("");
+        } else {
+          void api.listFolders().then((r) => {
+            const byId = new Map(r.folders.map((f) => [f.id, f]));
+            const segs: string[] = [];
+            let cur = byId.get(d.folderId!);
+            while (cur) {
+              segs.unshift(cur.name);
+              cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
+            }
+            setFolderPath(segs.join(" / "));
+          }).catch(() => setFolderPath(""));
+        }
         versionRef.current = d.version;
         const ed = editorRef.current;
         if (ed) {
@@ -862,11 +878,14 @@ export function DocPage({
             >
               <StarIcon filled={starred} size={14} />
             </button>
+            {folderPath ? (
+              <span className="w-title-path" title={folderPath}>{folderPath} / </span>
+            ) : null}
             {canEdit ? (
               <input
                 className="w-title-input"
                 value={titleDraft}
-                title="点击修改文档名称"
+                title="点击修改文档名称(不含目录)"
                 onChange={(e) => setTitleDraft(e.target.value)}
                 onBlur={() => {
                   const t = titleDraft.trim();

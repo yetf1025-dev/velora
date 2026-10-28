@@ -358,7 +358,14 @@ export function DocListPanel({
             </span>
           ) : null}
         </div>
-        {isOpen ? <div className="w-side-children">{kids.map((c) => folderRow(c, depth + 1))}</div> : null}
+        {isOpen ? (
+          <div className="w-side-children">
+            {mine
+              .filter((d) => d.folderId === f.id)
+              .map((d) => docRow(d))}
+            {kids.map((c) => folderRow(c, depth + 1))}
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -531,7 +538,9 @@ export function DocListPanel({
             void dropInto(null, e.dataTransfer.getData("text/velora"));
           }}
         >
-          {tabDocs.map((d) => docRow(d, tab === "recent" ? relTime(recentAt(d.id)) : undefined))}
+          {(showTree ? tabDocs.filter((d) => d.folderId == null) : tabDocs).map((d) =>
+            docRow(d, tab === "recent" ? relTime(recentAt(d.id)) : undefined),
+          )}
           {tabDocs.length === 0 ? <div className="w-side-empty">{emptyHint}</div> : null}
         </div>
       </div>

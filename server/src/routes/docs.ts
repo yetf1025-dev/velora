@@ -316,6 +316,7 @@ docsRoute.get("/docs/:id", async (c) => {
     canEdit: WRITE_ROLES.has(role),
     ownerName: owner?.displayName ?? "",
     starred: star != null,
+    folderId: doc.folderId,
   });
 });
 

@@ -72,6 +72,13 @@ export function DocListPanel({
   const reload = (): void => {
     setReloadTick((tick) => tick + 1);
   };
+
+  // 文档变更(改名/新建/删除等)全局事件 → 刷新列表
+  useEffect(() => {
+    const onDocsChanged = (): void => reload();
+    window.addEventListener("velora:docs-changed", onDocsChanged);
+    return () => window.removeEventListener("velora:docs-changed", onDocsChanged);
+  }, []);
   useEffect(() => {
     void (async () => {
       try {

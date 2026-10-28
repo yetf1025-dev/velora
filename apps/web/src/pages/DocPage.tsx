@@ -399,9 +399,12 @@ export function DocPage({
 
   // 载入文档:有权限直接可编辑(无「编辑」按钮,桌面式 WYSIWYG)
   useEffect(() => {
+    setDoc(null);
+    setTitleDraft("");
     api.getDoc(docId)
       .then((d) => {
         setDoc(d);
+        setTitleDraft(d.title);
         versionRef.current = d.version;
         const ed = editorRef.current;
         if (ed) {
@@ -522,6 +525,11 @@ export function DocPage({
       },
       onCommentsInvalidated: () => {
         api.listComments(docId).then((r) => setComments(r.comments)).catch(() => {});
+      },
+      onDocRenamed: (title) => {
+        setDoc((d) => (d ? { ...d, title } : d));
+        setTitleDraft(title);
+        window.dispatchEvent(new Event("velora:docs-changed"));
       },
       onCommentAdded: (comment) => {
         setComments((prev) => [...prev, comment as Comment]);
@@ -863,9 +871,12 @@ export function DocPage({
                 onBlur={() => {
                   const t = titleDraft.trim();
                   if (t && t !== doc.title) {
-                    void api.renameDoc(docId, t).then(() => {
-                      setDoc((d) => (d ? { ...d, title: t } : d));
-                    }).catch((e) => setErr({ code: 500, message: e.message }));
+                    void api.renameDoc(docId, t)
+                      .then(() => {
+                        setDoc((d) => (d ? { ...d, title: t } : d));
+                        window.dispatchEvent(new Event("velora:docs-changed"));
+                      })
+                      .catch((e) => setErr({ code: 500, message: e.message }));
                   } else {
                     setTitleDraft(doc.title);
                   }

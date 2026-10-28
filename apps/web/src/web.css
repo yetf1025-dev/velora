@@ -1026,7 +1026,13 @@ a.w-card:hover { text-decoration: none; }
   font-size: inherit; font-weight: inherit; color: inherit;
   background: transparent; border: 1px solid transparent;
   border-radius: 6px; padding: 2px 6px; margin-left: 2px;
-  min-width: 120px; max-width: 60vw; outline: none;
+  min-width: 160px; max-width: min(52vw, 720px); outline: none;
+  width: calc(var(--title-ch, 20) * 1ch + 16px); /* JS 量测字符数设 --title-ch */
+}
+/* 非编辑态(只读角色)标题:超长省略 + 悬停全名(title 属性已有) */
+.w-doctitle > span[title] {
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-width: min(52vw, 720px);
 }
 .w-title-input:hover { border-color: var(--border); }
 .w-title-input:focus { border-color: var(--primary); background: var(--surface); }

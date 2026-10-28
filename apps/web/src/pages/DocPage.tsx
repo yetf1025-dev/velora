@@ -231,6 +231,10 @@ export function DocPage({
   const [doc, setDoc] = useState<Doc | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
   const [folderPath, setFolderPath] = useState("");
+
+  // 标题宽度自适应:字符数(含中英,CJK 按 2 计)写入 CSS 变量
+  const titleCh = Math.max(8, [...titleDraft].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 2 : 1), 0));
+
   const [err, setErr] = useState<{ code: number; message: string } | null>(null);
   const [saveState, setSaveState] = useState<string>("");
   const [comments, setComments] = useState<Comment[]>([]);
@@ -718,9 +722,10 @@ export function DocPage({
     };
   }, [commentsOpen, commentOpen, recomputeCardTops, editor, doc]);
 
-  /** 从选中文字发起评论:记住引文,打开右侧评论栏的输入卡 */
-  const startComment = (quote: string): void => {
+  /** 从选中文字发起评论:记住引文 + 选区坐标(评论卡与选区齐平),打开评论栏 */
+  const startComment = (quote: string, at?: { x: number; y: number }): void => {
     setSelQuote(quote);
+    if (at) setSelPop(at);
     setCommentOpen(true);
     setCommentsOpen(true);
   };
@@ -731,7 +736,17 @@ export function DocPage({
     if (!ed) return;
     const { from, to } = ed.state.selection;
     const text = ed.state.doc.textBetween(from, to, "\n").trim();
-    if (text) startComment(text);
+    if (!text) return;
+    // 选区首尾视口坐标:评论卡贴选区下方(coordsAtPos 对离屏位置会返回文档绝对坐标,钳制进视口)
+    try {
+      const a = ed.view.coordsAtPos(from);
+      const b = ed.view.coordsAtPos(to);
+      const y = Math.min(a.top, b.top);
+      const clampedY = y >= 0 && y <= window.innerHeight ? y : Math.max(80, window.innerHeight / 3);
+      startComment(text, { x: (a.left + b.right) / 2, y: clampedY });
+    } catch {
+      startComment(text);
+    }
   };
 
   /** 点击评论引文 → 滚动正文到所在块(找不到则静默) */
@@ -884,6 +899,7 @@ export function DocPage({
             {canEdit ? (
               <input
                 className="w-title-input"
+                style={{ "--title-ch": titleCh } as React.CSSProperties}
                 value={titleDraft}
                 title="点击修改文档名称(不含目录)"
                 onChange={(e) => setTitleDraft(e.target.value)}
@@ -1011,7 +1027,7 @@ export function DocPage({
             if (text && !sel!.isCollapsed) {
               const rect = sel!.getRangeAt(0).getBoundingClientRect();
               setSelQuote(text);
-              setSelPop({ x: rect.left + rect.width / 2, y: rect.top - 44 });
+              setSelPop({ x: rect.left + rect.width / 2, y: Math.max(8, rect.top - 44) });
             } else {
               setSelQuote(null);
               setSelPop(null);
@@ -1087,8 +1103,17 @@ export function DocPage({
               </button>
             </div>
 
-            {commentOpen && selQuote ? (
-              <div className="w-card w-comment-composer">
+            {commentOpen && selQuote && selPop ? (
+              <div
+                className="w-card w-comment-composer"
+                style={{
+                  position: "fixed",
+                  left: Math.min(Math.max(selPop.x, 200), window.innerWidth - 420),
+                  top: Math.max(64, Math.min(selPop.y + 52, window.innerHeight - 140)),
+                  width: 380,
+                  zIndex: 40,
+                }}
+              >
                 <div className="meta">评:「{selQuote.slice(0, 40)}」</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <input

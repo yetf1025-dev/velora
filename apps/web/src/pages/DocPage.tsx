@@ -20,7 +20,6 @@ import {
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
-import { copyText } from "../lib/clipboard";
 import { CommentHighlights, commentHlKey, findQuoteRange } from "../editor/commentHighlights";
 import type { SyncInfo } from "../App";
 import { ErrorPage } from "./ErrorPage";
@@ -91,16 +90,6 @@ function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: ()
         <Btn active={editor.isActive("italic")} title="斜体 ⌘I" onClick={() => chain().toggleItalic().run()}><em>I</em></Btn>
         <Btn active={editor.isActive("strike")} title="删除线 ⇧⌘S" onClick={() => chain().toggleStrike().run()}><s>S</s></Btn>
         <Btn active={editor.isActive("code")} title="行内代码" onClick={() => chain().toggleCode().run()}>{"<>"}</Btn>
-        <span className="w-bb-sep" />
-        <Btn
-          title="复制选中文字"
-          onClick={() => {
-            const { from, to } = editor.state.selection;
-            void copyText(editor.state.doc.textBetween(from, to, "\n"));
-          }}
-        >
-          ⧉
-        </Btn>
       </div>
     </BubbleMenu>
   );
@@ -643,6 +632,7 @@ export function DocPage({
         setCommentBody("");
         setCommentOpen(false);
         setSelQuote(null);
+        setSelPop(null);
         setReplyTo(null);
         setReplyBody("");
         setCommentErr(null);
@@ -1048,7 +1038,6 @@ export function DocPage({
             style={{ position: "fixed", left: selPop.x, top: selPop.y, transform: "translateX(-50%)" }}
           >
             <button onClick={() => { setCommentOpen(true); setSelPop(null); }}>💬 评论</button>
-            <button onClick={() => { void copyText(selQuote!); setSelPop(null); }}>复制</button>
           </div>
         ) : null}
 

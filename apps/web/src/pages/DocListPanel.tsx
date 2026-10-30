@@ -86,6 +86,29 @@ export function DocListPanel({
     window.addEventListener("velora:docs-changed", onDocsChanged);
     return () => window.removeEventListener("velora:docs-changed", onDocsChanged);
   }, []);
+
+  // 侧栏菜单(文档 ⋯ / 目录 ⋯):点击外部关闭——菜单弹在行右侧外,
+  // 靠 hover 维持时鼠标移向菜单穿过 6px 间隙即触发 mouseleave 瞬间
+  // 关闭(表现为「点了没菜单」)。改为 mousedown 判定 target 不在
+  // 任何菜单/触发器内才关闭。
+  useEffect(() => {
+    if (docMenu == null && menuFolder == null) return;
+    const onDown = (e: MouseEvent): void => {
+      const t = e.target as Element | null;
+      if (
+        t?.closest(".w-side-doc-pop") ||
+        t?.closest(".w-side-folder-pop") ||
+        t?.closest(".w-side-doc-more") ||
+        t?.closest(".w-side-folder-menu")
+      ) {
+        return;
+      }
+      setDocMenu(null);
+      setMenuFolder(null);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [docMenu, menuFolder]);
   useEffect(() => {
     void (async () => {
       try {
@@ -332,7 +355,7 @@ export function DocListPanel({
             ⋯
           </button>
           {menuFolder === f.id ? (
-            <span className="w-side-folder-pop" onMouseLeave={() => setMenuFolder(null)}>
+            <span className="w-side-folder-pop">
               <button type="button" onClick={() => {
                 setMenuFolder(null);
                 void newFolder(f.id);
@@ -451,7 +474,7 @@ export function DocListPanel({
         </span>
       </a>
       {docMenu?.id === d.id ? (
-        <div className="w-side-doc-pop" onMouseLeave={() => setDocMenu(null)}>
+        <div className="w-side-doc-pop">
           <button type="button" onClick={() => doRename(d)}>✎ 重命名</button>
           <button type="button" onClick={() => setDocMenu({ id: d.id, move: !docMenu.move })}>
             📁 移动到{docMenu.move ? " ▴" : " ▸"}

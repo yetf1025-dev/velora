@@ -52,8 +52,10 @@ export function App() {
   // 侧栏收起(阅读模式):CSS 变量切 0,localStorage 记忆;⌘⇧B / 顶栏按钮切换
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => localStorage.getItem("velora-sidebar-collapsed") === "1");
   useEffect(() => {
-    document.documentElement.style.setProperty("--sidebar-w", sidebarCollapsed ? "0px" : `${Number(localStorage.getItem("velora-sidebar-w")) || 238}px`);
+    // 收起 = 窄图标条(52px,logo+入口图标),而非整条消失
+    document.documentElement.style.setProperty("--sidebar-w", sidebarCollapsed ? "52px" : `${Number(localStorage.getItem("velora-sidebar-w")) || 238}px`);
     localStorage.setItem("velora-sidebar-collapsed", sidebarCollapsed ? "1" : "0");
+    window.dispatchEvent(new Event("velora:sidebar-collapse"));
   }, [sidebarCollapsed]);
 
   useEffect(() => {
@@ -213,7 +215,8 @@ export function App() {
       </header>
 
       <div className="w-body">
-        {sidebarCollapsed ? null : <DocListPanel route={route} query={query} navigate={navigate} />}
+        {/* 收起态由 DocListPanel 自渲染窄图标条(点击入口即展开) */}
+        <DocListPanel route={route} query={query} navigate={navigate} />
         <main className="w-main">
           {routeDocId != null ? (
             <DocPage docId={routeDocId} navigate={navigate} meId={me.id} onSync={setSync} />

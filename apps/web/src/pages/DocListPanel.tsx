@@ -59,7 +59,7 @@ export function DocListPanel({
   const [shared, setShared] = useState<DocSummary[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
-  const [activeFolder, setActiveFolder] = useState<number | null>(null); // null = 全部
+  const [activeFolder, setActiveFolder] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("mine");
   const [dragOver, setDragOver] = useState<number | "root" | null>(null);
   const [menuFolder, setMenuFolder] = useState<number | null>(null);
@@ -68,6 +68,13 @@ export function DocListPanel({
   const [reloadTick, setReloadTick] = useState(0);
   const [recentTick, setRecentTick] = useState(0); // 最近列表刷新信号
   const [dlOpen, setDlOpen] = useState(false); // 桌面端下载弹窗(安装说明)
+  const [docMenu, setDocMenu] = useState<{ id: number; move: boolean } | null>(null);
+  const [collapsed, setCollapsed] = useState(() => localStorage.getItem("velora-sidebar-collapsed") === "1");
+  useEffect(() => {
+    const onCollapse = (): void => setCollapsed(localStorage.getItem("velora-sidebar-collapsed") === "1");
+    window.addEventListener("velora:sidebar-collapse", onCollapse);
+    return () => window.removeEventListener("velora:sidebar-collapse", onCollapse);
+  }, []);
 
   const reload = (): void => {
     setReloadTick((tick) => tick + 1);
@@ -119,28 +126,15 @@ export function DocListPanel({
     () => new Set(folders.filter((f) => f.name.toLowerCase().includes(q)).map((f) => f.id)),
     [folders, q],
   );
-  // 点目录 = 该目录及其全部子目录下的文档(此前只匹配直属文档,子目录里的像"丢了")
-  const activeScope = useMemo(
-    () => (activeFolder === null ? null : new Set([activeFolder, ...descendants(folders, activeFolder)])),
-    [folders, activeFolder],
-  );
-  const folderDocs = useMemo(
-    () => (activeScope === null ? mine : mine.filter((d) => d.folderId != null && activeScope.has(d.folderId))),
-    [mine, activeScope],
-  );
-
-  // 目录深度表:文档行随所属目录缩进,与树的层级对齐
-  const depthOf = useMemo(() => {
-    const m = new Map<number, number>();
-    const walk = (id: number, d: number): void => {
-      m.set(id, d);
-      for (const c of childrenOf.get(id) ?? []) walk(c.id, d + 1);
-    };
-    for (const f of childrenOf.get(null) ?? []) walk(f.id, 0);
-    return m;
-  }, [childrenOf]);
-  const depthOfDoc = (d: DocSummary): number =>
-    d.folderId == null ? 0 : depthOf.get(d.folderId) ?? 0;
+  const toggleFolder = (id: number): void => {
+    setActiveFolder(id);
+    setMenuFolder(null);
+    setExpanded((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
 
   /** 「最近」:本机打开顺序 → 现存文档(打开时间倒序) */
   const recentDocs = useMemo(() => {
@@ -182,6 +176,17 @@ export function DocListPanel({
     };
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
+  };
+
+  /** 收起态点击入口 → 展开侧栏(与 App.tsx 的切换逻辑同源) */
+  const expandSidebar = (): void => {
+    localStorage.setItem("velora-sidebar-collapsed", "0");
+    document.documentElement.style.setProperty(
+      "--sidebar-w",
+      `${Number(localStorage.getItem("velora-sidebar-w")) || 238}px`,
+    );
+    setCollapsed(false);
+    window.dispatchEvent(new Event("velora:sidebar-collapse"));
   };
 
   const newDoc = async (): Promise<void> => {
@@ -271,6 +276,7 @@ export function DocListPanel({
     const isActive = activeFolder === f.id;
     const isOver = dragOver === f.id;
     const kids = childrenOf.get(f.id) ?? [];
+    const docs = mine.filter((d) => d.folderId === f.id);
     /** 递归文档数(含子目录) */
     const count = (id: number): number => {
       let n = mine.filter((d) => d.folderId === id).length;
@@ -298,29 +304,23 @@ export function DocListPanel({
             type="button"
             className="w-side-caret"
             title={isOpen ? "收起" : "展开"}
-            onClick={() => setExpanded((s) => {
-              const n = new Set(s);
-              if (n.has(f.id)) n.delete(f.id); else n.add(f.id);
-              return n;
-            })}
+            aria-label={`${isOpen ? "收起" : "展开"}${f.name}`}
+            aria-expanded={isOpen}
+            aria-controls={`folder-children-${f.id}`}
+            onClick={() => toggleFolder(f.id)}
           >
-            {kids.length > 0 ? <ChevronIcon expanded={isOpen} /> : null}
+            <ChevronIcon expanded={isOpen} />
           </button>
-          <span className="w-side-fico" title={f.name}><FolderIcon open={isOpen} /></span>
           <button
             type="button"
             className="w-side-folder-name"
             title={f.name}
-            onClick={() => {
-              if (isActive) {
-                setActiveFolder(null);
-              } else {
-                setActiveFolder(f.id);
-                setExpanded((sp) => new Set(sp).add(f.id)); // 过滤的同时展开,子目录可见
-              }
-            }}
+            aria-expanded={isOpen}
+            aria-controls={`folder-children-${f.id}`}
+            onClick={() => toggleFolder(f.id)}
           >
-            {f.name}
+            <span className="w-side-fico"><FolderIcon open={isOpen} /></span>
+            <span className="w-side-folder-label">{f.name}</span>
           </button>
           <span className="w-side-folder-cnt">{count(f.id)}</span>
           <button
@@ -359,50 +359,118 @@ export function DocListPanel({
           ) : null}
         </div>
         {isOpen ? (
-          <div className="w-side-children">
-            {mine
-              .filter((d) => d.folderId === f.id)
-              .map((d) => docRow(d))}
+          <div
+            id={`folder-children-${f.id}`}
+            className="w-side-children"
+            style={{ "--tree-guide-left": `${12 + depth * 16}px` } as React.CSSProperties}
+          >
             {kids.map((c) => folderRow(c, depth + 1))}
+            {docs.map((d) => docRow(d, undefined, depth + 1))}
+            {kids.length === 0 && docs.length === 0 ? (
+              <div className="w-side-empty" style={{ paddingLeft: 21 + (depth + 1) * 16 }}>此目录为空</div>
+            ) : null}
           </div>
         ) : null}
       </div>
     );
   };
 
-  /** 文档行(mac 文档图标 + 标题 + hover 星标);缩进随所属目录深度 */
-  const docRow = (d: DocSummary, meta?: string): React.ReactNode => (
-    <a
-      key={d.id}
-      className={`w-side-doc ${activeDocId === d.id ? "active" : ""}`}
-      title={d.title}
-      href={`#/doc/${d.id}/read`}
-      style={{ paddingLeft: 20 + depthOfDoc(d) * 16 }}
-      draggable={tab === "mine"}
-      onDragStart={(e) => {
-        if (tab !== "mine") return;
-        e.dataTransfer.setData("text/velora", `doc:${d.id}`);
-      }}
-      onClick={(ev) => {
-        ev.preventDefault();
-        navigate(`/doc/${d.id}/read`);
-      }}
-    >
-      <span className="t"><FileIcon />{d.title}</span>
-      <span className="m">{meta ?? ROLE_LABEL[d.role] ?? d.role}</span>
-      <button
-        type="button"
-        className={`w-side-doc-star ${d.starred ? "on" : ""}`}
-        title={d.starred ? "取消收藏" : "收藏"}
+  const doDelete = (d: DocSummary): void => {
+    setDocMenu(null);
+    if (!window.confirm(`删除文档「${d.title}」?云端移入回收语义(软删除),确认后列表即时消失。`)) return;
+    void api
+      .request(`/api/docs/${d.id}`, { method: "DELETE" })
+      .then(() => {
+        if (activeDocId === d.id) navigate("/docs");
+        reload();
+      })
+      .catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
+  };
+
+  const doRename = (d: DocSummary): void => {
+    setDocMenu(null);
+    const title = window.prompt("新标题", d.title);
+    if (!title?.trim() || title.trim() === d.title) return;
+    void api
+      .renameDoc(d.id, title.trim())
+      .then(() => reload())
+      .catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
+  };
+
+  const doMove = (d: DocSummary, folderId: number | null): void => {
+    setDocMenu(null);
+    void api
+      .moveDoc(d.id, folderId)
+      .then(() => reload())
+      .catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
+  };
+
+  const docRow = (d: DocSummary, meta?: string, depth = 0): React.ReactNode => (
+    <div key={d.id} className={`w-side-doc-wrap ${activeDocId === d.id ? "active" : ""}`} style={{ paddingLeft: depth * 16 }}>
+      <a
+        className="w-side-doc"
+        title={d.title}
+        href={`#/doc/${d.id}/read`}
+        draggable={tab === "mine"}
+        onDragStart={(e) => {
+          if (tab !== "mine") return;
+          e.dataTransfer.setData("text/velora", `doc:${d.id}`);
+        }}
         onClick={(ev) => {
           ev.preventDefault();
-          ev.stopPropagation();
-          toggleStar(d);
+          navigate(`/doc/${d.id}/read`);
         }}
       >
-        <StarIcon filled={d.starred} />
-      </button>
-    </a>
+        <span className="t"><FileIcon />{d.title}</span>
+        <span className="m">{meta ?? ROLE_LABEL[d.role] ?? d.role}</span>
+        <span className="w-side-doc-ops">
+          <button
+            type="button"
+            className={`w-side-doc-star ${d.starred ? "on" : ""}`}
+            title={d.starred ? "取消收藏" : "收藏"}
+            onClick={(ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              toggleStar(d);
+            }}
+          >
+            <StarIcon filled={d.starred} />
+          </button>
+          <button
+            type="button"
+            className="w-side-doc-more"
+            title="重命名 / 移动 / 导出 / 删除"
+            onClick={(ev) => {
+              ev.preventDefault();
+              ev.stopPropagation();
+              setDocMenu(docMenu?.id === d.id ? null : { id: d.id, move: false });
+            }}
+          >
+            ⋯
+          </button>
+        </span>
+      </a>
+      {docMenu?.id === d.id ? (
+        <div className="w-side-doc-pop" onMouseLeave={() => setDocMenu(null)}>
+          <button type="button" onClick={() => doRename(d)}>✎ 重命名</button>
+          <button type="button" onClick={() => setDocMenu({ id: d.id, move: !docMenu.move })}>
+            📁 移动到{docMenu.move ? " ▴" : " ▸"}
+          </button>
+          {docMenu.move ? (
+            <div className="w-move-sub">
+              <button type="button" onClick={() => doMove(d, null)}>根目录</button>
+              {folders.map((f) => (
+                <button key={f.id} type="button" onClick={() => doMove(d, f.id)}>
+                  {"　".repeat(depthOf(folders, f.id))}{f.name}
+                </button>
+              ))}
+            </div>
+          ) : null}
+          <a href={api.exportUrl(d.id)} onClick={() => setDocMenu(null)}>⬇ 导出</a>
+          <button type="button" className="danger" onClick={() => doDelete(d)}>🗑 删除</button>
+        </div>
+      ) : null}
+    </div>
   );
 
   const connText = "云端连接失败,显示缓存列表";
@@ -414,14 +482,39 @@ export function DocListPanel({
 
   /** 各 tab 的文档清单与空态 */
   const tabDocs: DocSummary[] = searching
-    ? (tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : folderDocs)
+    ? (tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : mine)
       .filter((d) => d.title.toLowerCase().includes(q) || (d.folderId != null && matchedFolders.has(d.folderId)))
-    : tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : folderDocs;
+    : tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : mine;
   const emptyHint = searching
     ? "没有匹配的文档"
     : tab === "recent" ? "还没有打开过文档" : tab === "starred" ? "暂无收藏——把鼠标放到文档上点 ☆" : tab === "shared" ? "暂无共享文档" : "暂无文档";
 
   const showTree = tab === "mine" && !searching;
+
+  /* ── 收起态:窄图标条(logo + 常用入口;点击展开) ── */
+  if (collapsed) {
+    return (
+      <aside className="w-sidebar w-sidebar-mini">
+        <div className="w-mini-brand" title="Velora"><span className="logo">V</span></div>
+        <div className="w-mini-nav">
+          <button type="button" title="我的文档" onClick={() => { setTab("mine"); expandSidebar(); }}><StackIcon /></button>
+          <button type="button" title="最近打开" onClick={() => { setTab("recent"); expandSidebar(); }}><ClockIcon /></button>
+          <button type="button" title="收藏" onClick={() => { setTab("starred"); expandSidebar(); }}><StarIcon filled={false} /></button>
+          <button type="button" title="与我共享" onClick={() => { setTab("shared"); expandSidebar(); }}><PeopleIcon /></button>
+        </div>
+        <div className="w-mini-actions">
+          <button type="button" title="新建文档" onClick={() => void newDoc()}><span className="plus">＋</span></button>
+          <label className="w-mini-btn" title="导入本地 Markdown">
+            <span>⬆</span>
+            <input type="file" accept=".md,.markdown,.txt" multiple hidden onChange={(e) => { importFiles(e.target.files); e.target.value = ""; }} />
+          </label>
+        </div>
+        <div className="w-mini-bottom">
+          <button type="button" title="展开侧栏" onClick={expandSidebar}><span>»</span></button>
+        </div>
+      </aside>
+    );
+  }
 
   return (
     <aside className="w-sidebar">
@@ -541,7 +634,7 @@ export function DocListPanel({
           {(showTree ? tabDocs.filter((d) => d.folderId == null) : tabDocs).map((d) =>
             docRow(d, tab === "recent" ? relTime(recentAt(d.id)) : undefined),
           )}
-          {tabDocs.length === 0 ? <div className="w-side-empty">{emptyHint}</div> : null}
+          {tabDocs.length === 0 && (!showTree || folders.length === 0) ? <div className="w-side-empty">{emptyHint}</div> : null}
         </div>
       </div>
 
@@ -601,4 +694,15 @@ export function DocListPanel({
       <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
     </aside>
   );
+}
+
+/** 目录深度(移动子菜单缩进用) */
+function depthOf(folders: Folder[], id: number): number {
+  let depth = 0;
+  let cur = folders.find((f) => f.id === id)?.parentId ?? null;
+  while (cur !== null) {
+    depth += 1;
+    cur = folders.find((f) => f.id === cur)?.parentId ?? null;
+  }
+  return depth;
 }

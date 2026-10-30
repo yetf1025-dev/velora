@@ -89,20 +89,20 @@ a:hover { text-decoration: underline; }
 /* ---- 编辑列(块手柄定位基准) ---- */
 .w-editor-col { position: relative; }
 /* 抓手命中区加大(太难点中) */
-/* 块手柄纵向排布(⠿ + ＋,飞书式) */
-.w-editor-col .vl-block-handle { display: flex; flex-direction: column; gap: 2px; }
+/* 块手柄横向排布(⠿ ＋ 同一行),置于正文左侧留白内 */
+.w-editor-col .vl-block-handle { display: flex; flex-direction: row; align-items: center; gap: 0; }
 .w-editor-col .vl-block-insert-btn { color: var(--text-3); font-size: 13px; }
 .w-editor-col .vl-block-insert-btn:hover { color: var(--primary); }
 .w-editor-col .vl-block-handle-btn {
-  min-width: 24px; min-height: 30px;
-  padding: 4px 5px; font-size: 15px; line-height: 1;
+  min-width: 22px; min-height: 28px;
+  padding: 4px 3px; font-size: 14px; line-height: 1;
   align-items: center; justify-content: center;
 }
 
 /* ---- 块手柄菜单(每行左侧抓手点开;桌面端同款动作集) ---- */
 .w-block-menu {
   position: absolute;
-  top: 28px; left: -8px;
+  top: 30px; left: 0;
   z-index: 40; min-width: 190px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -279,9 +279,10 @@ a:hover { text-decoration: underline; }
 .w-side-fico { flex: none; display: inline-flex; align-items: center; margin-right: 6px; }
 .w-side-folder-name {
   flex: 1; min-width: 0; border: none; background: transparent; cursor: pointer;
+  display: flex; align-items: center;
   padding: 5px 2px 5px 0; text-align: left; font-size: 13px; color: var(--text-2);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.w-side-folder-label { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-side-folder.active .w-side-folder-name { color: var(--primary-hover); font-weight: 600; }
 .w-side-folder:hover .w-side-folder-name { color: var(--text); }
 .w-side-folder-menu {
@@ -302,10 +303,10 @@ a:hover { text-decoration: underline; }
   padding: 5px 9px; border-radius: 6px; font-size: 12.5px; color: var(--text-2);
 }
 .w-side-folder-pop button:hover { background: var(--primary-soft); color: var(--primary); }
-.w-side-children { position: relative; margin-left: 16px; }
+.w-side-children { position: relative; }
 /* 层级引导线:子级容器左缘一条竖线(Finder 式),hover 行时随行加深 */
 .w-side-children::before {
-  content: ""; position: absolute; left: 6px; top: 0; bottom: 3px;
+  content: ""; position: absolute; left: var(--tree-guide-left); top: 0; bottom: 3px;
   width: 1.5px; border-radius: 1px; background: var(--border-strong);
   pointer-events: none;
 }
@@ -597,7 +598,7 @@ a.w-card:hover { text-decoration: none; }
 /* ---- 正文容器:排版交给 .velora-editor(editor.css) ---- */
 .w-article {
   background: var(--surface); border: 1px solid var(--border);
-  border-radius: var(--radius); padding: 36px 44px; min-height: 480px;
+  border-radius: var(--radius); padding: 36px 56px; min-height: 480px;
   box-shadow: var(--shadow-sm);
 }
 .w-article .ProseMirror { outline: none; min-height: 420px; }
@@ -1042,4 +1043,68 @@ a.w-card:hover { text-decoration: none; }
   color: var(--text-3); font-size: 0.85em; font-weight: 400;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw;
   user-select: none;
+}
+
+/* ---- 侧栏收起:窄图标条 ---- */
+.w-sidebar-mini { align-items: center; padding: 10px 0 10px; gap: 8px; }
+.w-sidebar-mini .w-mini-brand {
+  display: flex; align-items: center; justify-content: center;
+}
+.w-sidebar-mini .logo {
+  width: 26px; height: 26px; border-radius: 7px;
+  background: linear-gradient(135deg, var(--primary), #8b5cf6);
+  color: #fff; font-size: 13px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center;
+  box-shadow: 0 2px 6px rgba(79, 70, 229, 0.35);
+}
+.w-mini-nav, .w-mini-actions, .w-mini-bottom {
+  display: flex; flex-direction: column; gap: 4px; align-items: center;
+}
+.w-mini-nav button, .w-mini-actions button, .w-mini-bottom button, .w-mini-btn {
+  width: 34px; height: 34px; border: none; border-radius: 8px;
+  background: transparent; color: var(--text-2); cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 14px; padding: 0;
+}
+.w-mini-nav button:hover, .w-mini-actions button:hover, .w-mini-bottom button:hover, .w-mini-btn:hover {
+  background: var(--primary-soft); color: var(--primary);
+}
+.w-mini-actions { border-top: 1px solid var(--border); padding-top: 8px; width: 100%; }
+.w-mini-bottom { margin-top: auto; }
+.w-mini-actions .plus { font-size: 17px; line-height: 1; }
+.w-mini-btn { position: relative; }
+
+/* ---- 文档行:操作组(收藏 + 更多) ---- */
+.w-side-doc-wrap { position: relative; min-width: 0; }
+.w-side-doc-wrap .w-side-doc { padding-left: 21px !important; }
+.w-side-doc-ops {
+  display: none; align-items: center; gap: 0; flex: none; margin-left: auto;
+}
+.w-side-doc-wrap:hover .w-side-doc-ops { display: inline-flex; }
+.w-side-doc-star, .w-side-doc-more {
+  border: none; background: transparent; cursor: pointer;
+  width: 22px; height: 22px; border-radius: 5px;
+  display: inline-flex; align-items: center; justify-content: center;
+  color: var(--text-3); font-size: 13px; padding: 0;
+}
+.w-side-doc-star:hover, .w-side-doc-more:hover { background: var(--primary-soft); color: var(--primary); }
+.w-side-doc-star.on { color: #f59e0b; }
+.w-side-doc-pop {
+  position: absolute; left: calc(100% + 6px); top: 0; z-index: 40;
+  min-width: 168px; background: var(--surface);
+  border: 1px solid var(--border); border-radius: 10px;
+  box-shadow: var(--vl-shadow); padding: 5px;
+  display: flex; flex-direction: column;
+}
+.w-side-doc-pop button, .w-side-doc-pop a {
+  border: none; background: transparent; text-align: left; text-decoration: none;
+  padding: 7px 10px; font-size: 13px; border-radius: 6px;
+  cursor: pointer; color: var(--text); display: block; width: 100%;
+}
+.w-side-doc-pop button:hover, .w-side-doc-pop a:hover { background: var(--primary-soft); color: var(--primary); }
+.w-side-doc-pop .danger { color: var(--danger) !important; }
+.w-side-doc-pop .danger:hover { background: #fee2e2 !important; }
+.w-move-sub {
+  border-top: 1px dashed var(--border); margin-top: 3px; padding-top: 3px;
+  max-height: 180px; overflow-y: auto;
 }

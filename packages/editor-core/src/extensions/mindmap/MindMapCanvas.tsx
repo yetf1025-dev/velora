@@ -516,17 +516,24 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
     }
   };
 
-  // Esc:正在改节点文字时交给 smm,否则关闭
+  // Esc 分层:编辑节点文字 → 结束编辑(保留已输入内容);再按 → 关面板/关整层。
+  // smm 原生编辑框不支持 Esc 结束(只有 Enter/Tab/点空白),这里补上。
   useEffect(() => {
-    if (preview || !props.onClose) return;
+    if (preview) return;
     const onKey = (e: KeyboardEvent): void => {
       if (e.key !== "Escape") return;
+      const mm = mmRef.current;
+      if (mm?.renderer.textEdit.isShowTextEdit()) {
+        e.stopPropagation();
+        mm.renderer.textEdit.hideEditTextBox();
+        return;
+      }
+      if (!props.onClose) return;
       if (panel) return setPanel(null);
-      if (mmRef.current?.renderer.textEdit.isShowTextEdit()) return;
       propsRef.current.onClose?.();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
   }, [preview, props.onClose, panel]);
 
   if (preview) {

@@ -172,35 +172,32 @@
   position: fixed;
   inset: 0;
   z-index: 100; /* 最高层:盖住 BubbleMenu/命令面板/对话框 */
-  display: flex;
-  align-items: center;
-  justify-content: center;
   background: rgba(0, 0, 0, 0.7);
   padding: 48px;
   cursor: zoom-out;
 }
 
+/* 放大 overlay:滚动容器(满区)+ 内层 stage(承载 transform) */
 .vl-svg-overlay-content {
-  max-width: 90vw;
-  max-height: 85vh;
+  position: absolute;
+  inset: 0;
   overflow: auto;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  align-items: flex-start;
+  justify-content: flex-start;
   cursor: default;
-  transition: transform 80ms ease;
 }
 
-.vl-svg-overlay-content svg {
+.vl-svg-overlay-stage {
+  margin: 0 auto; /* 水平居中;垂直顶对齐(溢出只朝下,滚动可达) */
+  flex: none;
+  transform-origin: top center;
+}
+
+.vl-svg-overlay-stage svg {
+  display: block;
   min-width: min-content;
   min-height: min-content;
-}
-
-.vl-svg-overlay-content svg {
-  max-width: 100%;
-  max-height: 85vh;
-  width: auto;
-  height: auto;
   background: var(--vl-bg);
   border-radius: var(--vl-radius-lg);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
@@ -223,6 +220,58 @@
 
 .vl-svg-overlay-close:hover {
   background: rgba(255, 255, 255, 0.3);
+}
+
+/* 放大 overlay 的缩放控制条(Web/桌面共用,受控版 SvgZoomOverlay) */
+.vl-zoom-controls {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 101;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+}
+
+.vl-zoom-controls button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #fff;
+  cursor: pointer;
+}
+
+.vl-zoom-controls button:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.vl-zoom-percent {
+  min-width: 42px;
+  text-align: center;
+  font-size: 11px;
+  font-family: var(--vl-font-mono, ui-monospace, monospace);
+  color: #fff;
+}
+
+.vl-zoom-hint {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 101;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  pointer-events: none;
 }
 
 /* 放大按钮(复用 code 按钮位置样式) */

@@ -331,6 +331,8 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
   // ── 快捷键(smm keyCommand:鼠标在画布内才响应;文本编辑时 save/restore 自动让位)──
   // 与内置并存的键:⌘M/⇧⌘M/⌘0/⌘=/⌘-/⇧⌘Z/Spacebar。
   // Enter(插同级)/Tab(插子级)/Del//(单节点折叠)/⌘Z/⌘Y/F2/方向键 是 smm 内置,不重注册避免双触发。
+  // Shift+Tab 内置是「插入父节点」——选中节点与父节点间凭空插一个新节点,极易误触且不可预期,
+  // 改绑为展开/折叠选中节点(与工具箱按钮一致);原行为如需可用 Ctrl+g 之外自行重绑。
   useEffect(() => {
     const mm = mmRef.current;
     if (!ready || !mm || preview) return;
@@ -340,6 +342,14 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
       const n = mm.renderer.activeNodeList[0];
       if (n) void mm.renderer.textEdit.show({ node: n });
     };
+    const toggleActiveExpand = (): void => {
+      for (const n of mm.renderer.activeNodeList) {
+        if (!n.isRoot && (n.nodeData.children?.length ?? 0) > 0) toggleNodeExpand(n);
+      }
+    };
+    // 顶掉内置「插入父节点」:不传 fn 的 removeShortcut 会清空该键的全部处理器
+    mm.keyCommand.removeShortcut("Shift+Tab");
+    mm.keyCommand.addShortcut("Shift+Tab", toggleActiveExpand);
     const defs: [string, () => void][] = [
       ["Control+m", collapseAll],
       ["Control+Shift+m", expandAll],
@@ -359,10 +369,11 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
       return [key, wrapped];
     });
     return () => {
-      // 必须传 fn:不传会把同 key 的 smm 内置处理函数一并删掉
+      // 必须传 fn:不传会把同 key 的 smm 内置处理函数一并删掉(Shift+Tab 本就是有意顶掉的,恢复交给实例销毁)
       for (const [key, fn] of bound) mm.keyCommand.removeShortcut(key, fn);
+      mm.keyCommand.removeShortcut("Shift+Tab", toggleActiveExpand);
     };
-  }, [ready, preview, collapseAll, expandAll]);
+  }, [ready, preview, collapseAll, expandAll, toggleNodeExpand]);
 
   // 侧栏点卡 → 居中并选中该节点
   useEffect(() => {
@@ -549,7 +560,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
         <button
           type="button"
           className="vl-mm-toolbox-btn"
-          title="展开/折叠 (Shift+Tab)"
+          title="展开/折叠 (/)"
           onClick={() => toggleNodeExpand(toolboxTarget)}
         >
           {toolboxTarget.getData("expand") === false ? "⊕" : "⊖"}

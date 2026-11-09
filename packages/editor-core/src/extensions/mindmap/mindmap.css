@@ -243,6 +243,45 @@
   padding: 4px;
 }
 
+/* 快捷键说明面板 */
+.vl-mm-panel.is-help {
+  width: 460px;
+}
+
+.vl-mm-help-title {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.vl-mm-help-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+.vl-mm-help-table td {
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--vl-border, #eef1f6);
+  vertical-align: top;
+}
+
+.vl-mm-help-table td:first-child {
+  width: 40%;
+  color: var(--vl-text, #222);
+  white-space: nowrap;
+}
+
+.vl-mm-help-table td:last-child {
+  color: var(--vl-text-muted, #666);
+}
+
+.vl-mm-help-note {
+  margin-top: 8px;
+  color: var(--vl-text-faint, #999);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
 .vl-mm-menu-item {
   display: block;
   width: 100%;

@@ -103,7 +103,11 @@ export interface MindMapCanvasProps {
   apiRef?: { current: { currentDoc(): unknown; commitUids(): void } | null };
 }
 
-type Panel = null | "note" | "link" | "marker" | "export";
+type Panel = null | "note" | "link" | "marker" | "export" | "help";
+
+/** 平台判定:快捷键标注 Mac 用 ⌘/⇧,Win/Linux 用 Ctrl/Shift */
+const IS_MAC = typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
+const SC = (mac: string, win: string): string => (IS_MAC ? mac : win);
 
 function Btn({ title, onClick, disabled, children, on }: {
   title: string; onClick: () => void; disabled?: boolean; children: React.ReactNode; on?: boolean;
@@ -571,7 +575,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
         <button
           type="button"
           className="vl-mm-toolbox-btn"
-          title="展开/折叠 (/)"
+          title={`展开/折叠 (${SC("⇧Tab 或 /", "Shift+Tab 或 /")})`}
           onClick={() => toggleNodeExpand(toolboxTarget)}
         >
           {toolboxTarget.getData("expand") === false ? "⊕" : "⊖"}
@@ -590,7 +594,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
           <button
             type="button"
             className="vl-mm-toolbox-btn"
-            title="删除 (Delete)"
+            title="删除 (Del)"
             disabled={toolboxTarget.isRoot}
             onClick={() => exec("REMOVE_NODE", toolboxTarget)}
           >
@@ -606,9 +610,9 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
       <div className="vl-mm-toolbar" onMouseDown={(e) => e.stopPropagation()}>
         {canEdit ? (
           <>
-            <Btn title="插入子主题 (Tab)" disabled={!active.length} onClick={() => exec("INSERT_CHILD_NODE")}>子主题</Btn>
-            <Btn title="插入同级主题 (Enter)" disabled={!active.length || !!single?.isRoot} onClick={() => exec("INSERT_NODE")}>同级</Btn>
-            <Btn title="删除 (Delete)" disabled={!active.length || !!single?.isRoot} onClick={() => exec("REMOVE_NODE")}>删除</Btn>
+            <Btn title={`插入子主题 (${SC("Tab", "Tab")})`} disabled={!active.length} onClick={() => exec("INSERT_CHILD_NODE")}>子主题 (Tab)</Btn>
+            <Btn title={`插入同级主题 (${SC("Enter", "Enter")})`} disabled={!active.length || !!single?.isRoot} onClick={() => exec("INSERT_NODE")}>同级 (Enter)</Btn>
+            <Btn title={`删除 (${SC("Del", "Del")})`} disabled={!active.length || !!single?.isRoot} onClick={() => exec("REMOVE_NODE")}>删除 (Del)</Btn>
             <span className="vl-mm-sep" />
             <Btn title="备注" disabled={!single} on={panel === "note"} onClick={() => openPanel("note")}>备注</Btn>
             <Btn title="链接" disabled={!single} on={panel === "link"} onClick={() => openPanel("link")}>链接</Btn>
@@ -624,16 +628,18 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
                 <option key={l.value} value={l.value}>{l.label}</option>
               ))}
             </select>
-            <Btn title="撤销 (⌘Z)" disabled={!hist.undo} onClick={() => exec("BACK")}>↶</Btn>
-            <Btn title="重做 (⇧⌘Z)" disabled={!hist.redo} onClick={() => exec("FORWARD")}>↷</Btn>
+            <Btn title={`撤销 (${SC("⌘Z", "Ctrl+Z")})`} disabled={!hist.undo} onClick={() => exec("BACK")}>↶</Btn>
+            <Btn title={`重做 (${SC("⇧⌘Z", "Ctrl+Shift+Z")})`} disabled={!hist.redo} onClick={() => exec("FORWARD")}>↷</Btn>
           </>
         ) : (
           <span className="vl-mm-ro">{props.lockedBy ? `${props.lockedBy} 正在编辑,当前只读` : "只读"}</span>
         )}
         <span className="vl-mm-sep" />
-        <Btn title="全部折叠 (⌘M)" disabled={!ready} onClick={collapseAll}>折叠</Btn>
-        <Btn title="全部展开 (⇧⌘M)" disabled={!ready} onClick={expandAll}>展开</Btn>
-        <Btn title="适应画布 (⌘0)" disabled={!ready} onClick={() => mmRef.current?.view.fit()}>适应</Btn>
+        <Btn title={`全部折叠 (${SC("⌘M", "Ctrl+M")})`} disabled={!ready} onClick={collapseAll}>折叠 ({SC("⌘M", "Ctrl+M")})</Btn>
+        <Btn title={`全部展开 (${SC("⇧⌘M", "Ctrl+Shift+M")})`} disabled={!ready} onClick={expandAll}>展开 ({SC("⇧⌘M", "Ctrl+Shift+M")})</Btn>
+        <Btn title={`适应画布 (${SC("⌘0", "Ctrl+0")})`} disabled={!ready} onClick={() => mmRef.current?.view.fit()}>适应 ({SC("⌘0", "Ctrl+0")})</Btn>
+        <Btn title={`放大 (${SC("⌘=", "Ctrl+=")}) / 缩小 (${SC("⌘-", "Ctrl+-")})`} disabled={!ready} onClick={() => mmRef.current?.view.enlarge()}>＋</Btn>
+        <Btn title={`缩小 (${SC("⌘-", "Ctrl+-")})`} disabled={!ready} onClick={() => mmRef.current?.view.narrow()}>－</Btn>
         {props.onNodeComment ? (
           <Btn
             title="评论该节点"
@@ -654,6 +660,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
           <Btn title="导入 .xmind 替换当前导图(可撤销)" onClick={() => fileRef.current?.click()}>导入 XMind</Btn>
         ) : null}
         <Btn title="导出" disabled={!ready} on={panel === "export"} onClick={() => openPanel("export")}>导出 ▾</Btn>
+        <Btn title="快捷键与操作说明" on={panel === "help"} onClick={() => openPanel("help")}>?</Btn>
         {props.extraActions}
         {props.onClose ? (
           <button type="button" className="vl-mm-btn primary" onClick={props.onClose}>完成</button>
@@ -673,7 +680,36 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
 
       {panel ? (
         <div className={`vl-mm-panel is-${panel}`} onMouseDown={(e) => e.stopPropagation()}>
-          {panel === "export" ? (
+          {panel === "help" ? (
+            <div className="vl-mm-help">
+              <div className="vl-mm-help-title">操作与快捷键</div>
+              <table className="vl-mm-help-table">
+                <tbody>
+                  {[
+                    ["选中节点", "单击;多选 " + SC("⌘+点击", "Ctrl+点击")],
+                    ["编辑节点文字", "双击 / " + SC("F2", "F2") + " / 空格;选中后直接打字即编辑"],
+                    ["结束编辑并保存", "Enter / Tab / " + SC("Esc", "Esc") + "(保留已输入)"],
+                    ["插入子主题", SC("Tab", "Tab")],
+                    ["插入同级主题", SC("Enter", "Enter")],
+                    ["删除节点", SC("Del / ⌫", "Del / Backspace")],
+                    ["展开/折叠选中节点", SC("⇧Tab 或 /", "Shift+Tab 或 /")],
+                    ["全部折叠 / 全部展开", SC("⌘M / ⇧⌘M", "Ctrl+M / Ctrl+Shift+M")],
+                    ["撤销 / 重做", SC("⌘Z / ⇧⌘Z", "Ctrl+Z / Ctrl+Shift+Z")],
+                    ["复制 / 剪切 / 粘贴节点", SC("⌘C / ⌘X / ⌘V", "Ctrl+C / Ctrl+X / Ctrl+V")],
+                    ["上移 / 下移节点", SC("⌘↑ / ⌘↓", "Ctrl+↑ / Ctrl+↓")],
+                    ["全选节点", SC("⌘A", "Ctrl+A")],
+                    ["方向键", "在节点间移动(需选中起点)"],
+                    ["放大 / 缩小", SC("⌘= / ⌘-", "Ctrl+= / Ctrl+-")],
+                    ["适应画布 / 根节点居中", SC("⌘0 / ⌘↵", "Ctrl+0 / Ctrl+Enter")],
+                    ["打开 .xmind 文件", "侧栏「⬆ 导入」或拖入窗口"],
+                  ].map(([op, key]) => (
+                    <tr key={op}><td>{op}</td><td>{key}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+              <div className="vl-mm-help-note">提示:悬停节点右上角有快捷工具条(评论/展开折叠/加子题/删除);快捷键在鼠标移入画布后生效,正在输入文字时自动让位。</div>
+            </div>
+          ) : panel === "export" ? (
             <>
               <button type="button" className="vl-mm-menu-item" onClick={() => void doExport("xmind")}>XMind 文件 (.xmind)</button>
               <button type="button" className="vl-mm-menu-item" onClick={() => void doExport("png")}>图片 (.png)</button>

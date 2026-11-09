@@ -177,6 +177,10 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
           mousewheelAction: "move",
           enableShortcutOnlyWhenMouseInSvg: true,
           maxHistoryCount: 200,
+          // 选中节点后直接敲字母/数字/中文即进入编辑(XMind 习惯);首个按键只用于唤起输入框
+          enableAutoEnterTextEditWhenKeydown: !readonly && !preview,
+          // 只读画布双击/F2/打字都不许编辑
+          beforeTextEdit: (): boolean => !(propsRef.current.readonly || propsRef.current.preview),
         });
         mmRef.current = mm;
         const push = (): void => {

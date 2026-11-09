@@ -1,0 +1,395 @@
+/* 思维导图块 + 编辑层(simple-mind-map 宿主) */
+
+.vl-mm {
+  margin: 1em 0;
+  border: 1px solid var(--vl-border);
+  border-radius: var(--vl-radius-lg);
+  background: var(--vl-bg);
+  overflow: hidden;
+  transition: border-color var(--vl-transition);
+}
+
+.vl-mm:hover {
+  border-color: var(--vl-border-strong);
+}
+
+.vl-mm[data-selected] {
+  border-color: var(--vl-accent);
+  box-shadow: 0 0 0 3px var(--vl-accent-soft);
+}
+
+.vl-mm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--vl-border);
+  background: var(--vl-panel);
+  font-family: var(--vl-font-ui);
+  font-size: 12px;
+  color: var(--vl-text-muted);
+  user-select: none;
+}
+
+.vl-mm-cmt-badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: var(--vl-accent-soft);
+  color: var(--vl-accent-text);
+  font-weight: 600;
+}
+
+.vl-mm-title {
+  overflow: hidden;
+  max-width: 50%;
+  color: var(--vl-text);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.vl-mm-count {
+  color: var(--vl-text-faint);
+}
+
+.vl-mm-lock {
+  color: var(--vl-warning);
+}
+
+.vl-mm-grow {
+  flex: 1;
+}
+
+.vl-mm-preview {
+  position: relative;
+  height: 360px;
+  cursor: zoom-in;
+}
+
+.vl-mm-preview .vl-mm-canvas {
+  pointer-events: none;
+}
+
+.vl-mm-error {
+  padding: 10px 12px;
+  font-family: var(--vl-font-ui);
+  font-size: 12px;
+  color: var(--vl-danger);
+}
+
+.vl-mm-error pre {
+  max-height: 160px;
+  margin: 6px 0 0;
+  overflow: auto;
+  font-family: var(--vl-font-mono);
+  color: var(--vl-text-muted);
+  white-space: pre-wrap;
+}
+
+/* ---- 画布 ---- */
+
+.vl-mm-canvas {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.vl-mm-canvas.is-preview {
+  position: absolute;
+  inset: 0;
+}
+
+.vl-mm-msg {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--vl-font-ui);
+  font-size: 13px;
+  color: var(--vl-text-faint);
+}
+
+/* ---- 编辑层(低于 smm 文本框/备注浮层的 3000) ---- */
+
+.vl-mm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  background: var(--vl-bg);
+}
+
+.vl-mm-shell {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--vl-bg);
+}
+
+.vl-mm-shell > .vl-mm-canvas {
+  flex: 1;
+  min-height: 0;
+}
+
+.vl-mm-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--vl-border);
+  background: var(--vl-panel);
+  font-family: var(--vl-font-ui);
+  font-size: 13px;
+}
+
+.vl-mm-btn {
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--vl-radius);
+  background: transparent;
+  color: var(--vl-text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.vl-mm-head .vl-mm-btn {
+  height: 24px;
+  padding: 0 8px;
+  border-color: var(--vl-border-strong);
+  background: var(--vl-bg);
+  font-size: 12px;
+}
+
+.vl-mm-btn:hover:not(:disabled) {
+  background: var(--vl-panel-active);
+  color: var(--vl-accent-text);
+}
+
+.vl-mm-btn.on {
+  background: var(--vl-accent-soft);
+  color: var(--vl-accent-text);
+}
+
+.vl-mm-btn:disabled {
+  color: var(--vl-text-faint);
+  cursor: default;
+}
+
+.vl-mm-btn.primary {
+  background: var(--vl-accent);
+  color: #fff;
+}
+
+.vl-mm-btn.primary:hover:not(:disabled) {
+  background: var(--vl-accent-text);
+  color: #fff;
+}
+
+.vl-mm-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--vl-border-strong);
+}
+
+.vl-mm-select {
+  height: 28px;
+  padding: 0 6px;
+  border: 1px solid var(--vl-border-strong);
+  border-radius: var(--vl-radius);
+  background: var(--vl-bg);
+  color: var(--vl-text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.vl-mm-ro {
+  padding: 0 6px;
+  color: var(--vl-text-muted);
+}
+
+.vl-mm-busy {
+  color: var(--vl-text-muted);
+}
+
+.vl-mm-panel {
+  position: absolute;
+  top: 52px;
+  right: 12px;
+  z-index: 10;
+  width: 320px;
+  max-height: 60vh;
+  padding: 10px;
+  overflow: auto;
+  border: 1px solid var(--vl-border);
+  border-radius: var(--vl-radius-lg);
+  background: var(--vl-bg);
+  box-shadow: var(--vl-shadow);
+  font-family: var(--vl-font-ui);
+  font-size: 13px;
+}
+
+.vl-mm-panel.is-export {
+  width: 200px;
+  padding: 4px;
+}
+
+.vl-mm-menu-item {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: var(--vl-radius);
+  background: transparent;
+  color: var(--vl-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.vl-mm-menu-item:hover {
+  background: var(--vl-panel-active);
+}
+
+.vl-mm-input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--vl-border-strong);
+  border-radius: var(--vl-radius);
+  background: var(--vl-bg);
+  color: var(--vl-text);
+  font: inherit;
+  resize: vertical;
+}
+
+.vl-mm-input:focus {
+  border-color: var(--vl-accent);
+  outline: none;
+}
+
+.vl-mm-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.vl-mm-marker-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+
+.vl-mm-marker-group {
+  width: 44px;
+  color: var(--vl-text-faint);
+  font-size: 12px;
+}
+
+.vl-mm-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--vl-radius);
+  background: transparent;
+  cursor: pointer;
+}
+
+.vl-mm-marker:hover {
+  border-color: var(--vl-border-strong);
+  background: var(--vl-panel);
+}
+
+.vl-mm-marker svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* 独立导图文档:宿主给定高度,画布铺满 */
+.vl-mm-page {
+  display: flex;
+  height: 100%;
+  min-height: 360px;
+  border: 1px solid var(--vl-border, #e3e7ee);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.vl-mm-page.vl-mm-error {
+  display: block;
+  padding: 12px;
+}
+/* 节点评论角标(覆盖层,DOM 绝对定位在画布容器上) */
+.vl-mm-cmt-badge {
+  position: absolute;
+  z-index: 5;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: none;
+  background: var(--vl-accent, #4f6ef7);
+  color: #fff;
+  font-size: 10px;
+  line-height: 16px;
+  text-align: center;
+  cursor: pointer;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+.vl-mm-cmt-badge:hover { filter: brightness(1.1); }
+.vl-mm-cmt-badge.is-mismatch { background: #9aa2ad; }
+
+/* 节点工具箱(悬停/选中节点时出现在其右上角) */
+.vl-mm-toolbox {
+  position: absolute;
+  z-index: 6;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--vl-border, #e3e7ee);
+  border-radius: 8px;
+  background: var(--vl-bg, #fff);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 12%);
+  transform: translateY(-100%);
+  white-space: nowrap;
+}
+
+.vl-mm-toolbox-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vl-text, #222);
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.vl-mm-toolbox-btn:hover:not(:disabled) {
+  background: var(--vl-panel-active, #eef1f6);
+}
+
+.vl-mm-toolbox-btn:disabled {
+  color: var(--vl-text-faint, #aaa);
+  cursor: default;
+}

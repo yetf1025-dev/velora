@@ -184,14 +184,20 @@
   overflow: auto;
   display: flex;
   align-items: flex-start;
-  justify-content: flex-start;
+  justify-content: safe center; /* 内容窄于容器时居中,超宽时退回起点(左侧可滚) */
   cursor: default;
 }
 
 .vl-svg-overlay-stage {
-  margin: 0 auto; /* 水平居中;垂直顶对齐(溢出只朝下,滚动可达) */
+  margin: 0 auto;
   flex: none;
-  transform-origin: top center;
+  align-self: safe center; /* 垂直:视口装得下时居中,放大溢出时顶对齐(顶部滚得到) */
+  transform-origin: center center;
+}
+
+/* safe center 不可用(旧引擎):保持 flex-start,功能完整只是不居中 */
+@supports not (align-self: safe center) {
+  .vl-svg-overlay-stage { align-self: flex-start; }
 }
 
 .vl-svg-overlay-stage svg {

@@ -47,26 +47,48 @@ export function SvgZoomOverlay({ svg, onClose }: { svg: string; onClose: () => v
   const [offset, setOffset] = useState({ x: 0, y: 0 });
   const dragRef = useRef<{ startX: number; startY: number; baseX: number; baseY: number } | null>(null);
   const contentRef = useRef<HTMLDivElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
+
+  /** 读 svg 固有宽高(viewBox 优先;文件型 svg 可能只有 width/height) */
+  const intrinsicSize = useCallback((): { w: number; h: number } | null => {
+    const el = contentRef.current?.querySelector("svg");
+    if (!el) return null;
+    const vb = el.viewBox?.baseVal;
+    const w = vb?.width || parseFloat(el.getAttribute("width") ?? "") || el.getBoundingClientRect().width;
+    const h = vb?.height || parseFloat(el.getAttribute("height") ?? "") || el.getBoundingClientRect().height;
+    if (!w || !h) return null;
+    return { w, h };
+  }, []);
+
+  /** 缩放写进 svg 布局尺寸(见 JSX 注释:布局=视觉,居中/滚动才正确) */
+  const applyScale = useCallback((s: number) => {
+    const el = stageRef.current?.querySelector("svg");
+    const size = intrinsicSize();
+    if (!el || !size) return;
+    el.setAttribute("width", `${Math.round(size.w * s)}px`);
+    el.setAttribute("height", `${Math.round(size.h * s)}px`);
+  }, [intrinsicSize]);
+
+  // scale 变化即重写尺寸(dangerouslySetInnerHTML 重灌后 svg 是新元素,每次都要写)
+  useEffect(() => {
+    applyScale(scale);
+  }, [scale, svg, applyScale]);
 
   /** 适应窗口:按内容与视口比例算缩放(大图可 >100%) */
   const fitToWindow = useCallback(() => {
     const host = contentRef.current;
-    const el = host?.querySelector("svg");
-    if (!el || !host) return;
-    const vb = el.viewBox?.baseVal;
-    const w = vb?.width || el.getBoundingClientRect().width;
-    const h = vb?.height || el.getBoundingClientRect().height;
-    if (!w || !h) return;
+    const size = intrinsicSize();
+    if (!host || !size) return;
     // 固定视觉预算(不能读容器 rect:fit 改 scale 会再挪容器,读到的是竞态值):
     // 宽 = 视口 - 两侧 padding;高 = 视口 - 上方留白(工具条 60)- 下 padding - 提示条 28
     const availW = window.innerWidth - 2 * PADDING - 24;
     const availH = window.innerHeight - PADDING - 60 - 28;
-    const fit = Math.min(availW / w, availH / h);
+    const fit = Math.min(availW / size.w, availH / size.h);
     setScale(Math.min(MAX_SCALE, Math.max(MIN_SCALE, fit)));
     setOffset({ x: 0, y: 0 });
     host.scrollTop = 0;
     host.scrollLeft = 0;
-  }, []);
+  }, [intrinsicSize]);
 
   useEffect(() => {
     setScale(1);
@@ -158,14 +180,16 @@ export function SvgZoomOverlay({ svg, onClose }: { svg: string; onClose: () => v
           dragRef.current = { startX: e.clientX, startY: e.clientY, baseX: offset.x, baseY: offset.y };
         }}
       >
-        {/* transform 放 svg 本体而非滚动容器:容器自身被 scale 时,它在 overlay 里的
-            居中位置与内容视觉尺寸脱节(fit 后内容仍超出视口底部,看起来「展示不全」);
-            容器保持满区(inset padding)overflow:auto,svg 以布局尺寸撑出滚动范围,
-            scale 只缩放 svg 视觉,滚动/拖拽都以布局坐标运作 */}
+        {/* 缩放直接写 svg 的 width/height 布局尺寸(viewBox 等比),不用 transform scale:
+            transform 时布局≠视觉,居中(safe center)与滚动范围都按布局判定,
+            fit 后图偏上/裁底、放大后顶部滚不到都源于此。布局=视觉后:
+            容器装得下 → 居中;装不下 → 顶对齐且上下皆可滚。
+            拖拽平移用视觉 translate(不参与布局,滚动条稳定) */}
         <div
           className="vl-svg-overlay-stage"
-          style={{ transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})` }}
+          style={{ transform: `translate(${offset.x}px, ${offset.y}px)` }}
           dangerouslySetInnerHTML={sizedSvg ? { __html: sizedSvg } : undefined}
+          ref={stageRef}
         />
       </div>
 

@@ -173,7 +173,14 @@ export function SvgZoomOverlay({ svg, onClose }: { svg: string; onClose: () => v
         ref={contentRef}
         className="vl-svg-overlay-content"
         style={{ cursor: scale > 1 ? "grab" : "default" }}
-        onClick={(e) => e.stopPropagation()}
+        onClick={(e) => {
+          // 容器满区(inset:0)盖住整个 overlay:点图(stage 内)拦截;点容器空白处
+          // 放行,让 overlay 根的 onClick(关闭)收到 —— 否则「点背景关闭」失效
+          if ((e.target as HTMLElement).closest(".vl-svg-overlay-stage")) e.stopPropagation();
+        }}
+        onDoubleClick={(e) => {
+          if ((e.target as HTMLElement).closest(".vl-svg-overlay-stage")) e.stopPropagation();
+        }}
         onMouseDown={(e) => {
           if (scale <= 1) return;
           e.preventDefault();

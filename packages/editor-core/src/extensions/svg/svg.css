@@ -213,6 +213,7 @@
   position: fixed;
   top: 20px;
   right: 24px;
+  z-index: 101; /* 满区滚动容器(position:absolute)在 DOM 后序,无此会被它盖住点不到 */
   display: flex;
   align-items: center;
   padding: 8px;

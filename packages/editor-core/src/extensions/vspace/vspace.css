@@ -1,0 +1,10 @@
+/**
+ * Word 转换文档的垂直留白段落(连续 <br> 实体)渲染为空白,不显示字面文本。
+ * 见 VSpace.ts。
+ */
+.velora-editor .vl-vspace {
+  font-size: 0;
+  line-height: 0;
+  overflow: hidden;
+  margin: 0;
+}

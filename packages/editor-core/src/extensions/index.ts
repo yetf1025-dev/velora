@@ -15,9 +15,12 @@ import { FrontmatterNode } from "./frontmatter/FrontmatterNode";
 import { HtmlBlock, HtmlBlockParser } from "./htmlblock/HtmlNode";
 import { IndentedCodeFix } from "./indentedCodeFix/IndentedCodeFix";
 import { MermaidNode } from "./mermaid/MermaidNode";
+import { MindmapNode } from "./mindmap/MindmapNode";
 import { TocNode } from "./toc/TocNode";
 import { SvgBlockParser, SvgNode } from "./svg/SvgNode";
 import { BlockIdPlugin } from "../plugins/blockId";
+import { MarkdownPaste } from "./markdownPaste";
+import { VSpace } from "./vspace/VSpace";
 
 /** 语法高亮代码块(lowlight common 全语言);替换 StarterKit 内置的无高亮版本 */
 const lowlight = createLowlight(common);
@@ -42,13 +45,16 @@ export function veloraBaseExtensions() {
     // renderWrapper 与桌面 VeloraEditor 一致:超宽表格在列内横向滚动
     TableKit.configure({ table: { renderWrapper: true } }),
     MermaidNode,
+    MindmapNode,
     DetailsNode,
     TocNode,
     SvgNode,
     SvgBlockParser,
     HtmlBlock,
     HtmlBlockParser,
+    VSpace,
     IndentedCodeFix,
     Mathematics,
+    MarkdownPaste,
   ];
 }

@@ -12,12 +12,27 @@ export { FrontmatterNode } from "./extensions/frontmatter/FrontmatterNode";
 export { Toc } from "./extensions/toc";
 export { FormattingKeymap } from "./extensions/FormattingKeymap";
 export { SourceMarkers } from "./extensions/sourceMarkers";
+export { MarkdownPaste, markdownPasteKey, hasSemanticHtml, hasMarkdownStructure } from "./extensions/markdownPaste";
 export { MermaidNode } from "./extensions/mermaid/MermaidNode";
+export { MindmapNode } from "./extensions/mindmap/MindmapNode";
+export {
+  MIND_LAYOUTS, defaultMindDoc, parseMindSource, serializeMindDoc, fromEditorData,
+  countNodes, mindDocToHtml, mindDocToOutline, plainText,
+  ensureUids, findMindNode, mindFence, standaloneMindMarkdown, standaloneMindSource,
+} from "./extensions/mindmap/model";
+export type { MindDoc, MindNode, MindData } from "./extensions/mindmap/model";
+export { importXmind, exportXmind, xmindSheetsToMindDoc, mindDocToXmindSheets } from "./extensions/mindmap/xmind";
+export { Mindmap } from "./extensions/mindmap";
+export { MindMapCanvas, loadMindMapEngine, browserSaveFile } from "./extensions/mindmap/MindMapCanvas";
+export { MindmapPage, standaloneMindNode, useIsStandaloneMindmap } from "./extensions/mindmap/MindmapPage";
+export type { MindMapCanvasProps, SaveFileFn } from "./extensions/mindmap/MindMapCanvas";
 export { splitBlocks, matchIndices, diffBlocks } from "./diff";
 export type { DiffRow } from "./diff";
 export { SvgBlockParser, SvgNode } from "./extensions/svg/SvgNode";
 export { SvgCanvasEditor } from "./extensions/svg/SvgCanvasEditor";
+export { SvgZoomOverlay, sizeSvgHtml } from "./extensions/svg/SvgZoomOverlay";
 export { HtmlBlock, HtmlBlockParser } from "./extensions/htmlblock/HtmlNode";
+export { Html } from "./extensions/htmlblock";
 export { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
 export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/blockId";
 export { CloudWsClient } from "./collab/wsClient";

@@ -22,6 +22,8 @@ export type CollabLockState = {
 type CollabLockConfig = {
   /** 需要取锁时回调(桥接层实现为 ws.lock) */
   onLockRequest?: (blockId: string) => void;
+  /** 主动释放锁(长时编辑的块,如思维导图,退出编辑时调用) */
+  onUnlockRequest?: (blockId: string) => void;
   /** 自己的 userId */
   meUserId?: number;
 };
@@ -42,7 +44,7 @@ export const CollabLock = Extension.create<CollabLockConfig>({
   name: "collabLock",
 
   addOptions() {
-    return { onLockRequest: undefined, meUserId: undefined };
+    return { onLockRequest: undefined, onUnlockRequest: undefined, meUserId: undefined };
   },
 
   addCommands() {

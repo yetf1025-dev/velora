@@ -34,19 +34,21 @@
   font-size: 1.5em;
   font-weight: 650;
   line-height: 1.35;
-  margin: 1.3em 0 0.5em;
+  /* 章(Word 转换文档的 ## N …)间留白:分节的呼吸感主要靠这里 */
+  margin: 2.1em 0 0.6em;
+  padding-bottom: 0.18em;
 }
 .velora-editor h3 {
   font-size: 1.25em;
   font-weight: 600;
-  margin: 1.2em 0 0.4em;
+  margin: 1.7em 0 0.45em;
 }
 .velora-editor h4,
 .velora-editor h5,
 .velora-editor h6 {
   font-size: 1.05em;
   font-weight: 600;
-  margin: 1.1em 0 0.4em;
+  margin: 1.35em 0 0.4em;
   color: var(--vl-text);
 }
 .velora-editor h1:first-child,
@@ -172,6 +174,12 @@
 .velora-editor th {
   background: var(--vl-panel);
   font-weight: 600;
+}
+.velora-editor tbody tr:nth-child(even) td {
+  background: color-mix(in srgb, var(--vl-panel) 55%, transparent);
+}
+.velora-editor tbody tr:hover td {
+  background: var(--vl-accent-soft);
 }
 .velora-editor .selectedCell {
   background: var(--vl-accent-soft);

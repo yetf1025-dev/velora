@@ -31,6 +31,8 @@ export type Comment = {
   body: string;
   createdAt: string;
   mismatch: boolean;
+  resolved: boolean;
+  viaAi?: boolean;
   parentId: number | null;
   anchor: { quote: string; prefix: string; suffix: string };
 };
@@ -81,15 +83,15 @@ export class VeloraApi {
     return this.req(`/api/docs/${id}`);
   }
 
-  /** 上传文档(multipart;含引用的本地资产一步上云)。返回云端 id */
+  /** 上传文档(multipart;含引用的本地资产一步上云)。title 为空时服务端取正文首个标题。返回云端 id */
   async uploadDoc(
-    title: string,
+    title: string | null,
     contentMd: string,
     assets: { srcPath: string; bytes: Uint8Array; mime: string }[] = [],
     folderId: number | null = null,
   ): Promise<{ id: number; version: number }> {
     const form = new FormData();
-    form.set("title", title);
+    if (title != null && title.trim() !== "") form.set("title", title);
     form.set("contentMd", contentMd);
     if (folderId != null) form.set("folderId", String(folderId));
     for (const a of assets) {
@@ -121,5 +123,60 @@ export class VeloraApi {
 
   listComments(id: number): Promise<{ comments: Comment[] }> {
     return this.req(`/api/docs/${id}/comments`);
+  }
+
+  /** 创建评论(服务端按认证通道打 AI 标识;顶层须锚定且 anchorHit,回复只须 parentId) */
+  addComment(
+    id: number,
+    body: string,
+    anchor: { quote: string; prefix?: string; suffix?: string } | null,
+    parentId: number | null = null,
+  ): Promise<{ comment: Comment }> {
+    return this.req(`/api/docs/${id}/comments`, {
+      method: "POST",
+      body: JSON.stringify({ body, anchor, parentId }),
+    });
+  }
+
+  /** 标记解决/重新打开(作者本人或文档 editor 及以上) */
+  resolveComment(id: number, commentId: number, resolved: boolean): Promise<{ id: number; resolved: boolean }> {
+    return this.req(`/api/docs/${id}/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ resolved }),
+    });
+  }
+
+  /** 删除评论(连同全部回复;作者本人或文档 editor 及以上) */
+  deleteComment(id: number, commentId: number): Promise<{ ok: boolean }> {
+    return this.req(`/api/docs/${id}/comments/${commentId}`, { method: "DELETE" });
+  }
+
+  /** 重命名(editor 及以上;≤200 字) */
+  renameDoc(id: number, title: string): Promise<{ title: string }> {
+    return this.req(`/api/docs/${id}/title`, {
+      method: "PATCH",
+      body: JSON.stringify({ title }),
+    });
+  }
+
+  /** 转移文档到目录(manager 及以上;folderId=null 移到根) */
+  moveDoc(id: number, folderId: number | null): Promise<{ folderId: number | null }> {
+    return this.req(`/api/docs/${id}/folder`, {
+      method: "PATCH",
+      body: JSON.stringify({ folderId }),
+    });
+  }
+
+  /** 目录树(仅自己的) */
+  listFolders(): Promise<{ folders: { id: number; name: string; parentId: number | null }[] }> {
+    return this.req("/api/folders");
+  }
+
+  /** 建目录(可嵌套) */
+  createFolder(name: string, parentId: number | null = null): Promise<{ id: number; name: string; parentId: number | null }> {
+    return this.req("/api/folders", {
+      method: "POST",
+      body: JSON.stringify({ name, parentId }),
+    });
   }
 }

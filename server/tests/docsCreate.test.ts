@@ -91,3 +91,29 @@ describe("POST /api/docs", () => {
     await db.delete(documents).where(eq(documents.id, body.id));
   });
 });
+
+describe("GET /api/docs kind", () => {
+  it("全文仅一个 mindmap 围栏 → kind=mindmap;混排/普通文档 → doc", async () => {
+    const src = JSON.stringify({ v: 1, layout: "mindMap", root: { data: { text: "中心" }, children: [] } }, null, 2);
+    const bodies = {
+      mind: `\`\`\`\`mindmap\n${src}\n\`\`\`\`\n`,
+      mixed: `\`\`\`mindmap\n${src}\n\`\`\`\n\n段落`,
+      plain: "# 普通\n\n正文",
+    };
+    const ids: Record<string, number> = {};
+    for (const [k, contentMd] of Object.entries(bodies)) {
+      const res = await app.request("/api/docs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Cookie: cookie },
+        body: JSON.stringify({ contentMd, title: k }),
+      });
+      ids[k] = ((await res.json()) as { id: number }).id;
+    }
+    const list = await app.request("/api/docs", { headers: { Cookie: cookie } });
+    const docs = ((await list.json()) as { docs: { id: number; kind: string }[] }).docs;
+    const kindOf = (k: string) => docs.find((d) => d.id === ids[k])?.kind;
+    expect(kindOf("mind")).toBe("mindmap");
+    expect(kindOf("mixed")).toBe("doc");
+    expect(kindOf("plain")).toBe("doc");
+  });
+});

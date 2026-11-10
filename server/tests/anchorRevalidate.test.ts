@@ -110,4 +110,23 @@ describe("锚点失效重匹配", () => {
     expect(got).toContain("commentsInvalidated");
     ws.close();
   });
+
+  it("④ 回复不参与重匹配(quote 空);历史误标在下次重匹配时复位", async () => {
+    // 造一条回复 + 一条被误标 mismatch 的回复(生产 doc33 曾发生:回复无锚必 miss 被误标)
+    const [parent] = await db.select({ id: comments.id }).from(comments).where(eq(comments.userId, uid));
+    const [reply] = await db
+      .insert(comments)
+      .values({ docId, userId: uid, body: "回复", anchorJson: { quote: "", prefix: "", suffix: "" }, parentId: parent.id, mismatch: true });
+    // 触发重匹配:顶层评论锚点文字仍在(无变更),但误标回复应被复位
+    const [d] = await db.select({ version: documents.version }).from(documents).where(eq(documents.id, docId));
+    await app.request(`/api/docs/${docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookie },
+      body: JSON.stringify({ baseVersion: d.version, contentMd: MD_V1 }),
+    });
+    await new Promise((r) => setTimeout(r, 300));
+    const [after] = await db.select().from(comments).where(eq(comments.id, reply.insertId));
+    expect(after.mismatch).toBe(false);
+    await db.delete(comments).where(eq(comments.id, reply.insertId));
+  });
 });

@@ -138,4 +138,42 @@ describe("PUT /api/docs/:id/content 乐观锁提交", () => {
     });
     expect(res.status).toBe(403);
   });
+
+  it("③ 内容与云端一致(没改/改回原样)→ 幂等返回,不涨版本不产生快照", async () => {
+    // 原样提交(head=1)
+    const r1 = await app.request(`/api/docs/${docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookies.owner },
+      body: JSON.stringify({ baseVersion: 1, contentMd: "# v1\n\n初版。" }),
+    });
+    expect(r1.status).toBe(200);
+    const b1 = (await r1.json()) as { version: number };
+    expect(b1.version).toBe(1); // 未 +1
+    // 快照表无新行
+    const revs = await db
+      .select({ version: docRevisions.version })
+      .from(docRevisions)
+      .where(eq(docRevisions.docId, docId));
+    expect(revs.map((r) => r.version)).toEqual([1]);
+
+    // 合并路径即使结果恰与云端一致也保持版本推进(冲突明细语义,见用例①)
+    await app.request(`/api/docs/${docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookies.owner },
+      body: JSON.stringify({ baseVersion: 1, contentMd: "# v2\n\n改过。" }),
+    });
+    const [head] = await db
+      .select({ version: documents.version, contentMd: documents.contentMd })
+      .from(documents)
+      .where(eq(documents.id, docId));
+    const r3 = await app.request(`/api/docs/${docId}/content`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Cookie: cookies.owner },
+      body: JSON.stringify({ baseVersion: 1, contentMd: head.contentMd }),
+    });
+    expect(r3.status).toBe(200);
+    const b3 = (await r3.json()) as { version: number; merged: boolean };
+    expect(b3.merged).toBe(true);
+    expect(b3.version).toBe(head.version + 1);
+  });
 });

@@ -36,6 +36,13 @@
       "when": 1792654693280,
       "tag": "0004_yellow_peter_quill",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "5",
+      "when": 1794283409975,
+      "tag": "0006_majestic_prism",
+      "breakpoints": true
     }
   ]
 }

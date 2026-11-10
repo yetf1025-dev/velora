@@ -146,6 +146,8 @@ export const comments = mysqlTable("comments", {
   /** 文档更新后锚定文字无法命中 → 标记失效(不删除) */
   mismatch: boolean("mismatch").notNull().default(false),
   resolved: boolean("resolved").notNull().default(false),
+  /** 经 MCP(AI)提交的评论:身份仍是 Token 所属用户,但前端显示 AI 徽标 */
+  viaAi: boolean("via_ai").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });
 

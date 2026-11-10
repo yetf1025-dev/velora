@@ -1,0 +1,1 @@
+ALTER TABLE `comments` ADD `via_ai` boolean DEFAULT false NOT NULL;

@@ -6,7 +6,7 @@
  * 节点工具箱:悬停/选中节点右上角浮现(评论角标同款覆盖层定位),就近操作不必够顶部工具栏。
  * 快捷键:smm 内置编辑键之外,补折叠/展开/缩放/重做/Enter 编辑等(注册进 keyCommand,编辑文字时自动让位)。
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { SmmInstance, SmmNode } from "simple-mind-map";
 import { fromEditorData, MIND_LAYOUTS, plainText, type MindDoc, type MindNode } from "./model";
 import { exportXmind, importXmind } from "./xmind";
@@ -103,7 +103,7 @@ export interface MindMapCanvasProps {
   apiRef?: { current: { currentDoc(): unknown; commitUids(): void } | null };
 }
 
-type Panel = null | "note" | "link" | "marker" | "export" | "help";
+type Panel = null | "note" | "link" | "marker" | "export" | "help" | "search";
 
 /** 平台判定:快捷键标注 Mac 用 ⌘/⇧,Win/Linux 用 Ctrl/Shift */
 const IS_MAC = typeof navigator !== "undefined" && /Mac|iP(hone|ad|od)/.test(navigator.platform || navigator.userAgent);
@@ -145,6 +145,21 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
   const [hist, setHist] = useState({ undo: false, redo: false });
   const [layout, setLayout] = useState(doc.layout);
   const [panel, setPanel] = useState<Panel>(null);
+  /** 节点搜索:关键字 + 命中 uid 列表(按先序,不含根) */
+  const [searchText, setSearchText] = useState("");
+  const searchHits = useMemo(() => {
+    const q = searchText.trim().toLowerCase();
+    if (!q) return [] as { uid: string; text: string }[];
+    const out: { uid: string; text: string }[] = [];
+    const walk = (n: SmmNode): void => {
+      const text = plainText(String(n.getData("text") ?? ""));
+      const uid = String(n.getData("uid") ?? "");
+      if (uid && text.toLowerCase().includes(q)) out.push({ uid, text });
+      for (const c of (n.nodeData.children ?? []) as SmmNode[]) walk(c);
+    };
+    if (mmRef.current?.renderer?.root) walk(mmRef.current.renderer.root as SmmNode);
+    return out.slice(0, 100);
+  }, [searchText, ready]);
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -438,6 +453,14 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
     setPanel(p);
   };
 
+  /** 搜索命中项 → 选中并居中 */
+  const gotoHit = (uid: string): void => {
+    const node = mmRef.current?.renderer.findNodeByUid(uid);
+    if (!node) return;
+    node.active();
+    mmRef.current?.renderer.moveNodeToCenter(node);
+  };
+
   const toggleMarker = (id: string): void => {
     const icon = `xmind_${id}`;
     const fam = id.split("-")[0];
@@ -540,6 +563,19 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [preview, props.onClose, panel]);
 
+  // ⌘F / Ctrl+F 打开节点搜索(画布内接管,避免触发浏览器查找)
+  useEffect(() => {
+    if (preview) return;
+    const onFind = (e: KeyboardEvent): void => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "f") return;
+      e.preventDefault();
+      e.stopPropagation();
+      setPanel("search");
+    };
+    window.addEventListener("keydown", onFind, true);
+    return () => window.removeEventListener("keydown", onFind, true);
+  }, [preview]);
+
   if (preview) {
     return (
       <div className="vl-mm-canvas is-preview" ref={setEl}>
@@ -637,6 +673,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
         <span className="vl-mm-sep" />
         <Btn title={`全部折叠 (${SC("⌘M", "Ctrl+M")})`} disabled={!ready} onClick={collapseAll}>折叠 ({SC("⌘M", "Ctrl+M")})</Btn>
         <Btn title={`全部展开 (${SC("⇧⌘M", "Ctrl+Shift+M")})`} disabled={!ready} onClick={expandAll}>展开 ({SC("⇧⌘M", "Ctrl+Shift+M")})</Btn>
+        <Btn title={`查找节点 (${SC("⌘F", "Ctrl+F")})`} disabled={!ready} on={panel === "search"} onClick={() => openPanel("search")}>查找</Btn>
         <Btn title={`适应画布 (${SC("⌘0", "Ctrl+0")})`} disabled={!ready} onClick={() => mmRef.current?.view.fit()}>适应 ({SC("⌘0", "Ctrl+0")})</Btn>
         <Btn title={`放大 (${SC("⌘=", "Ctrl+=")}) / 缩小 (${SC("⌘-", "Ctrl+-")})`} disabled={!ready} onClick={() => mmRef.current?.view.enlarge()}>＋</Btn>
         <Btn title={`缩小 (${SC("⌘-", "Ctrl+-")})`} disabled={!ready} onClick={() => mmRef.current?.view.narrow()}>－</Btn>
@@ -701,6 +738,7 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
                     ["方向键", "在节点间移动(需选中起点)"],
                     ["放大 / 缩小", SC("⌘= / ⌘-", "Ctrl+= / Ctrl+-")],
                     ["适应画布 / 根节点居中", SC("⌘0 / ⌘↵", "Ctrl+0 / Ctrl+Enter")],
+                    ["查找节点", SC("⌘F", "Ctrl+F")],
                     ["打开 .xmind 文件", "侧栏「⬆ 导入」或拖入窗口"],
                   ].map(([op, key]) => (
                     <tr key={op}><td>{op}</td><td>{key}</td></tr>
@@ -709,6 +747,35 @@ export function MindMapCanvas(props: MindMapCanvasProps): React.ReactNode {
               </table>
               <div className="vl-mm-help-note">提示:悬停节点右上角有快捷工具条(评论/展开折叠/加子题/删除);快捷键在鼠标移入画布后生效,正在输入文字时自动让位。</div>
             </div>
+          ) : panel === "search" ? (
+            <>
+              <input
+                className="vl-mm-input"
+                autoFocus
+                placeholder="搜索节点文字…"
+                value={searchText}
+                onChange={(e) => setSearchText(e.target.value)}
+              />
+              <div className="vl-mm-search-hits">
+                {searchText.trim() === "" ? (
+                  <div className="vl-mm-search-empty">输入关键字查找节点</div>
+                ) : searchHits.length === 0 ? (
+                  <div className="vl-mm-search-empty">没有匹配的节点</div>
+                ) : (
+                  searchHits.map((h) => (
+                    <button
+                      key={h.uid}
+                      type="button"
+                      className="vl-mm-search-hit"
+                      title={h.text}
+                      onClick={() => gotoHit(h.uid)}
+                    >
+                      {h.text}
+                    </button>
+                  ))
+                )}
+              </div>
+            </>
           ) : panel === "export" ? (
             <>
               <button type="button" className="vl-mm-menu-item" onClick={() => void doExport("xmind")}>XMind 文件 (.xmind)</button>

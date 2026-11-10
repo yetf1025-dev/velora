@@ -1,0 +1,99 @@
+/* 图片尺寸调整样式 */
+.image-resizable-wrapper {
+  display: inline-block;
+  position: relative;
+  margin: 0.5em 0;
+}
+
+.image-container {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+}
+
+.image-container img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--vl-radius);
+  transition: box-shadow 0.2s ease;
+}
+
+.image-container.selected img {
+  box-shadow: 0 0 0 2px var(--vl-accent);
+}
+
+.image-container.resizing img {
+  user-select: none;
+  pointer-events: none;
+}
+
+/* 调整手柄 */
+.resize-handle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  background: var(--vl-accent);
+  border: 2px solid white;
+  border-radius: 50%;
+  cursor: nwse-resize;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 10;
+}
+
+.image-container.selected .resize-handle {
+  opacity: 1;
+}
+
+.resize-handle.resize-se {
+  bottom: -6px;
+  right: -6px;
+}
+
+.resize-handle.resize-sw {
+  bottom: -6px;
+  left: -6px;
+  cursor: nesw-resize;
+}
+
+.resize-handle:hover {
+  transform: scale(1.2);
+}
+
+/* 图片工具栏 */
+.image-toolbar {
+  position: absolute;
+  bottom: -32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--vl-overlay);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--vl-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  z-index: 10;
+}
+
+.image-container.selected .image-toolbar {
+  opacity: 1;
+}
+
+.image-btn {
+  border: none;
+  background: transparent;
+  color: var(--vl-text);
+  font-size: 11px;
+  padding: 2px 4px;
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.image-btn:hover {
+  background: var(--vl-accent-soft);
+  color: var(--vl-accent);
+}

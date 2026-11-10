@@ -360,6 +360,43 @@ export function DocPage({
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleConflictRef = useRef<(cur: { version: number; contentMd: string }) => void>(() => {});
 
+  /** 保存阅读位置(防抖 1s)。
+   *  必须放在 early return 之前:React 要求每次渲染 hook 数量一致,
+   *  放在 `if (!doc) return` 之后会让首次渲染少一个 hook → error #310 白屏。
+   *  用 scroll 捕获阶段挂在 document 上:.w-doc-scroll 在文档加载前还不存在,
+   *  直接给元素挂监听会挂空。 */
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onScroll = (e: Event): void => {
+      const t = e.target;
+      const el = t instanceof Element ? t.closest(".w-doc-scroll") : null;
+      if (!el) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        localStorage.setItem(`doc-${docId}-scroll`, String((el as HTMLElement).scrollTop));
+      }, 1000);
+    };
+    document.addEventListener("scroll", onScroll, true);
+    return () => {
+      document.removeEventListener("scroll", onScroll, true);
+      if (timer) clearTimeout(timer);
+    };
+  }, [docId]);
+
+  /** 恢复上次阅读位置:等文档渲染出 .w-doc-scroll 后再滚(文档未加载时容器不存在)。
+   *  doc 变化触发:切换文档时重新定位。 */
+  useEffect(() => {
+    if (!doc) return;
+    const saved = Number(localStorage.getItem(`doc-${docId}-scroll`) ?? "0");
+    if (!saved) return;
+    // 等一帧让编辑器内容排版完成,否则容器高度还是 0,scrollTop 会被钳成 0
+    const raf = requestAnimationFrame(() => {
+      const el = document.querySelector(".w-doc-scroll") as HTMLElement | null;
+      if (el) el.scrollTop = saved;
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [doc, docId]);
+
   const setW = (w: number): void => {
     setContentW(w);
     document.documentElement.style.setProperty("--content-w", `${w}px`);
@@ -497,15 +534,6 @@ export function DocPage({
   useEffect(() => {
     setDoc(null);
     setTitleDraft("");
-
-    // 恢复阅读位置
-    const savedScroll = localStorage.getItem(`doc-${docId}-scroll`);
-    if (savedScroll) {
-      // 延迟恢复，等待内容渲染完成
-      setTimeout(() => {
-        window.scrollTo({ top: Number(savedScroll), behavior: 'smooth' });
-      }, 100);
-    }
 
     api.getDoc(docId)
       .then((d) => {
@@ -1139,29 +1167,6 @@ export function DocPage({
   const charCount = editor
     ? editor.state.doc.textBetween(0, editor.state.doc.content.size, "").replace(/\s+/g, "").length
     : 0;
-
-  // 保存阅读位置（防抖 1 秒）
-  useEffect(() => {
-    const saveScroll = () => {
-      const scroll = document.querySelector(".w-doc-scroll")?.scrollTop ?? window.scrollY;
-      localStorage.setItem(`doc-${docId}-scroll`, String(scroll));
-    };
-
-    let timer: ReturnType<typeof setTimeout>;
-    const handler = () => {
-      clearTimeout(timer);
-      timer = setTimeout(saveScroll, 1000);
-    };
-
-    const scrollContainer = document.querySelector(".w-doc-scroll");
-    const target = scrollContainer || window;
-    target.addEventListener("scroll", handler as EventListener);
-
-    return () => {
-      target.removeEventListener("scroll", handler as EventListener);
-      clearTimeout(timer);
-    };
-  }, [docId]);
 
   return (
     <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""} ${readingMode.state.focusMode ? "focus-mode" : readingMode.state.enabled ? "reading-mode" : ""}`}>

@@ -1,0 +1,56 @@
+#!/usr/bin/env sh
+. "$(dirname -- "$0")/_/husky.sh"
+
+# 检测关键代码改动是否需要同步更新文档
+
+# 获取本次提交的改动文件
+STAGED_FILES=$(git diff --cached --name-only)
+
+# 规则：自定义节点新增/修改 → 提示更新 CLAUDE.md
+if echo "$STAGED_FILES" | grep -qE '^src/editor/extensions/[^/]+/(.*Node\.ts|.*View\.tsx|index\.ts)$'; then
+  echo "⚠️  检测到自定义节点改动，请确认是否需要更新:"
+  echo "   - CLAUDE.md § 已验证的实现模式（如有新踩坑经验）"
+  echo "   - docs/adr/ （如涉及架构决策）"
+  echo ""
+fi
+
+# 规则：平台层/桥接层改动 → 提示更新架构文档
+if echo "$STAGED_FILES" | grep -qE '^src/platform/|^src-tauri/'; then
+  echo "⚠️  检测到平台层改动，请确认是否需要更新:"
+  echo "   - CLAUDE.md § 架构（按数据流分层）"
+  echo "   - docs/adr/ （如改变三条边界原则）"
+  echo ""
+fi
+
+# 规则：新增命令 → 提示更新 README 和 CLAUDE.md
+if echo "$STAGED_FILES" | grep -qE '^src-tauri/src/lib\.rs$'; then
+  if git diff --cached src-tauri/src/lib.rs | grep -q '^\+.*#\[tauri::command\]'; then
+    echo "⚠️  检测到新增 Tauri 命令，请确认是否需要更新:"
+    echo "   - CLAUDE.md § Rust 侧命令"
+    echo "   - src-tauri/capabilities/default.json （权限声明）"
+    echo ""
+  fi
+fi
+
+# 规则：数据库 schema 变更 → 提示生成迁移文件
+if echo "$STAGED_FILES" | grep -qE '^server/src/schema\.ts$'; then
+  if ! echo "$STAGED_FILES" | grep -qE '^server/drizzle/.*\.sql$'; then
+    echo "❌ 检测到 schema.ts 变更但未找到迁移文件，请运行:"
+    echo "   cd server && pnpm drizzle-kit generate"
+    echo ""
+    exit 1
+  fi
+fi
+
+# 规则：ADR 文件必须包含状态和日期
+if echo "$STAGED_FILES" | grep -qE '^docs/adr/.*\.md$'; then
+  for adr in $(echo "$STAGED_FILES" | grep '^docs/adr/'); do
+    if ! grep -q '- 状态:' "$adr" || ! grep -q '- 日期:' "$adr"; then
+      echo "❌ ADR 文档格式不完整: $adr"
+      echo "   必须包含 '- 状态:' 和 '- 日期:' 字段"
+      exit 1
+    fi
+  done
+fi
+
+exit 0

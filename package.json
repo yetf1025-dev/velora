@@ -4,9 +4,11 @@
   "version": "0.2.0",
   "type": "module",
   "scripts": {
+    "create-node": "tsx scripts/create-node.ts",
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",
+    "test:perf": "vitest run tests/perf",
     "preview": "vite preview",
     "tauri": "tauri"
   },

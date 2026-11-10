@@ -100,7 +100,7 @@ fn read_file_binary(path: String) -> Result<Vec<u8>, String> {
 // 原子写:同目录临时文件 + fsync + rename。
 // 崩溃时要么旧文件完整、要么新文件完整,不会半写损坏。
 // 同目录保证 rename 是原子操作(跨文件系统 rename 会降级为复制+删除)。
-fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
+fn atomic_write(path: &Path, content: &[u8]) -> Result<(), String> {
     use std::io::Write;
     let dir = path
         .parent()
@@ -116,7 +116,7 @@ fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
     // 1. 写临时文件
     let mut file = std::fs::File::create(&tmp_path)
         .map_err(|e| format!("创建临时文件失败 {tmp_path:?}: {e}"))?;
-    file.write_all(content.as_bytes())
+    file.write_all(content)
         .map_err(|e| format!("写入临时文件失败: {e}"))?;
     // 2. fsync 持久化(崩溃后数据仍在磁盘)
     file.sync_all()
@@ -132,7 +132,7 @@ fn atomic_write(path: &Path, content: &str) -> Result<(), String> {
 
 #[tauri::command]
 fn write_file(path: String, content: String) -> Result<(), String> {
-    atomic_write(Path::new(&path), &content)
+    atomic_write(Path::new(&path), content.as_bytes())
 }
 
 /// 写二进制文件(资产下载等;base64 传输避免 JSON 字符串编码损坏) */
@@ -145,7 +145,7 @@ fn write_binary_file(path: String, data_b64: String) -> Result<(), String> {
     if let Some(parent) = Path::new(&path).parent() {
         std::fs::create_dir_all(parent).map_err(|e: std::io::Error| e.to_string())?;
     }
-    std::fs::write(Path::new(&path), &bytes).map_err(|e: std::io::Error| e.to_string())
+    atomic_write(Path::new(&path), &bytes)
 }
 
 // ── 崩溃恢复草稿(未保存文档的会话快照,存 app data 目录) ────────────
@@ -167,7 +167,7 @@ fn recovery_save(app: tauri::AppHandle, content: String) -> Result<(), String> {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("创建恢复目录失败: {e}"))?;
     }
-    atomic_write(&path, &content)
+    atomic_write(&path, content.as_bytes())
 }
 
 #[tauri::command]

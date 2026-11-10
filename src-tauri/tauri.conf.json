@@ -39,6 +39,13 @@
         "ext": ["md", "markdown"],
         "mimeType": "text/markdown",
         "role": "Editor"
+      },
+      {
+        "name": "XMind 思维导图",
+        "ext": ["xmind"],
+        "mimeType": "application/vnd.xmind.workbook",
+        "role": "Editor",
+        "rank": "Alternate"
       }
     ]
   }

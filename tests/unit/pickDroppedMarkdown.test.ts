@@ -17,6 +17,14 @@ describe("pickDroppedMarkdown", () => {
     ).toEqual({ file: "/docs/readme.MARKDOWN", mdCount: 2, total: 4 });
   });
 
+  it("xmind 也可打开", () => {
+    expect(pickDroppedMarkdown(["/a/img.png", "/b/map.XMind"])).toEqual({
+      file: "/b/map.XMind",
+      mdCount: 1,
+      total: 2,
+    });
+  });
+
   it("扩展名大小写不敏感", () => {
     expect(pickDroppedMarkdown(["/a/UPPER.MD"]).file).toBe("/a/UPPER.MD");
   });

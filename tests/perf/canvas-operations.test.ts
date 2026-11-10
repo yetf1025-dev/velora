@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { shapeIntersection } from "../../src/editor/extensions/svg/shapeIntersection";
+import { shapeIntersection } from "../../packages/editor-core/src/extensions/svg/shapeIntersection";
 
 /**
  * 画布操作性能基线测试

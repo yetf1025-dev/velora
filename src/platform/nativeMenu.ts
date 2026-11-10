@@ -9,7 +9,7 @@ import { Menu, MenuItem, PredefinedMenuItem, Submenu } from "@tauri-apps/api/men
 import { openFilePath } from "../editor/editorController";
 import { useRecentStore } from "../settings/recentStore";
 import { newEditorWindow } from "../platform/multiWindow";
-import { getEditor, openFile, openProject, saveFile, exportHtml, switchEditMode } from "../editor/editorController";
+import { getEditor, openFile, openProject, saveFile, exportHtml, importXmindAsBlock, switchEditMode } from "../editor/editorController";
 import { useAppStore } from "../state/appStore";
 import { useUiZoomStore } from "../settings/uiZoom";
 
@@ -116,6 +116,8 @@ export async function setupNativeMenu(): Promise<void> {
       await separator(),
       await item("代码块", () => editor()?.commands.toggleCodeBlock(), "CmdOrCtrl+Alt+C"),
       await item("插入 Mermaid 图", () => editor()?.commands.insertMermaid(), "CmdOrCtrl+Alt+M"),
+      await item("插入思维导图", () => editor()?.chain().focus().insertMindmap().run()),
+      await item("导入 XMind…", () => void importXmindAsBlock()),
       await item("插入折叠块", () => editor()?.commands.insertDetails(), "CmdOrCtrl+Alt+D"),
       await item("插入目录", () => editor()?.commands.insertContent({ type: "toc" })),
     ],

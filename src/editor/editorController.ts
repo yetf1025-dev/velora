@@ -9,10 +9,10 @@ import {
   openMarkdownFile,
   saveMarkdownFile,
   exportTextFile,
-  readTextFile,
+  readDocFile,
 } from "../platform/fileService";
 import {
-  isMarkdownPath,
+  isOpenablePath,
   pickFolder,
   readDirTree,
 } from "../platform/projectService";
@@ -48,7 +48,7 @@ export function registerEditor(editor: Editor | null) {
 /** 系统打开请求入口(双击文件/Finder 打开方式)。
  * 编辑器未就绪(冷启动)时暂存,就绪后自动补开 */
 export function openFromSystem(path: string): void {
-  if (!isMarkdownPath(path)) return;
+  if (!isOpenablePath(path)) return;
   if (editorInstance) {
     void openFilePath(path);
   } else {
@@ -100,7 +100,7 @@ export async function openFile(): Promise<void> {
 
 /** 打开指定路径的文件(Project Explorer 点击 / 拖拽 / 单开);带未保存守卫 */
 export async function openFilePath(path: string): Promise<void> {
-  if (!isMarkdownPath(path)) return;
+  if (!isOpenablePath(path)) return;
   const store = useAppStore.getState();
   if (store.currentFilePath === path) return;
 
@@ -114,7 +114,7 @@ export async function openFilePath(path: string): Promise<void> {
 
   const store2 = useAppStore.getState();
   try {
-    const content = await readTextFile(path);
+    const content = await readDocFile(path);
     await loadFileIntoEditor(path, content);
     void ensureProjectCoversFile(path);
     store2.setNotice(null);
@@ -474,7 +474,7 @@ export async function reloadCurrentFile(): Promise<void> {
   const { currentFilePath } = useAppStore.getState();
   if (!currentFilePath) return;
   try {
-    const content = await readTextFile(currentFilePath);
+    const content = await readDocFile(currentFilePath);
     await loadFileIntoEditor(currentFilePath, content);
   } catch {
     // 文件可能已被删除,保持现状
@@ -512,7 +512,14 @@ export async function saveFile(force = false): Promise<void> {
   if (!force && !useAppStore.getState().dirty) return;
   // 挂起监听重载:吸收本次写盘产生的 fs 回声,避免触发"外部修改"死循环
   notifySelfWriteStart();
-  const savedPath = await saveMarkdownFile(currentFilePath, markdown);
+  let savedPath: string | null;
+  try {
+    savedPath = await saveMarkdownFile(currentFilePath, markdown);
+  } catch (e) {
+    useAppStore.getState().setNotice(`保存失败:${e instanceof Error ? e.message : String(e)}`);
+    void logError(e, `保存 ${currentFilePath ?? "新文档"}`);
+    return;
+  }
   if (savedPath) {
     setCurrentFile(savedPath);
     setDirty(false);
@@ -546,6 +553,24 @@ export function scheduleAutoSave(): void {
       void saveRecoveryDraft(markdown);
     }
   }, autoSaveDelay);
+}
+
+/** 导入 .xmind 为文档内导图块(插在光标处) */
+export async function importXmindAsBlock(): Promise<void> {
+  const editor = editorInstance;
+  if (!editor) return;
+  const { pickXmindFile } = await import("../platform/fileService");
+  const { importXmind, serializeMindDoc } = await import("@velora/editor-core");
+  const { setNotice } = useAppStore.getState();
+  try {
+    const bytes = await pickXmindFile();
+    if (!bytes) return;
+    const doc = await importXmind(bytes);
+    editor.chain().focus().insertMindmap(serializeMindDoc(doc)).run();
+  } catch (e) {
+    void logError(e, "导入 XMind");
+    setNotice(`导入 XMind 失败:${e instanceof Error ? e.message : String(e)}`);
+  }
 }
 
 /** 导出 HTML(Mermaid/SVG 内联渲染) */

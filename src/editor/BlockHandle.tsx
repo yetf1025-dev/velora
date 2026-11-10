@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import { GripVertical, Trash2 } from "lucide-react";
+import { mindDocToOutline, parseMindSource } from "@velora/editor-core";
 import { useAppStore } from "../state/appStore";
 
 interface HandleState {
@@ -163,6 +164,12 @@ export function BlockHandle({
       ];
     }
     // TOC / 折叠块:只给删除类操作,转换无意义
+    if (nodeKind === "mindmap") {
+      const doc = parseMindSource(String(node?.attrs.source ?? ""));
+      return doc
+        ? [{ label: "复制为 Markdown 大纲", run: () => void navigator.clipboard.writeText(mindDocToOutline(doc)) }]
+        : [];
+    }
     if (nodeKind === "toc" || nodeKind === "details") {
       return [];
     }

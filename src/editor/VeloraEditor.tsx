@@ -14,11 +14,21 @@ import { FrontmatterNode } from "@velora/editor-core/extensions/frontmatter/Fron
 import { Toc } from "@velora/editor-core/extensions/toc";
 import { FormattingKeymap } from "@velora/editor-core/extensions/FormattingKeymap";
 import { SourceMarkers } from "@velora/editor-core/extensions/sourceMarkers";
+import { MarkdownPaste } from "@velora/editor-core/extensions/markdownPaste";
+import { VSpace } from "@velora/editor-core/extensions/vspace/VSpace";
 import { Mermaid } from "./extensions/mermaid";
 import { Svg, SvgBlockParser } from "./extensions/svg";
 import { Html, HtmlBlockParser } from "@velora/editor-core/extensions/htmlblock";
 import { IndentedCodeFix } from "@velora/editor-core/extensions/indentedCodeFix/IndentedCodeFix";
-import { BLOCK_ID_FILL_META, CollabLock, CodeBlockHighlight } from "@velora/editor-core";
+import {
+  BLOCK_ID_FILL_META,
+  CollabLock,
+  CodeBlockHighlight,
+  Mindmap,
+  MindmapPage,
+  useIsStandaloneMindmap,
+} from "@velora/editor-core";
+import { exportBinaryFile } from "../platform/fileService";
 import { scheduleLocalPush } from "../platform/cloudSyncBridge";
 import { useCloudStore } from "../state/cloudStore";
 import { BlockHandle } from "./BlockHandle";
@@ -26,10 +36,12 @@ import { SelectionAIToolbar } from "./SelectionAIToolbar";
 import { isProgrammaticUpdate, registerEditor, scheduleAutoSave } from "./editorController";
 import { useAppStore } from "../state/appStore";
 import "@velora/editor-core/editor.css";
+import "@velora/editor-core/extensions/vspace/vspace.css";
 import "@velora/editor-core/extensions/details/details.css";
 import "@velora/editor-core/extensions/aiPreview/aiPreview.css";
 import "@velora/editor-core/extensions/toc/toc.css";
 import "@velora/editor-core/extensions/mermaid/mermaid.css";
+import "@velora/editor-core/extensions/mindmap/mindmap.css";
 import "@velora/editor-core/extensions/svg/svg.css";
 import "@velora/editor-core/extensions/htmlblock/htmlblock.css";
 import "./ai-toolbar.css";
@@ -216,6 +228,11 @@ export function VeloraEditor() {
       // 而不是撑破或被外层裁切
       TableKit.configure({ table: { renderWrapper: true } }),
       Mermaid,
+      Mindmap.configure({
+        saveFile: async (data, name) => {
+          await exportBinaryFile(name, data);
+        },
+      }),
       Details,
       AiPreview,
       AiDelete,
@@ -234,10 +251,18 @@ export function VeloraEditor() {
             requestLockForBlock(blockId);
           })();
         },
+        onUnlockRequest: (blockId) => {
+          void (async () => {
+            const { releaseLockForBlock } = await import("../platform/cloudSyncBridge");
+            releaseLockForBlock(blockId);
+          })();
+        },
       }),
       Mathematics,
       FormattingKeymap,
       SourceMarkers,
+      MarkdownPaste,
+      VSpace,
     ],
     content: WELCOME_MARKDOWN,
     contentType: "markdown",
@@ -328,13 +353,25 @@ export function VeloraEditor() {
     return () => registerEditor(null);
   }, [editor]);
 
+  const mindPage = useIsStandaloneMindmap(editor);
+  const mindTitle = cloudFilePath?.split(/[\\/]/).pop()?.replace(/\.(xmind|md|markdown)$/i, "");
+
   return (
     // min-w-0:flex 链路上任一层缺它,内容都会把面板撑破(横向溢出)
     <div className="h-full min-w-0 overflow-y-auto overflow-x-hidden">
+      {/* 整篇导图:画布铺满,编辑器隐藏但保持挂载(保存/同步仍走编辑器) */}
+      {mindPage && editor && (
+        <div className="box-border h-full p-3">
+          <MindmapPage editor={editor} title={mindTitle} saveFile={async (data, name) => {
+            await exportBinaryFile(name, data);
+          }} />
+        </div>
+      )}
       <div
         ref={columnRef}
         className="relative mx-auto w-full py-12"
         style={{
+          display: mindPage ? "none" : undefined,
           // 上限 = 用户设置 + 两侧 padding;min(100%) 保证两侧面板拖宽、
           // 窗口缩小、滚动条挤占时列宽自动收缩,不产生横向溢出
           maxWidth: "min(calc(var(--vl-editor-width) + var(--vl-editor-padding) * 2), 100%)",
@@ -343,8 +380,8 @@ export function VeloraEditor() {
         }}
       >
         <EditorContent editor={editor} />
-        {editor && <SelectionAIToolbar editor={editor} />}
-        {editor && <BlockHandle editor={editor} containerRef={columnRef} />}
+        {editor && !mindPage && <SelectionAIToolbar editor={editor} />}
+        {editor && !mindPage && <BlockHandle editor={editor} containerRef={columnRef} />}
       </div>
     </div>
   );

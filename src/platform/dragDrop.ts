@@ -5,6 +5,7 @@
  * 业务决策(开哪个文件、未保存守卫)在调用方 editorController/App。
  */
 import { getCurrentWebview } from "@tauri-apps/api/webview";
+import { isOpenablePath } from "./projectService";
 
 /** 监听文件拖入窗口;返回清理函数。
  * onDrop:松手放下时回调文件绝对路径列表;onHover:文件悬停进入/离开 */
@@ -30,9 +31,9 @@ export function onFileDrop(
 }
 
 export interface DropDecision {
-  /** 要打开的 Markdown 文件(取第一个);无可开文件时为 null */
+  /** 要打开的文档(Markdown / XMind,取第一个);无可开文件时为 null */
   file: string | null;
-  /** 拖入的 Markdown 文件数 */
+  /** 拖入的可打开文档数 */
   mdCount: number;
   /** 拖入文件总数 */
   total: number;
@@ -40,6 +41,6 @@ export interface DropDecision {
 
 /** 从拖入的文件里挑要打开的 Markdown(纯函数,便于单测) */
 export function pickDroppedMarkdown(paths: string[]): DropDecision {
-  const md = paths.filter((p) => /\.(md|markdown)$/i.test(p));
+  const md = paths.filter(isOpenablePath);
   return { file: md[0] ?? null, mdCount: md.length, total: paths.length };
 }

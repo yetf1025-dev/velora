@@ -242,6 +242,10 @@ export function requestLockForBlock(blockId: string): void {
   client?.lock(blockId);
 }
 
+export function releaseLockForBlock(blockId: string): void {
+  client?.unlock(blockId);
+}
+
 /** 回滚到云端历史版本(历史对话框调用):
  *  服务端以该版内容新建版本 → 本地采纳(编辑器+磁盘+绑定指纹)。
  *  回滚后其他端经 docUpdated 广播自动对齐。 */
@@ -270,8 +274,8 @@ export async function rollbackCloudVersion(
   }
 }
 
-/** 本地变更 → 2s 防抖推送(VeloraEditor onUpdate 非 programmatic 且已上云时调用) */
-export function scheduleLocalPush(delayMs = 2000): void {
+/** 本地变更 → 停止输入 10s 后推送(太短连续编辑会产生大量云端版本,与 web 端 SAVE_DEBOUNCE_MS 一致) */
+export function scheduleLocalPush(delayMs = 10_000): void {
   if (!client) return;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = setTimeout(() => {

@@ -26,3 +26,12 @@ export async function readDirTree(path: string): Promise<DirEntry[]> {
 export function isMarkdownPath(path: string): boolean {
   return /\.(md|markdown)$/i.test(path);
 }
+
+export function isXmindPath(path: string): boolean {
+  return /\.xmind$/i.test(path);
+}
+
+/** 编辑器能打开的文件:Markdown 或 XMind(整篇导图) */
+export function isOpenablePath(path: string): boolean {
+  return isMarkdownPath(path) || isXmindPath(path);
+}

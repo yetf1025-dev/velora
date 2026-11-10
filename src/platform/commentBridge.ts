@@ -10,6 +10,7 @@ export type CommentItem = {
   body: string;
   anchor: { quote: string; prefix: string; suffix: string };
   mismatch: boolean;
+  viaAi?: boolean;
   createdAt: string;
 };
 

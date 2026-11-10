@@ -26,7 +26,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export type Folder = { id: number; name: string; parentId: number | null };
 export type DocSummary = {
   id: number; title: string; version: number; updatedAt: string; role: string; folderId: number | null;
-  starred: boolean;
+  starred: boolean; kind?: "doc" | "mindmap";
 };
 export type ApiToken = {
   id: number; name: string; prefix: string; createdAt: string; lastUsedAt: string | null;
@@ -53,6 +53,11 @@ export const api = {
     request<{ id: number; version: number; title: number | string }>(`/api/docs`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ contentMd, title, folderId: folderId ?? null }),
+    }),
+  /** multipart 建文档(拖拽导入:正文 + 资产一步上云,part 名 = 引用相对路径) */
+  createDocMultipart: (form: FormData) =>
+    request<{ id: number; version: number; title: number | string }>(`/api/docs`, {
+      method: "POST", body: form,
     }),
   moveDoc: (id: number, folderId: number | null) =>
     request<{ folderId: number | null }>(`/api/docs/${id}/folder`, {
@@ -137,18 +142,27 @@ export const api = {
     request<{
       comments: {
         id: number; userId: number; displayName: string; body: string; createdAt: string;
-        mismatch: boolean; parentId: number | null;
-        anchor: { quote: string; prefix: string; suffix: string };
+        mismatch: boolean; resolved?: boolean; parentId: number | null;
+        anchor: { quote: string; prefix: string; suffix: string } & { kind?: "mind-node"; uid?: string };
       }[];
     }>(`/api/docs/${id}/comments`),
   addComment: (
     id: number,
     body: string,
-    anchor?: { quote: string; prefix: string; suffix: string },
+    anchor?:
+      | { quote: string; prefix: string; suffix: string }
+      | { kind: "mind-node"; uid: string; quote: string },
     parentId?: number,
   ) =>
     request<{ comment: { id: number } }>(`/api/docs/${id}/comments`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ body, anchor, parentId }),
     }),
+  resolveComment: (id: number, commentId: number, resolved: boolean) =>
+    request<{ id: number; resolved: boolean }>(`/api/docs/${id}/comments/${commentId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ resolved }),
+    }),
+  deleteComment: (id: number, commentId: number) =>
+    request<{ deleted: number }>(`/api/docs/${id}/comments/${commentId}`, { method: "DELETE" }),
 };

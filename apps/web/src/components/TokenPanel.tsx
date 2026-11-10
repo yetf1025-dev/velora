@@ -59,7 +59,7 @@ export function TokenPanel({ onClose }: { onClose: () => void }): React.ReactNod
             placeholder="Token 名称,如「Claude」「同步脚本」"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && create()}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && create()}
           />
           <button className="w-btn primary" disabled={busy} onClick={create}>
             {busy ? "创建中…" : "创建 Token"}

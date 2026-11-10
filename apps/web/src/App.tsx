@@ -100,6 +100,26 @@ export function App() {
   if (!probed) return <div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div>;
 
   if (!me) {
+    // 链接分享的匿名读者:拿到链接可阅读(#/doc/:id 不登录可看);其余路由进登录页
+    const guestDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
+    if (guestDocId != null && Number.isInteger(guestDocId)) {
+      return (
+        <div className="w-app">
+          <header className="w-topbar">
+            <div className="w-brand"><span className="logo">V</span> Velora</div>
+            <div className="w-top-right">
+              <span className="w-sync-chip" title="通过分享链接阅读">🔗 链接阅读</span>
+              <button type="button" className="w-btn sm primary" onClick={() => navigate("/docs")}>登录</button>
+            </div>
+          </header>
+          <div className="w-body w-body-guest">
+            <main className="w-main">
+              <DocPage docId={guestDocId} navigate={navigate} meId={0} onSync={setSync} />
+            </main>
+          </div>
+        </div>
+      );
+    }
     return <LoginPage onLogin={(m) => { setMe(m); navigate("/docs"); }} />;
   }
 
@@ -175,6 +195,15 @@ export function App() {
               {shownSync.text}
             </span>
           ) : null}
+          <button
+            type="button"
+            className={`w-top-help${route === "/help" ? " active" : ""}`}
+            title="使用帮助(MCP 接入、快捷键、常见问题)"
+            onClick={() => navigate("/help")}
+          >
+            <span className="mark">?</span>
+            帮助
+          </button>
           <div className="w-avatar-wrap" onMouseLeave={() => setUserOpen(false)}>
             <button
               type="button"
@@ -191,9 +220,6 @@ export function App() {
                 <div className="sep" />
                 <button type="button" onClick={() => { setTokenOpen(true); setUserOpen(false); }}>
                   API Token
-                </button>
-                <button type="button" onClick={() => { setUserOpen(false); navigate("/help"); }}>
-                  帮助
                 </button>
                 <button
                   type="button"

@@ -54,6 +54,19 @@ export function FileIcon({ size = 16 }: { size?: number }): React.ReactNode {
   );
 }
 
+/** 思维导图文档:中心节点 + 三分支 */
+export function MindmapIcon({ size = 16 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M6.2 8C8 8 8.4 3.6 10.4 3.6M6.2 8h4.2M6.2 8c1.8 0 2.2 4.4 4.2 4.4" stroke="#8fb3e0" strokeWidth="1.1" strokeLinecap="round" />
+      <rect x="1.6" y="6.2" width="5" height="3.6" rx="1.2" fill="#e7f0fb" stroke="#5b8fd3" strokeWidth="0.9" />
+      <rect x="10.4" y="2.5" width="4" height="2.2" rx="1" fill="#fdfdfe" stroke="#9db4d4" strokeWidth="0.8" />
+      <rect x="10.4" y="6.9" width="4" height="2.2" rx="1" fill="#fdfdfe" stroke="#9db4d4" strokeWidth="0.8" />
+      <rect x="10.4" y="11.3" width="4" height="2.2" rx="1" fill="#fdfdfe" stroke="#9db4d4" strokeWidth="0.8" />
+    </svg>
+  );
+}
+
 /** 星标:mac 黄星(filled)/ 描边灰星 */
 export function StarIcon({ filled = false, size = 15 }: { filled?: boolean; size?: number }): React.ReactNode {
   return (

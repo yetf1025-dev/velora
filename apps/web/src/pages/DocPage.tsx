@@ -8,23 +8,26 @@
  * - 同步:1.5s 防抖推送;远端更新按版本闸过滤自己回声(同账号双端互通);
  *   本地有未推送修改时不被覆盖,冲突条二选一
  */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
-  FormattingKeymap, SourceMarkers, MermaidNode, BLOCK_ID_FILL_META,
+  FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
+  MindmapPage, useIsStandaloneMindmap,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
-import { CommentHighlights, commentHlKey, findQuoteRange } from "../editor/commentHighlights";
+import { CommentHighlights, commentHlKey, buildDocTextIndex, findQuoteRange } from "../editor/commentHighlights";
+import { relTime } from "../lib/relTime";
 import type { SyncInfo } from "../App";
 import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
+import { SvgWebView } from "../components/SvgWebView";
 import { WebBlockHandle } from "../components/BlockHandle";
 import { TableTools } from "../components/TableTools";
 import { DocToc } from "../components/Toc";
@@ -35,12 +38,15 @@ import "@velora/editor-core/extensions/details/details.css";
 import "@velora/editor-core/extensions/toc/toc.css";
 import "@velora/editor-core/extensions/svg/svg.css";
 import "@velora/editor-core/extensions/htmlblock/htmlblock.css";
+import "@velora/editor-core/extensions/vspace/vspace.css";
+import "@velora/editor-core/extensions/mindmap/mindmap.css";
 import "katex/dist/katex.min.css";
 
 type Doc = Awaited<ReturnType<typeof api.getDoc>>;
 type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number] & { parentId?: number | null };
 
-const SAVE_DEBOUNCE_MS = 1500;
+/** 停止输入后的云端提交防抖:太短会让连续编辑产生大量版本(每次 PUT version+1) */
+const SAVE_DEBOUNCE_MS = 10_000;
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "所有者", manager: "可管理", editor: "可编辑", reader: "可阅读",
@@ -50,6 +56,13 @@ const ROLE_LABEL: Record<string, string> = {
 const MermaidWeb = MermaidNode.extend({
   addNodeView() {
     return ReactNodeViewRenderer(MermaidWebView);
+  },
+});
+
+/** SVG 块 Web 版节点:内联 SVG 渲染 + 双击源码编辑(桌面 SvgView 的去平台版) */
+const SvgWeb = SvgNode.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(SvgWebView);
   },
 });
 
@@ -72,7 +85,7 @@ function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: ()
       editor={editor}
       shouldShow={({ editor: ed, state }) => {
         const { from, to } = state.selection;
-        return ed.isEditable && to > from;
+        return ed.isEditable && ed.isFocused && to > from;
       }}
     >
       <div className="w-bubble" onMouseDown={(e) => e.preventDefault()}>
@@ -95,11 +108,33 @@ function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: ()
   );
 }
 
-/** 评论卡片:与正文引文齐平;回复嵌套渲染,任意层级可继续回复 */
+/** 评论树工具:目标及其全部后代(与服务端删除的 BFS 级联同构) */
+function collectSubtreeIds(list: Comment[], rootId: number): Set<number> {
+  const ids = new Set<number>([rootId]);
+  for (;;) {
+    let grew = false;
+    for (const c of list) {
+      if (c.parentId != null && ids.has(c.parentId) && !ids.has(c.id)) {
+        ids.add(c.id);
+        grew = true;
+      }
+    }
+    if (!grew) break;
+  }
+  return ids;
+}
+function removeSubtree(list: Comment[], rootId: number): Comment[] {
+  const ids = collectSubtreeIds(list, rootId);
+  return list.filter((c) => !ids.has(c.id));
+}
+function countReplies(list: Comment[], rootId: number): number {
+  return collectSubtreeIds(list, rootId).size - 1;
+}
+
+/** 评论卡片:流式排列(按锚点在文档中的位置排序);回复嵌套渲染,任意层级可继续回复 */
 function CommentCard({
   c,
   depth,
-  top,
   childrenMap,
   replyTo,
   replyBody,
@@ -107,56 +142,64 @@ function CommentCard({
   setReplyBody,
   onJump,
   onSend,
-  onHeight,
+  onResolve,
+  onDelete,
 }: {
   c: Comment;
   depth: number;
-  /** 顶层卡片在锚定区的纵向位置(undefined = 流式排列在底部) */
-  top?: number;
   childrenMap: Map<number, Comment[]>;
   replyTo: number | null;
   replyBody: string;
   setReplyTo: (id: number | null) => void;
   setReplyBody: (s: string) => void;
-  onJump: (quote: string) => void;
+  onJump: (anchor: { quote: string; prefix: string; suffix: string } & { kind?: string; uid?: string }) => void;
   onSend: (body: string, parentId: number) => void;
-  onHeight?: (id: number, h: number) => void;
+  onResolve?: (c: Comment, resolved: boolean) => void;
+  onDelete?: (c: Comment) => void;
 }): React.ReactNode {
   const name = (c as Comment & { displayName?: string }).displayName;
   const kids = childrenMap.get(c.id) ?? [];
   const cardRef = useRef<HTMLDivElement | null>(null);
-  // 顶层卡实测高度上报(含嵌套回复):父级据此精确压栈,避免卡片重叠
-  useEffect(() => {
-    if (depth !== 0 || onHeight == null) return;
-    const el = cardRef.current;
-    if (!el) return;
-    const report = (): void => onHeight(c.id, el.offsetHeight);
-    report();
-    const ro = new ResizeObserver(report);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [c.id, depth, onHeight]);
-  const style: React.CSSProperties = depth === 0
-    ? { position: "absolute", top, left: 0, right: 0 }
-    : {};
   return (
     <div
       ref={cardRef}
-      className={`w-cmt-card ${depth > 0 ? "is-reply" : ""} ${c.mismatch ? "mismatch" : ""}`}
-      style={style}
+      className={`w-cmt-card ${depth > 0 ? "is-reply" : ""} ${c.mismatch ? "mismatch" : ""} ${c.resolved ? "is-resolved" : ""}`}
       data-comment-id={c.id}
     >
       <div className="w-cmt-head">
         <span className="avatar">{name?.slice(0, 1) ?? "?"}</span>
         <strong>{name}</strong>
+        {(c as Comment & { viaAi?: boolean }).viaAi ? <span className="w-cmt-ai" title="经 MCP 由 AI 提交">🤖 AI</span> : null}
+        <span className="w-cmt-time" title={new Date(c.createdAt).toLocaleString()}>{relTime(c.createdAt)}</span>
+        {c.resolved ? <span className="resolved-tag">✓ 已解决</span> : null}
+        {depth === 0 && onResolve ? (
+          <button
+            type="button"
+            className={c.resolved ? "w-resolve-btn" : "w-resolve-btn primary"}
+            title={c.resolved ? "重新打开" : "标记解决"}
+            onClick={() => onResolve(c, !c.resolved)}
+          >
+            {c.resolved ? "重新打开" : "✓ 解决"}
+          </button>
+        ) : null}
+        {depth === 0 && onDelete ? (
+          <button
+            type="button"
+            className="w-resolve-btn w-cmt-del"
+            title="删除评论"
+            onClick={() => onDelete(c)}
+          >
+            🗑
+          </button>
+        ) : null}
       </div>
       <div className="body">{c.body}</div>
       {depth === 0 && c.anchor?.quote && !c.mismatch ? (
-        <button type="button" className="w-cmt-quote" title="定位到正文" onClick={() => onJump(c.anchor.quote)}>
+        <button type="button" className="w-cmt-quote" title="定位到正文" onClick={() => onJump(c.anchor)}>
           「{c.anchor.quote.slice(0, 40)}」
         </button>
       ) : null}
-      {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原文字被修改)</div> : null}
+      {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原内容被修改)</div> : null}
       <button
         type="button"
         className="w-reply-btn"
@@ -177,7 +220,7 @@ function CommentCard({
             autoFocus
             onChange={(e) => setReplyBody(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && replyBody.trim()) onSend(replyBody.trim(), c.id);
+              if (e.key === "Enter" && !e.nativeEvent.isComposing && replyBody.trim()) onSend(replyBody.trim(), c.id);
             }}
           />
           <button className="w-btn sm primary" disabled={!replyBody.trim()} onClick={() => onSend(replyBody.trim(), c.id)}>
@@ -248,22 +291,21 @@ export function DocPage({
   /** null = 探测中;true 有附件 → 导 zip,否则 md */
   const [exportHasAssets, setExportHasAssets] = useState<boolean | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
+  /** 待定位的评论(带序号:重复点同一高亮也要重新触发);提交成功/点正文高亮后,
+   *  面板滚到该卡并闪烁强调 */
+  const [focusComment, setFocusComment] = useState<{ id: number; seq: number } | null>(null);
+  const focusSeqRef = useRef(0);
+  const focusCommentCard = useCallback((id: number): void => {
+    focusSeqRef.current += 1;
+    setFocusComment({ id, seq: focusSeqRef.current });
+  }, []);
   const [tocHidden, setTocHidden] = useState(() => localStorage.getItem("velora-toc-hidden") === "1");
   const [starred, setStarred] = useState(false);
-  /** 顶层评论卡片在右栏中的纵向位置(与正文引文齐平) */
-  const [cardTops, setCardTops] = useState<Map<number, number>>(new Map());
-  /** 顶层卡片实测高度(ResizeObserver 上报;含嵌套回复) */
-  const [cardHeights, setCardHeights] = useState<Map<number, number>>(new Map());
-  const reportCardHeight = useCallback((id: number, h: number): void => {
-    setCardHeights((m) => {
-      if (Math.abs((m.get(id) ?? 0) - h) < 0.5) return m;
-      const n = new Map(m);
-      n.set(id, h);
-      return n;
-    });
-  }, []);
+  /** 已解决分组展开态(默认折叠,飞书式) */
+  const [resolvedOpen, setResolvedOpen] = useState(false);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
   const clientRef = useRef<CloudWsClient | null>(null);
+  const composerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
   const editorColRef = useRef<HTMLDivElement | null>(null);
   const versionRef = useRef(0);
@@ -277,9 +319,6 @@ export function DocPage({
   const docLoadedRef = useRef(false);
   /** WS 是否成功连过一次:区分首连与断线重连(重连需补拉错过的数据) */
   const everConnectedRef = useRef(false);
-  /** 展开态评论栏实测高度:收起时占位沿用,滚动内容总高不变(防 scrollTop 被钳到顶) */
-  const sideHeightRef = useRef(0);
-  const [sideH, setSideH] = useState(0);
   const noPermAtRef = useRef(0);
   const noPermTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -326,14 +365,20 @@ export function DocPage({
   }, []);
 
   const editor = useEditor({
-    // base 集中的 mermaid 是无视图版本,换成 Web 实时渲染版
+    // base 集中的 mermaid/svgBlock/htmlBlock/mindmap 是无视图版本,换成 Web 渲染版
     extensions: [
-      ...veloraBaseExtensions().filter((e) => e.name !== "mermaid"),
+      ...veloraBaseExtensions().filter(
+        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap"].includes(e.name),
+      ),
       MermaidWeb,
+      SvgWeb,
+      Html,
+      Mindmap,
       CommentHighlights,
       CollabLock.configure({
         meUserId: meId,
         onLockRequest: (blockId) => clientRef.current?.lock(blockId),
+        onUnlockRequest: (blockId) => clientRef.current?.unlock(blockId),
       }),
       FormattingKeymap,
       SourceMarkers,
@@ -382,6 +427,24 @@ export function DocPage({
   useEffect(() => {
     editorRef.current = editor;
   }, [editor]);
+  const mindPage = useIsStandaloneMindmap(editor);
+  // 导图节点评论:活动节点 / composer 目标 / 点卡聚焦 / 画布 API(uid 落盘)
+  const [mmDraft, setMmDraft] = useState<{ uid: string; quote: string } | null>(null);
+  const [mmFocusUid, setMmFocusUid] = useState<string | null>(null);
+  const mmApiRef = useRef<{ currentDoc(): unknown; commitUids(): void } | null>(null);
+  const mmBadges = useMemo(() => {
+    const m: Record<string, number> = {};
+    for (const c of comments) {
+      if (c.parentId != null || c.resolved) continue;
+      const a = c.anchor as { kind?: string; uid?: string } | null;
+      if (a?.kind !== "mind-node" || !a.uid) continue;
+      const cur = m[a.uid];
+      if (cur === undefined) m[a.uid] = c.mismatch ? -1 : 1;
+      else if (cur > 0) m[a.uid] = c.mismatch ? cur : cur + 1;
+      else m[a.uid] = c.mismatch ? cur - 1 : -cur + 1;
+    }
+    return m;
+  }, [comments]);
 
   // 顶栏/侧栏同步状态:保存态即连接态(离线/冲突标黄)
   useEffect(() => {
@@ -457,7 +520,7 @@ export function DocPage({
     const ed = editorRef.current;
     if (!ed) return;
     const quotes = list
-      .filter((c) => c.parentId == null && !c.mismatch && c.anchor?.quote)
+      .filter((c) => c.parentId == null && !c.mismatch && !c.resolved && c.anchor?.quote)
       .map((c) => ({ id: c.id, quote: c.anchor.quote }));
     ed.view.dispatch(ed.state.tr.setMeta(commentHlKey, { type: "set", quotes }));
   }, []);
@@ -465,11 +528,15 @@ export function DocPage({
   useEffect(() => {
     if (!editor || !docLoadedRef.current) return;
     highlightQuotes(comments);
-  }, [comments, editor, highlightQuotes]);
+    // 依赖必须含 doc:docLoadedRef 是 ref 不触发重跑——评论先到、文档后到的时序下,
+    // 本 effect 在 ref=false 时 return 后不会再跑(comments/editor 引用未变),
+    // 高亮永久丢失(约一半概率,取决于两个并行请求的完成顺序)
+  }, [comments, editor, doc, highlightQuotes]);
 
   // WS 协同(只读/链接访问者也连:实时收评论与他人更新;只读不会触发提交/锁)
   useEffect(() => {
     if (!doc || !editor) return;
+    if (meId === 0) return; // 匿名链接读者:不连(快照阅读,刷新取最新)
     const client = new CloudWsClient({
       url: `${location.protocol.replace("http", "ws")}//${location.host}/api/ws?docId=${docId}`,
       submit: async (baseVersion, contentMd) => {
@@ -544,6 +611,13 @@ export function DocPage({
         setComments((prev) => [...prev, comment as Comment]);
         setCommentsOpen(true);
       },
+      onCommentResolved: (id, resolved) => {
+        setComments((prev) => prev.map((c) => (c.id === id ? { ...c, resolved } : c)));
+      },
+      onCommentDeleted: (ids) => {
+        if (ids.length === 0) return;
+        setComments((prev) => prev.filter((c) => !ids.includes(c.id)));
+      },
       onStatus: (s) => {
         setSaveState(s === "open" ? "" : s === "connecting" ? "连接中…" : "离线(自动重连)");
         // 重连成功:补拉断线期间错过的评论与文档最新版(广播已丢,靠全量对齐)
@@ -575,6 +649,25 @@ export function DocPage({
       clientRef.current = null;
     };
   }, [doc, editor, flushSave]);
+
+  // 关页/刷新兜底:防抖 10s 内的输入直接 keepalive 提交(fetch 在页面卸载后仍送达);
+  // 409 冲突则随它——下次打开按云端对齐,比静默丢 10 秒输入好
+  useEffect(() => {
+    const onBeforeUnload = (): void => {
+      if (!dirtyRef.current || !clientRef.current) return;
+      const md = editorRef.current?.getMarkdown() ?? "";
+      if (!md || md === syncedMdRef.current) return;
+      void fetch(`/api/docs/${docId}/content`, {
+        method: "PUT",
+        credentials: "include",
+        keepalive: true,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ baseVersion: versionRef.current, contentMd: md }),
+      });
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [docId]);
 
   // 冲突处理:内容一致只前进版本;不一致弹条(载入云端 / 以本地覆盖)
   handleConflictRef.current = (cur: { version: number; contentMd: string }): void => {
@@ -625,9 +718,11 @@ export function DocPage({
 
   const sendComment = (body: string, anchor?: { quote: string; prefix: string; suffix: string }, parentId?: number): void => {
     api.addComment(docId, body, anchor, parentId)
-      .then(() => api.listComments(docId))
-      .then((r) => {
-        setComments(r.comments);
+      .then((r) =>
+        api.listComments(docId).then((rr) => ({ newId: r.comment.id, list: rr.comments })),
+      )
+      .then(({ newId, list }) => {
+        setComments(list);
         setCommentsOpen(true);
         setCommentBody("");
         setCommentOpen(false);
@@ -636,89 +731,94 @@ export function DocPage({
         setReplyTo(null);
         setReplyBody("");
         setCommentErr(null);
+        // 新评论可见反馈:面板滚到新卡并闪烁(参考飞书:提交后面板必有可见变化)
+        if (parentId == null) focusCommentCard(newId);
       })
       .catch((e2) => {
         const status = (e2 as { status?: number }).status;
-        setCommentErr(status === 422 ? "锚定文字已不在文档中,请重新选中" : `评论发送失败(${status ?? "网络错误"}),请稍后重试`);
+        setCommentErr(
+          status === 422 ? "锚定文字已不在文档中,请重新选中"
+          : status === 401 ? "请先登录后再评论"
+          : `评论发送失败(${status ?? "网络错误"}),请稍后重试`,
+        );
       });
   };
 
-  /** 卡片固定在文档位置(与引文同一起点,随正文滚动,滚出视野即离开):
-   *  top 用滚动容器的内容坐标(视口坐标 − 容器视口 top + scrollTop),不随滚动重算;
-   *  重叠按实测高度压栈(高度由 ResizeObserver 上报,数据驱动收敛)。 */
-  const recomputeCardTops = useCallback((): void => {
-    const ed = editorRef.current;
-    const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
-    if (!ed || !main) return;
-    const mRect = main.getBoundingClientRect();
-    const zone = document.querySelector(".w-cmt-anchored") as HTMLElement | null;
-    // 锚定区在文档内容坐标系中的起点(head/composer 之下)
-    const zoneY = zone
-      ? zone.getBoundingClientRect().top - mRect.top + main.scrollTop
-      : 0;
-    const target: { id: number; y: number }[] = [];
-    for (const c of comments) {
-      if (c.parentId != null || c.mismatch || !c.anchor?.quote) continue;
-      const r = findQuoteRange(ed.state.doc, c.anchor.quote);
-      if (!r) continue;
-      try {
-        // 用 DOM Range 取布局坐标:coordsAtPos 对视口外的文字返回视口顶近似值,
-        // 深文档里评论锚定在未滚动区域时卡片全被错误地钳到顶部(要翻顶找评论的根因)
-        const a = ed.view.domAtPos(r.from);
-        const b = ed.view.domAtPos(r.to);
-        const range = document.createRange();
-        range.setStart(a.node, a.offset);
-        range.setEnd(b.node, b.offset);
-        const rect = range.getBoundingClientRect();
-        const contentY = rect.top - mRect.top + main.scrollTop;
-        target.push({ id: c.id, y: Math.max(0, contentY - zoneY) });
-      } catch { /* 位置失效 */ }
-    }
-    target.sort((a, b) => a.y - b.y);
-    const m = new Map<number, number>();
-    let prevBottom = -8;
-    for (const t of target) {
-      const h = cardHeights.get(t.id) ?? 90;
-      const top = Math.max(t.y, prevBottom + 8);
-      m.set(t.id, top);
-      prevBottom = top + h;
-    }
-    setCardTops(m);
-  }, [comments, cardHeights]);
+  /** 删除评论(连同回复;乐观更新,失败全量回滚) */
+  const deleteComment = (c: Comment): void => {
+    const replies = countReplies(comments, c.id);
+    if (!window.confirm(replies > 0 ? `删除这条评论?(连同 ${replies} 条回复)` : "删除这条评论?")) return;
+    const prev = comments;
+    setComments((list) => removeSubtree(list, c.id));
+    void api.deleteComment(docId, c.id).catch(() => setComments(prev));
+  };
 
-  const commentOpenRef = useRef(false);
-  commentOpenRef.current = commentOpen && selQuote != null;
+  /** 标记解决/重新打开(乐观更新;WS 回声幂等,失败回滚) */
+  const toggleResolve = (c: Comment, resolved: boolean): void => {
+    const prev = comments;
+    setComments((list) => list.map((x) => (x.id === c.id ? { ...x, resolved } : x)));
+    void api.resolveComment(docId, c.id, resolved).catch(() => setComments(prev));
+  };
+
+  /** 全文文本索引(一次遍历,排序与高亮共用;10 万节点级文档逐条 descendants 会重复全树扫) */
+  const textIndex = useMemo(() => (editor ? buildDocTextIndex(editor.state.doc) : null), [editor, doc]);
+
+  /** 顶层评论排序:按锚点在文档中的位置(阅读顺序,参考飞书);定位失败的
+   *  (跨块 miss / mismatch / 导图锚)排在尾部按时间序——不再因布局被"放逐"到不可见处 */
+  const orderedTop = useMemo(() => {
+    const tops = comments.filter((c) => c.parentId == null);
+    if (!textIndex) return tops;
+    const posOf = (c: Comment): number => {
+      const a = c.anchor as { kind?: string } | null;
+      if (c.mismatch || !a || a.kind === "mind-node" || !c.anchor?.quote) return Number.MAX_SAFE_INTEGER;
+      return findQuoteRange(textIndex, c.anchor.quote)?.from ?? Number.MAX_SAFE_INTEGER;
+    };
+    return tops.map((c) => ({ c, p: posOf(c) })).sort((x, y) => x.p - y.p).map((x) => x.c);
+  }, [comments, textIndex]);
+
+  /** 待定位评论:面板滚到该卡并闪烁(新提交/点正文高亮入口) */
   useEffect(() => {
-    if (!commentsOpen) return;
-    recomputeCardTops();
-    let raf = 0;
-    const onChange = (): void => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(recomputeCardTops);
-    };
-    // 内容坐标不随滚动变化;编辑正文(防抖 300ms,输入中不跳动)/窗口尺寸/输入卡开合才重算
-    const onUpdate = (): void => {
-      if (commentOpenRef.current) return;
-      setTimeout(() => {
-        if (!commentOpenRef.current) onChange();
-      }, 300);
-    };
-    editor?.on("update", onUpdate);
-    window.addEventListener("resize", onChange);
-    return () => {
-      editor?.off("update", onUpdate);
-      window.removeEventListener("resize", onChange);
-      cancelAnimationFrame(raf);
-    };
-  }, [commentsOpen, commentOpen, recomputeCardTops, editor, doc]);
+    if (!focusComment || !commentsOpen) return;
+    const t = setTimeout(() => {
+      const panel = document.querySelector(".w-comments-list");
+      const card = panel?.querySelector(`[data-comment-id="${focusComment.id}"]`);
+      if (!panel || !card) return;
+      // 只滚评论列表自身:scrollIntoView 会连滚所有滚动祖先(正文容器被拽走,
+      // 表现为「点评论高亮后文档跳到顶部」)
+      const pr = panel.getBoundingClientRect();
+      const cr = card.getBoundingClientRect();
+      panel.scrollBy({ top: cr.top - pr.top - pr.height / 2 + cr.height / 2, behavior: "smooth" });
+      card.classList.add("flash");
+      setTimeout(() => card.classList.remove("flash"), 1600);
+    }, 60);
+    return () => clearTimeout(t);
+  }, [focusComment, commentsOpen]);
 
   /** 从选中文字发起评论:记住引文 + 选区坐标(评论卡与选区齐平),打开评论栏 */
   const startComment = (quote: string, at?: { x: number; y: number }): void => {
+    if (meId === 0) {
+      // 匿名链接读者:可看可选中,评论文案引导登录
+      setCommentsOpen(true);
+      setCommentErr("登录后即可评论与申请编辑权限");
+      return;
+    }
     setSelQuote(quote);
-    if (at) setSelPop(at);
+    setSelPop(at ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 });
+    setCommentErr(null);
     setCommentOpen(true);
     setCommentsOpen(true);
   };
+
+  /** 输入卡开着时点击卡外任意位置 → 收起(草稿保留,Esc 同效) */
+  useEffect(() => {
+    if (!commentOpen) return;
+    const onDown = (e: MouseEvent): void => {
+      const el = composerRef.current;
+      if (el && !el.contains(e.target as Node)) setCommentOpen(false);
+    };
+    window.addEventListener("mousedown", onDown, true);
+    return () => window.removeEventListener("mousedown", onDown, true);
+  }, [commentOpen]);
 
   /** 可编辑态选中文字(BubbleMenu 评论按钮) */
   const commentFromSelection = (): void => {
@@ -737,6 +837,47 @@ export function DocPage({
     } catch {
       startComment(text);
     }
+  };
+
+  /** 导图节点评论:带 mind-node 锚点发送。
+   *  新建节点还没有 uid:先 commitUids 落进编辑器,等写回+保存到服务端后再发评论,
+   *  否则服务端按旧内容校验 uid 会误判 422 */
+  const sendMindComment = (body: string): void => {
+    if (!mmDraft) return;
+    void (async () => {
+      mmApiRef.current?.commitUids();
+      const ed = editorRef.current;
+      for (let i = 0; i < 20 && ed && !(ed.getMarkdown().includes(mmDraft.uid)); i++) {
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (dirtyRef.current) {
+        flushSave();
+        for (let i = 0; i < 30 && dirtyRef.current; i++) {
+          await new Promise((r) => setTimeout(r, 100));
+        }
+      }
+      try {
+        await api.addComment(docId, body, { kind: "mind-node", uid: mmDraft.uid, quote: mmDraft.quote });
+        const r2 = await api.listComments(docId);
+        setComments(r2.comments);
+        setCommentsOpen(true);
+        setCommentBody("");
+        setCommentOpen(false);
+        setMmDraft(null);
+        setReplyTo(null);
+        setReplyBody("");
+        setCommentErr(null);
+      } catch (e2) {
+        const status = (e2 as { status?: number }).status;
+        setCommentErr(status === 422 ? "该节点已不在导图中,请重新选择" : `评论发送失败(${status ?? "网络错误"}),请稍后重试`);
+      }
+    })();
+  };
+
+  /** 评论卡定位:mind-node 锚点 → 画布居中该节点;文本锚点 → 滚动正文 */
+  const jumpFromCard = (a: { quote?: string; kind?: string; uid?: string }): void => {
+    if (a.kind === "mind-node" && a.uid) setMmFocusUid(a.uid);
+    else if (a.quote) jumpToQuote(a.quote);
   };
 
   /** 点击评论引文 → 滚动正文到所在块(找不到则静默) */
@@ -847,13 +988,6 @@ export function DocPage({
     l.push(c);
     childrenMap.set(c.parentId, l);
   }
-  const topComments = comments.filter((c) => c.parentId == null);
-  const anchoredComments = topComments.filter((c) => cardTops.has(c.id));
-  const unanchoredComments = topComments.filter((c) => !cardTops.has(c.id));
-  // 锚定区高度 = 最下方卡片的实际底边(top+height),不留空白余量
-  const anchoredH = anchoredComments.length > 0
-    ? Math.max(...anchoredComments.map((c) => (cardTops.get(c.id) ?? 0) + (cardHeights.get(c.id) ?? 90)))
-    : 0;
   const sendReply = (body: string, parentId: number): void => {
     sendComment(body, undefined, parentId);
   };
@@ -870,7 +1004,7 @@ export function DocPage({
     : 0;
 
   return (
-    <div className="w-doc-root">
+    <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""}`}>
       <div className="w-docbar">
         <span className="docicon">▤</span>
         <div className="titles">
@@ -907,7 +1041,7 @@ export function DocPage({
                   }
                 }}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing) (e.target as HTMLInputElement).blur();
                   if (e.key === "Escape") {
                     setTitleDraft(doc.title);
                     (e.target as HTMLInputElement).blur();
@@ -925,7 +1059,7 @@ export function DocPage({
         </div>
         <div className="spacer" />
         <div className="acts">
-          {tocHidden ? (
+          {tocHidden && !mindPage ? (
             <button
               className="w-pill"
               title="展开文档目录(⌘⌥\)"
@@ -949,7 +1083,7 @@ export function DocPage({
       <div className="w-doc-scroll">
       <div className="w-main-inner">
       <div className="w-content-wrap">
-        <DocToc editor={editor} hidden={tocHidden} onToggleHidden={setTocHiddenState} />
+        {mindPage ? null : <DocToc editor={editor} hidden={tocHidden} onToggleHidden={setTocHiddenState} />}
         <div className="w-doc-main">
 
         {conflict ? (
@@ -990,7 +1124,12 @@ export function DocPage({
 
         {noPerm && !canEdit ? (
           <div className="w-noperm-bar">
-            {reqState === "sent" ? (
+            {meId === 0 ? (
+              <>
+                <span>🔗 你在通过分享链接阅读,登录后可评论与申请编辑权限</span>
+                <button className="w-btn sm primary" onClick={() => navigate("/docs")}>去登录</button>
+              </>
+            ) : reqState === "sent" ? (
               <span>✓ 申请已发送,请等待所有者({doc.ownerName})开通编辑权限</span>
             ) : reqState === "offline" ? (
               <span>所有者({doc.ownerName})未绑定飞书,请线下联系开通权限</span>
@@ -1008,6 +1147,15 @@ export function DocPage({
 
         <div
           className="w-article"
+          onClick={(e) => {
+            // 点正文中的评论高亮 → 打开面板并定位到对应卡片(参考飞书:高亮即评论入口)
+            const hit = (e.target as HTMLElement).closest("[data-comment-id]");
+            const id = Number(hit?.getAttribute("data-comment-id"));
+            if (hit && Number.isInteger(id)) {
+              setCommentsOpen(true);
+              focusCommentCard(id);
+            }
+          }}
           onMouseUp={() => {
             // 只读态选中文字 → 评论/复制浮条(可编辑态由 BubbleMenu 承担)
             const ed = editorRef.current;
@@ -1024,20 +1172,39 @@ export function DocPage({
             }
           }}
         >
-          <div className="w-editor-col" ref={editorColRef}>
+          {/* 独立导图:编辑器隐藏但保持挂载(保存/同步/锁仍走它),画布在其 DOM 之外 */}
+          <div className="w-editor-col" ref={editorColRef} style={mindPage ? { display: "none" } : undefined}>
             {editor ? <EditorContent editor={editor} /> : null}
-            {editor && canEdit ? <WebBlockHandle editor={editor} containerRef={editorColRef} /> : null}
-            {editor && canEdit ? <TableTools editor={editor} /> : null}
+            {editor && canEdit && !mindPage ? <WebBlockHandle editor={editor} containerRef={editorColRef} /> : null}
+            {editor && canEdit && !mindPage ? <TableTools editor={editor} /> : null}
           </div>
-          {editor && canEdit ? <SelectionToolbar editor={editor} onComment={commentFromSelection} /> : null}
+          {editor && mindPage ? (
+            <MindmapPage
+              editor={editor}
+              title={doc.title}
+              badges={mmBadges}
+              focusUid={mmFocusUid}
+              apiRef={mmApiRef}
+              onNodeComment={(n) => {
+                setMmDraft({ uid: n.uid, quote: n.text });
+                setSelQuote(null);
+                setCommentOpen(true);
+                setCommentsOpen(true);
+                setCommentBody("");
+                setCommentErr(null);
+              }}
+              onBadgeClick={setMmFocusUid}
+            />
+          ) : null}
+          {editor && canEdit && !commentOpen && !mindPage ? <SelectionToolbar editor={editor} onComment={commentFromSelection} /> : null}
         </div>
 
-        {selPop ? (
+        {selPop && selQuote && !canEdit && !commentOpen ? (
           <div
             className="w-sel-pop"
             style={{ position: "fixed", left: selPop.x, top: selPop.y, transform: "translateX(-50%)" }}
           >
-            <button onClick={() => { setCommentOpen(true); setSelPop(null); }}>💬 评论</button>
+            <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => startComment(selQuote, selPop)}>评论</button>
           </div>
         ) : null}
 
@@ -1066,16 +1233,7 @@ export function DocPage({
 
         {commentsOpen || hasComments ? (
           commentsOpen ? (
-          <aside
-            className="w-comments-side"
-            aria-label="评论"
-            ref={(el) => {
-              if (el && el.offsetHeight > 0 && el.offsetHeight !== sideHeightRef.current) {
-                sideHeightRef.current = el.offsetHeight;
-                setSideH(el.offsetHeight);
-              }
-            }}
-          >
+          <aside className="w-comments-side" aria-label="评论">
             <div className="w-comments-head">
               <h3>评论({comments.length})</h3>
               <button
@@ -1085,6 +1243,10 @@ export function DocPage({
                 onClick={() => {
                   setCommentsOpen(false);
                   setCommentOpen(false);
+                  setSelPop(null);
+                  setSelQuote(null);
+                  setCommentBody("");
+                  setCommentErr(null);
                   setReplyTo(null);
                 }}
               >
@@ -1092,18 +1254,21 @@ export function DocPage({
               </button>
             </div>
 
-            {commentOpen && selQuote && selPop ? (
+            {commentOpen && (selQuote ? selPop : mmDraft) ? (
               <div
                 className="w-card w-comment-composer"
+                ref={composerRef}
                 style={{
                   position: "fixed",
-                  left: Math.min(Math.max(selPop.x, 200), window.innerWidth - 420),
-                  top: Math.max(64, Math.min(selPop.y + 52, window.innerHeight - 140)),
+                  left: mmDraft
+                    ? Math.max(200, window.innerWidth / 2 - 190)
+                    : Math.min(Math.max(selPop!.x, 200), window.innerWidth - 420),
+                  top: mmDraft ? 120 : Math.max(64, Math.min(selPop!.y + 52, window.innerHeight - 140)),
                   width: 380,
                   zIndex: 40,
                 }}
               >
-                <div className="meta">评:「{selQuote.slice(0, 40)}」</div>
+                <div className="meta">评:「{(mmDraft?.quote ?? selQuote ?? "").slice(0, 40)}」</div>
                 <div style={{ display: "flex", gap: 8, marginTop: 8 }}>
                   <input
                     className="w-input"
@@ -1113,8 +1278,12 @@ export function DocPage({
                     ref={(el) => { el?.focus({ preventScroll: true }); }}
                     onChange={(e) => setCommentBody(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === "Enter" && commentBody.trim()) {
-                        sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
+                      if (e.key === "Enter" && !e.nativeEvent.isComposing && commentBody.trim()) {
+                        mmDraft ? sendMindComment(commentBody.trim()) : sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
+                      }
+                      if (e.key === "Escape") {
+                        setCommentOpen(false);
+                        setMmDraft(null);
                       }
                     }}
                   />
@@ -1122,7 +1291,7 @@ export function DocPage({
                     className="w-btn primary"
                     disabled={!commentBody.trim()}
                     onClick={() => {
-                      sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
+                      mmDraft ? sendMindComment(commentBody.trim()) : sendComment(commentBody.trim(), { quote: selQuote!, prefix: "", suffix: "" });
                     }}
                   >
                     提交
@@ -1139,27 +1308,7 @@ export function DocPage({
             ) : null}
 
             <div className="w-comments-list">
-              {anchoredComments.length > 0 ? (
-                <div className="w-cmt-anchored" style={{ height: anchoredH }}>
-                  {anchoredComments.map((c) => (
-                    <CommentCard
-                      key={c.id}
-                      c={c}
-                      depth={0}
-                      top={cardTops.get(c.id)}
-                      childrenMap={childrenMap}
-                      replyTo={replyTo}
-                      replyBody={replyBody}
-                      setReplyTo={setReplyTo}
-                      setReplyBody={setReplyBody}
-                      onJump={jumpToQuote}
-                      onSend={sendReply}
-                      onHeight={reportCardHeight}
-                    />
-                  ))}
-                </div>
-              ) : null}
-              {unanchoredComments.map((c) => (
+              {orderedTop.filter((c) => !c.resolved).map((c) => (
                 <CommentCard
                   key={c.id}
                   c={c}
@@ -1169,25 +1318,51 @@ export function DocPage({
                   replyBody={replyBody}
                   setReplyTo={setReplyTo}
                   setReplyBody={setReplyBody}
-                  onJump={jumpToQuote}
+                  onJump={jumpFromCard}
                   onSend={sendReply}
-                  onHeight={reportCardHeight}
+                  onResolve={toggleResolve}
+                  onDelete={deleteComment}
                 />
               ))}
+              {orderedTop.some((c) => c.resolved) ? (
+                <div className="w-resolved-group">
+                  <button
+                    type="button"
+                    className="w-resolved-toggle"
+                    onClick={() => setResolvedOpen((v) => !v)}
+                  >
+                    {resolvedOpen ? "▾" : "▸"} 已解决({orderedTop.filter((c) => c.resolved).length})
+                  </button>
+                  {resolvedOpen
+                    ? orderedTop.filter((c) => c.resolved).map((c) => (
+                        <CommentCard
+                          key={c.id}
+                          c={c}
+                          depth={0}
+                          childrenMap={childrenMap}
+                          replyTo={replyTo}
+                          replyBody={replyBody}
+                          setReplyTo={setReplyTo}
+                          setReplyBody={setReplyBody}
+                          onJump={jumpFromCard}
+                          onSend={sendReply}
+                          onResolve={toggleResolve}
+                          onDelete={deleteComment}
+                        />
+                      ))
+                    : null}
+                </div>
+              ) : null}
               {comments.length === 0 ? (
-                <div className="w-empty">还没有评论——选中正文文字即可添加</div>
+                <div className="w-empty">还没有评论——选中文字或导图节点即可添加</div>
               ) : null}
             </div>
           </aside>
         ) : (
-          /* 收起态:等宽空占位,正文列宽恒定(展开/收起不再挤压布局导致跳顶);FAB 悬浮其上 */
+          /* 收起态:等宽空占位,正文列宽恒定(展开/收起不再挤压布局导致水平跳动);FAB 悬浮其上 */
           hasComments ? (
             <>
-              <div
-                className="w-comments-side is-placeholder"
-                aria-hidden="true"
-                style={{ height: sideH || undefined }}
-              />
+              <div className="w-comments-side is-placeholder" aria-hidden="true" />
               <button
                 type="button"
                 className="w-comments-fab"
@@ -1219,7 +1394,7 @@ export function DocPage({
                 onFocus={(e) => e.currentTarget.select()}
                 onChange={(e) => setExportName(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter" && exportName.trim()) doExport();
+                  if (e.key === "Enter" && !e.nativeEvent.isComposing && exportName.trim()) doExport();
                 }}
               />
             </label>
@@ -1241,7 +1416,7 @@ export function DocPage({
       <div className="w-status">
         <span className={statusTone === "warn" ? "warn" : "green"}>● {saveState || "已保存"}</span>
         <span>{canEdit ? "可编辑" : "只读"}</span>
-        <span>字数:{charCount}</span>
+        <span className="w-chars">字数:{charCount}</span>
         <span>版本 v{versionRef.current}</span>
         <div className="spacer" />
         <div className="w-width-ctl" title="正文宽度">

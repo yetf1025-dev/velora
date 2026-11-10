@@ -5,6 +5,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import { defaultMindDoc, importXmind, mindDocToOutline, parseMindSource, serializeMindDoc } from "@velora/editor-core";
 import { copyText } from "../lib/clipboard";
 
 interface HandleState {
@@ -70,7 +71,7 @@ export function WebBlockHandle({
           if (dom) {
             const r = dom.getBoundingClientRect();
             const cRect = container.getBoundingClientRect();
-            setHandle({ top: r.top - cRect.top + 2, left: r.left - cRect.left - 30, pos: posInfo.pos });
+            setHandle({ top: r.top - cRect.top + 2, left: r.left - cRect.left - 46, pos: posInfo.pos });
             handlePosRef.current = posInfo.pos;
             if (hideTimer.current) clearTimeout(hideTimer.current);
             return;
@@ -108,7 +109,7 @@ export function WebBlockHandle({
       setHandle({
         pos: topPos,
         top: domRect.top - containerRect.top + 2,
-        left: domRect.left - containerRect.left - 30,
+        left: domRect.left - containerRect.left - 46,
       });
     };
 
@@ -187,6 +188,10 @@ export function WebBlockHandle({
       const source = (node?.attrs.source as string) ?? (node?.attrs.src as string) ?? "";
       return [{ label: "复制 SVG 源码", run: () => void copyText(String(source)) }];
     }
+    if (nodeKind === "mindmap") {
+      const doc = parseMindSource((node?.attrs.source as string) ?? "");
+      return doc ? [{ label: "复制为 Markdown 大纲", run: () => void copyText(mindDocToOutline(doc)) }] : [];
+    }
     if (nodeKind === "toc" || nodeKind === "details") {
       return [];
     }
@@ -199,6 +204,8 @@ export function WebBlockHandle({
   const insertActions: MenuAction[] = [
     { label: "表格 ›", run: () => setPanel("table") },
     { label: "Mermaid 图 ›", run: () => setPanel("mermaid") },
+    { label: "思维导图", run: () => insertAfter("mindmap", { source: serializeMindDoc(defaultMindDoc()) }) },
+    { label: "导入 XMind…", run: () => pickXmindAndInsert() },
     { label: "代码块", run: () => insertBelow(() => editor.commands.setCodeBlock()) },
     { label: "引用块", run: () => insertBelow(() => editor.commands.setBlockquote()) },
     { label: "无序列表", run: () => insertBelow(() => editor.commands.toggleBulletList()) },
@@ -268,19 +275,41 @@ export function WebBlockHandle({
     handlePosRef.current = null;
   };
 
-  /** 在当前块之后插入 mermaid 图 */
-  const insertMermaid = (source: string): void => {
+  /** 选本地 .xmind → 解析 → 当前块下方插入导图块 */
+  const pickXmindAndInsert = (): void => {
+    const at = handlePosRef.current;
+    const input = document.createElement("input");
+    input.type = "file";
+    input.accept = ".xmind";
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      void file
+        .arrayBuffer()
+        .then((buf) => importXmind(new Uint8Array(buf)))
+        .then((doc) => insertAfter("mindmap", { source: serializeMindDoc(doc) }, at))
+        .catch((e: unknown) => window.alert(`导入失败:${e instanceof Error ? e.message : String(e)}`));
+    };
+    input.click();
+  };
+
+  /** 在当前块之后插入原子块(mermaid / mindmap) */
+  const insertAfter = (
+    type: "mermaid" | "mindmap",
+    attrs: Record<string, unknown>,
+    at: number | null = handlePosRef.current,
+  ): void => {
     editor
       .chain()
       .focus()
       .command(({ tr, dispatch }) => {
-        const pos = handlePosRef.current;
+        const pos = at;
         if (pos == null || dispatch == null) return false;
         const blockNode = tr.doc.nodeAt(pos);
         if (!blockNode) return false;
         const end = pos + blockNode.nodeSize;
         const schema = tr.doc.type.schema;
-        tr.insert(end, [schema.nodes.mermaid.create({ source })]);
+        tr.insert(end, [schema.nodes[type].create(attrs)]);
         return true;
       })
       .run();
@@ -344,7 +373,7 @@ export function WebBlockHandle({
           onPick={(source) => {
             setPanel(null);
             setMenuOpen(false);
-            insertMermaid(source);
+            insertAfter("mermaid", { source });
           }}
           onCancel={() => setPanel(null)}
         />

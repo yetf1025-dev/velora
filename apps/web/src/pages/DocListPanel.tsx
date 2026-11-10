@@ -7,10 +7,13 @@
  * - 拖拽:文档拖到目录(或根)→ 云端移动;目录拖到目录(防成环)
  * - 搜索:顶栏输入关键字 → 只列命中(标题或所属目录名)的文档
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type DocSummary, type Folder } from "../lib/api";
 import { copyText } from "../lib/clipboard";
-import { ChevronIcon, ClockIcon, FileIcon, FolderIcon, PeopleIcon, StackIcon, StarIcon } from "../components/icons";
+import { defaultMindDoc, importXmind, standaloneMindMarkdown } from "@velora/editor-core";
+import { buildDocForm, importSummary, planImports, readDroppedFiles, type DroppedFile } from "../lib/dropImport";
+import { relTime } from "../lib/relTime";
+import { ChevronIcon, ClockIcon, FileIcon, FolderIcon, MindmapIcon, PeopleIcon, StackIcon, StarIcon } from "../components/icons";
 import { readRecent } from "../lib/recent";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -34,16 +37,42 @@ function descendants(folders: Folder[], id: number): Set<number> {
   return out;
 }
 
-/** 相对时间:1 分钟内「刚刚」,当天显示时分,否则显示日期 */
-function relTime(at: Date | null): string {
-  if (!at) return "—";
-  const diff = Date.now() - at.getTime();
-  if (diff < 60_000) return "刚刚";
-  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
-  const sameDay = at.toDateString() === new Date().toDateString();
-  return sameDay
-    ? at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
-    : at.toLocaleDateString([], { month: "2-digit", day: "2-digit" });
+
+/** 行内命名输入(新建目录/重命名):Enter 提交、Esc 取消、失焦提交 */
+function InlineNameInput({
+  value,
+  onChange,
+  onCommit,
+  onCancel,
+  depth = 0,
+  placeholder,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onCommit: () => void;
+  onCancel: () => void;
+  depth?: number;
+  placeholder?: string;
+}): React.ReactNode {
+  return (
+    <div className="w-inline-edit-row" style={{ paddingLeft: depth * 16 }}>
+      <span className="ico"><FolderIcon /></span>
+      <input
+        className="w-inline-edit"
+        value={value}
+        placeholder={placeholder}
+        autoFocus
+        ref={(el) => el?.select()}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.nativeEvent.isComposing) onCommit();
+          if (e.key === "Escape") onCancel();
+          e.stopPropagation();
+        }}
+        onBlur={onCommit}
+      />
+    </div>
+  );
 }
 
 export function DocListPanel({
@@ -69,6 +98,21 @@ export function DocListPanel({
   const [recentTick, setRecentTick] = useState(0); // 最近列表刷新信号
   const [dlOpen, setDlOpen] = useState(false); // 桌面端下载弹窗(安装说明)
   const [docMenu, setDocMenu] = useState<{ id: number; move: boolean } | null>(null);
+  /** 行内编辑(新建目录/重命名目录/重命名文档):prompt 的替代,Enter 确认 Esc 取消 */
+  type EditState =
+    | { kind: "newFolder"; parentId: number | null; value: string }
+    | { kind: "renameFolder"; id: number; value: string }
+    | { kind: "renameDoc"; id: number; value: string };
+  const [editing, setEditing] = useState<EditState | null>(null);
+  const [note, setNote] = useState<{ text: string; tone: "ok" | "err" } | null>(null);
+  const [fileOver, setFileOver] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showNote = (text: string, tone: "ok" | "err" = "ok"): void => {
+    setNote({ text, tone });
+    if (noteTimer.current) clearTimeout(noteTimer.current);
+    noteTimer.current = setTimeout(() => setNote(null), 4000);
+  };
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem("velora-sidebar-collapsed") === "1");
   useEffect(() => {
     const onCollapse = (): void => setCollapsed(localStorage.getItem("velora-sidebar-collapsed") === "1");
@@ -212,58 +256,96 @@ export function DocListPanel({
     window.dispatchEvent(new Event("velora:sidebar-collapse"));
   };
 
-  const newDoc = async (): Promise<void> => {
+  /** 新建即建即打开(标题默认「未命名」,打开后在标题栏改;不再弹 prompt) */
+  const newDoc = async (mindmap = false): Promise<void> => {
     if (busy) return;
     setBusy(true);
     try {
-      const name = window.prompt("文档标题", "未命名文档");
-      if (!name?.trim()) return;
-      const r = await api.createDoc(`# ${name.trim()}\n\n`, name.trim(), searching ? null : activeFolder);
+      const name = mindmap ? "未命名导图" : "未命名文档";
+      const md = mindmap ? standaloneMindMarkdown(defaultMindDoc(name)) : `# ${name}\n\n`;
+      const r = await api.createDoc(md, name, searching ? null : activeFolder);
       navigate(`/doc/${r.id}/read`);
       reload();
-    } catch { /* 失败静默,列表不变 */ } finally {
+    } catch (e) {
+      showNote(e instanceof Error ? e.message : String(e), "err");
+    } finally {
       setBusy(false);
     }
   };
 
-  /** 导入本地 md:多选,标题取文件名(首个 heading 优先由服务端提取) */
+  /** 统一导入管道:md 建 文档(multipart 带资产)、xmind 转独立导图;结果走侧栏通知 */
+  const runImport = async (dropped: DroppedFile[]): Promise<void> => {
+    const plan = planImports(dropped);
+    if (plan.docs.length === 0) {
+      showNote("没有可导入的 Markdown / XMind 文件", "err");
+      return;
+    }
+    setImporting(true);
+    const folderId = searching ? null : activeFolder;
+    const failures: string[] = [];
+    let ok = 0;
+    for (const doc of plan.docs) {
+      try {
+        if (doc.kind === "xmind") {
+          const md = standaloneMindMarkdown(await importXmind(new Uint8Array(await doc.file.file.arrayBuffer())));
+          await api.createDoc(md, doc.title, folderId);
+        } else {
+          const contentMd = await doc.file.file.text();
+          await api.createDocMultipart(buildDocForm(doc, contentMd, plan.assets, folderId));
+        }
+        ok += 1;
+      } catch {
+        failures.push(doc.title);
+      }
+    }
+    setImporting(false);
+    reload();
+    showNote(importSummary(ok, failures, plan.skipped.length), failures.length > 0 ? "err" : "ok");
+  };
+
+  /** 文件选择器入口(散文件,无相对路径) */
   const importFiles = (files: FileList | null): void => {
     if (!files || files.length === 0) return;
+    void runImport(Array.from(files).map((f) => ({ path: f.name, file: f })));
+  };
+
+  /** 拖入外部文件 → 递归读相对路径后走统一导入管道 */
+  const dropImport = (dt: DataTransfer): void => {
+    setFileOver(false);
+    void readDroppedFiles(dt).then(runImport);
+  };
+
+  /** 行内编辑提交(新建目录/重命名);空值/未变更 = 取消 */
+  const commitEdit = (): void => {
+    const cur = editing;
+    if (!cur) return;
+    setEditing(null);
+    const value = cur.value.trim();
+    if (!value) return;
     void (async () => {
-      let okCount = 0;
-      const failures: string[] = [];
-      for (const f of Array.from(files)) {
-        if (!/\.(md|markdown|txt)$/i.test(f.name)) {
-          failures.push(`${f.name}(非 Markdown)`);
-          continue;
+      try {
+        if (cur.kind === "newFolder") {
+          await api.createFolder(value, cur.parentId);
+          const pid = cur.parentId;
+          if (pid !== null) setExpanded((s) => new Set(s).add(pid));
+        } else if (cur.kind === "renameFolder") {
+          const old = folders.find((f) => f.id === cur.id)?.name;
+          if (value === old) return;
+          await api.renameFolder(cur.id, value);
+        } else {
+          const old = mine.find((d) => d.id === cur.id)?.title;
+          if (value === old) return;
+          await api.renameDoc(cur.id, value);
         }
-        try {
-          const md = await f.text();
-          const title = f.name.replace(/\.(md|markdown|txt)$/i, "");
-          await api.createDoc(md, title, searching ? null : activeFolder);
-          okCount += 1;
-        } catch (e) {
-          failures.push(`${f.name}:${e instanceof Error ? e.message : String(e)}`);
-        }
+        reload();
+      } catch (e) {
+        showNote(e instanceof Error ? e.message : String(e), "err");
       }
-      reload();
-      window.alert(
-        `导入完成:成功 ${okCount} 篇${failures.length > 0 ? `\n失败:\n${failures.join("\n")}` : ""}`,
-      );
     })();
   };
 
-  const newFolder = async (parentId: number | null): Promise<void> => {
-    const parent = folders.find((f) => f.id === parentId);
-    const name = window.prompt(parent ? `在「${parent.name}」下新建子目录` : "目录名称");
-    if (!name?.trim()) return;
-    try {
-      await api.createFolder(name.trim(), parentId);
-      if (parentId !== null) setExpanded((s) => new Set(s).add(parentId));
-      reload();
-    } catch (e) {
-      window.alert(e instanceof Error ? e.message : String(e));
-    }
+  const newFolder = (parentId: number | null): void => {
+    setEditing({ kind: "newFolder", parentId, value: "" });
   };
 
   /** 拖拽落下:文档或目录 → 目标目录(null = 根) */
@@ -334,17 +416,33 @@ export function DocListPanel({
           >
             <ChevronIcon expanded={isOpen} />
           </button>
-          <button
-            type="button"
-            className="w-side-folder-name"
-            title={f.name}
-            aria-expanded={isOpen}
-            aria-controls={`folder-children-${f.id}`}
-            onClick={() => toggleFolder(f.id)}
-          >
-            <span className="w-side-fico"><FolderIcon open={isOpen} /></span>
-            <span className="w-side-folder-label">{f.name}</span>
-          </button>
+          {editing?.kind === "renameFolder" && editing.id === f.id ? (
+            <input
+              className="w-inline-edit in-row"
+              value={editing.value}
+              autoFocus
+              ref={(el) => el?.select()}
+              onChange={(e) => setEditing({ kind: "renameFolder", id: f.id, value: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing) commitEdit();
+                if (e.key === "Escape") setEditing(null);
+                e.stopPropagation();
+              }}
+              onBlur={commitEdit}
+            />
+          ) : (
+            <button
+              type="button"
+              className="w-side-folder-name"
+              title={f.name}
+              aria-expanded={isOpen}
+              aria-controls={`folder-children-${f.id}`}
+              onClick={() => toggleFolder(f.id)}
+            >
+              <span className="w-side-fico"><FolderIcon open={isOpen} /></span>
+              <span className="w-side-folder-label">{f.name}</span>
+            </button>
+          )}
           <span className="w-side-folder-cnt">{count(f.id)}</span>
           <button
             type="button"
@@ -358,14 +456,12 @@ export function DocListPanel({
             <span className="w-side-folder-pop">
               <button type="button" onClick={() => {
                 setMenuFolder(null);
-                void newFolder(f.id);
+                setExpanded((st) => new Set(st).add(f.id));
+                newFolder(f.id);
               }}>新建子目录</button>
-              <button type="button" onClick={async () => {
+              <button type="button" onClick={() => {
                 setMenuFolder(null);
-                const name = window.prompt("新目录名", f.name);
-                if (!name?.trim()) return;
-                await api.renameFolder(f.id, name.trim()).catch(() => {});
-                reload();
+                setEditing({ kind: "renameFolder", id: f.id, value: f.name });
               }}>重命名</button>
               <button type="button" onClick={async () => {
                 setMenuFolder(null);
@@ -387,6 +483,16 @@ export function DocListPanel({
             className="w-side-children"
             style={{ "--tree-guide-left": `${12 + depth * 16}px` } as React.CSSProperties}
           >
+            {editing?.kind === "newFolder" && editing.parentId === f.id ? (
+              <InlineNameInput
+                value={editing.value}
+                onChange={(v) => setEditing({ kind: "newFolder", parentId: f.id, value: v })}
+                onCommit={commitEdit}
+                onCancel={() => setEditing(null)}
+                depth={depth + 1}
+                placeholder="新目录名"
+              />
+            ) : null}
             {kids.map((c) => folderRow(c, depth + 1))}
             {docs.map((d) => docRow(d, undefined, depth + 1))}
             {kids.length === 0 && docs.length === 0 ? (
@@ -412,12 +518,7 @@ export function DocListPanel({
 
   const doRename = (d: DocSummary): void => {
     setDocMenu(null);
-    const title = window.prompt("新标题", d.title);
-    if (!title?.trim() || title.trim() === d.title) return;
-    void api
-      .renameDoc(d.id, title.trim())
-      .then(() => reload())
-      .catch((e) => window.alert(e instanceof Error ? e.message : String(e)));
+    setEditing({ kind: "renameDoc", id: d.id, value: d.title });
   };
 
   const doMove = (d: DocSummary, folderId: number | null): void => {
@@ -444,7 +545,24 @@ export function DocListPanel({
           navigate(`/doc/${d.id}/read`);
         }}
       >
-        <span className="t"><FileIcon />{d.title}</span>
+        {editing?.kind === "renameDoc" && editing.id === d.id ? (
+          <input
+            className="w-inline-edit in-row"
+            value={editing.value}
+            autoFocus
+            ref={(el) => el?.select()}
+            onClick={(ev) => ev.preventDefault()}
+            onChange={(e) => setEditing({ kind: "renameDoc", id: d.id, value: e.target.value })}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) commitEdit();
+              if (e.key === "Escape") setEditing(null);
+              e.stopPropagation();
+            }}
+            onBlur={commitEdit}
+          />
+        ) : (
+          <span className="t">{d.kind === "mindmap" ? <MindmapIcon /> : <FileIcon />}{d.title}</span>
+        )}
         <span className="m">{meta ?? ROLE_LABEL[d.role] ?? d.role}</span>
         <span className="w-side-doc-ops">
           <button
@@ -510,7 +628,7 @@ export function DocListPanel({
     : tab === "shared" ? shared : tab === "recent" ? recentDocs : tab === "starred" ? starredDocs : mine;
   const emptyHint = searching
     ? "没有匹配的文档"
-    : tab === "recent" ? "还没有打开过文档" : tab === "starred" ? "暂无收藏——把鼠标放到文档上点 ☆" : tab === "shared" ? "暂无共享文档" : "暂无文档";
+    : tab === "recent" ? "还没有打开过文档" : tab === "starred" ? "暂无收藏——把鼠标放到文档上点 ☆" : tab === "shared" ? "暂无共享文档" : "暂无文档——点上方按钮,或把 .md 文件拖进侧栏";
 
   const showTree = tab === "mine" && !searching;
 
@@ -529,7 +647,7 @@ export function DocListPanel({
           <button type="button" title="新建文档" onClick={() => void newDoc()}><span className="plus">＋</span></button>
           <label className="w-mini-btn" title="导入本地 Markdown">
             <span>⬆</span>
-            <input type="file" accept=".md,.markdown,.txt" multiple hidden onChange={(e) => { importFiles(e.target.files); e.target.value = ""; }} />
+            <input type="file" accept=".md,.markdown,.txt,.xmind" multiple hidden onChange={(e) => { importFiles(e.target.files); e.target.value = ""; }} />
           </label>
         </div>
         <div className="w-mini-bottom">
@@ -540,7 +658,27 @@ export function DocListPanel({
   }
 
   return (
-    <aside className="w-sidebar">
+    <aside
+      className={`w-sidebar ${fileOver ? "file-over" : ""}`}
+      onDragOver={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          setFileOver(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.relatedTarget === null) setFileOver(false);
+      }}
+      onDrop={(e) => {
+        if (Array.from(e.dataTransfer.types).includes("Files")) {
+          e.preventDefault();
+          dropImport(e.dataTransfer);
+        }
+      }}
+    >
+      {fileOver ? (
+        <div className="w-drop-hint">松开导入到{activeFolder ? `「${folders.find((f) => f.id === activeFolder)?.name ?? ""}」` : "根目录"}(支持 .md / .xmind 与图片资产)</div>
+      ) : null}
       <button
         type="button"
         className={`w-navitem ${tab === "mine" ? "active" : ""}`}
@@ -590,15 +728,18 @@ export function DocListPanel({
         <span className="cnt">{shared.length}</span>
       </button>
 
+      {note ? <div className={`w-side-note ${note.tone}`}>{note.text}</div> : null}
+      {importing ? <div className="w-side-note">导入中…</div> : null}
       {tab === "mine" ? (
         <div className="w-side-actions">
           <button className="w-btn sm" disabled={busy} title="新建文档(当前目录)" onClick={() => void newDoc()}>＋ 文档</button>
+          <button className="w-btn sm" disabled={busy} title="新建思维导图(当前目录)" onClick={() => void newDoc(true)}>＋ 导图</button>
           <button className="w-btn sm" title="新建目录(当前目录下)" onClick={() => void newFolder(searching ? null : activeFolder)}>＋ 目录</button>
-          <label className="w-btn sm w-import-btn" title="导入本地 Markdown 文件(可多选)">
+          <label className="w-btn sm w-import-btn" title="导入本地 Markdown / XMind 文件(可多选)">
             ⬆ 导入
             <input
               type="file"
-              accept=".md,.markdown,.txt"
+              accept=".md,.markdown,.txt,.xmind"
               multiple
               hidden
               onChange={(e) => {
@@ -611,6 +752,15 @@ export function DocListPanel({
       ) : null}
 
       <div className="w-side-scroll">
+        {editing?.kind === "newFolder" && editing.parentId === null ? (
+          <InlineNameInput
+            value={editing.value}
+            onChange={(v) => setEditing({ kind: "newFolder", parentId: null, value: v })}
+            onCommit={commitEdit}
+            onCancel={() => setEditing(null)}
+            placeholder="新目录名"
+          />
+        ) : null}
         {searching ? (
           <div className="w-navtitle">{`搜索「${query.trim()}」· ${tabDocs.length} 篇`}</div>
         ) : showTree ? (

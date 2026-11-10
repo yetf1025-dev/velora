@@ -48,7 +48,7 @@ export function LoginPage({
             value={username}
             autoFocus
             onChange={(e) => setUsername(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
           />
         </div>
         <div className="field">
@@ -59,7 +59,7 @@ export function LoginPage({
             placeholder="域密码"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && submit()}
+            onKeyDown={(e) => e.key === "Enter" && !e.nativeEvent.isComposing && submit()}
           />
         </div>
         {error ? <div style={{ color: "var(--danger)", fontSize: 13, marginBottom: 10 }}>{error}</div> : null}

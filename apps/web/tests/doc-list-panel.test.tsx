@@ -29,6 +29,20 @@ async function openMenu(name: string): Promise<void> {
   await click(folderRow(name).querySelector<HTMLButtonElement>(".w-side-folder-menu")!);
 }
 
+/** 行内命名输入填值并 Enter 提交(Esc 取消另行派发) */
+async function submitInline(name: string): Promise<void> {
+  const input = () => container.querySelector<HTMLInputElement>(".w-inline-edit");
+  if (!input()) throw new Error("行内输入未出现");
+  const set = (v: string): void => {
+    const target = input();
+    if (!target) throw new Error("行内输入消失");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(target, v);
+    target.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  await act(async () => { set(name); });
+  await act(async () => { input()?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); });
+}
+
 async function render(query = ""): Promise<void> {
   await act(async () => {
     root.render(<DocListPanel route="/docs" query={query} navigate={() => {}} />);
@@ -49,7 +63,6 @@ beforeEach(async () => {
     folders.push(folder);
     return folder;
   });
-  vi.stubGlobal("prompt", vi.fn(() => "子目录"));
   vi.stubGlobal("alert", vi.fn());
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -64,25 +77,27 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-describe("云端子目录创建", () => {
-  it("菜单以所在目录为父目录，而不是当前选中的目录，并立即展开和刷新", async () => {
+describe("云端子目录创建(行内输入)", () => {
+  it("菜单以所在目录为父目录,输入 Enter 提交", async () => {
     await click(folderRow("学习笔记").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     await openMenu("技术文档");
-    vi.mocked(window.prompt).mockReturnValue("  架构设计  ");
     await click(button("新建子目录"));
+    // 输入行出现在「技术文档」的子级区(而不是当前选中的学习笔记)
+    await submitInline("  架构设计  ");
     expect(api.createFolder).toHaveBeenCalledWith("架构设计", 1);
     expect(folderRow("架构设计").closest(".w-side-children")).not.toBeNull();
     expect(container.querySelector(".w-side-folder-pop")).toBeNull();
 
     await openMenu("架构设计");
-    vi.mocked(window.prompt).mockReturnValue("接口定义");
     await click(button("新建子目录"));
+    await submitInline("接口定义");
     expect(api.createFolder).toHaveBeenLastCalledWith("接口定义", 3);
     expect(folderRow("接口定义").style.paddingLeft).toBe("36px"); // 4 + depth*16(mac 树缩进)
   });
 
   it("顶部入口在未选择目录时创建根目录并立即刷新", async () => {
     await click(button("＋ 目录"));
+    await submitInline("子目录");
     expect(api.createFolder).toHaveBeenCalledWith("子目录", null);
     expect(folderRow("子目录").closest(".w-side-children")).toBeNull();
   });
@@ -90,23 +105,35 @@ describe("云端子目录创建", () => {
   it("顶部入口在选择目录时创建子目录并自动展开", async () => {
     await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     await click(button("＋ 目录"));
+    await submitInline("子目录");
     expect(api.createFolder).toHaveBeenCalledWith("子目录", 1);
     expect(folderRow("子目录").closest(".w-side-children")).not.toBeNull();
   });
 
-  it.each([null, "   "])("取消或空名称不发送请求: %s", async (name) => {
-    vi.mocked(window.prompt).mockReturnValue(name);
+  it("Esc 取消与空名提交都不发送请求", async () => {
     await openMenu("技术文档");
     await click(button("新建子目录"));
+    const input = container.querySelector<HTMLInputElement>(".w-inline-edit");
+    await act(async () => { input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+    expect(api.createFolder).not.toHaveBeenCalled();
+
+    await openMenu("技术文档");
+    await click(button("新建子目录"));
+    await submitInline("   ");
     expect(api.createFolder).not.toHaveBeenCalled();
     expect(api.listFolders).toHaveBeenCalledTimes(1);
   });
 
-  it("失败时显示错误，不插入虚假目录", async () => {
+  it("失败时侧栏通知错误,不插入虚假目录", async () => {
     vi.mocked(api.createFolder).mockRejectedValue(new Error("创建失败"));
     await openMenu("技术文档");
     await click(button("新建子目录"));
-    expect(window.alert).toHaveBeenCalledWith("创建失败");
+    await submitInline("新目录");
+    await vi.waitFor(() => {
+      const el = container.querySelector(".w-side-note");
+      expect(el?.textContent).toContain("创建失败");
+      expect(el?.className).toContain("err");
+    });
     expect(container.querySelectorAll(".w-side-folder-name")).toHaveLength(2);
     expect(api.listFolders).toHaveBeenCalledTimes(1);
   });
@@ -115,11 +142,12 @@ describe("云端子目录创建", () => {
     await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     await render("架构");
     await click(button("＋ 目录"));
+    await submitInline("子目录");
     expect(api.createFolder).toHaveBeenCalledWith("子目录", null);
   });
 });
 
-describe("云端目录过滤", () => {
+describe("云端目录树", () => {
   beforeEach(async () => {
     folders = [
       { id: 1, name: "技术文档", parentId: null },
@@ -155,15 +183,36 @@ describe("云端目录过滤", () => {
       .map((el) => (el.textContent?.trim() ?? "").replace(/^▤/, "").trim());
   }
 
-  it("点目录列出该目录及子目录下的文档(子目录文档不再消失)", async () => {
+  it("展开目录只显示直属子级，根目录文档始终保留", async () => {
     await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
-    const titles = docTitles();
-    expect(titles).toContain("直属文档");
-    expect(titles).toContain("子目录文档");
-    expect(titles).not.toContain("根目录文档");
+    expect(docTitles()).toEqual(["直属文档", "根目录文档"]);
+    expect(folderRow("架构")).toBeDefined();
+    await click(folderRow("架构").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
+    expect(docTitles()).toEqual(["子目录文档", "直属文档", "根目录文档"]);
   });
 
-  it("切换到「与我共享」清掉目录过滤,共享文档可见", async () => {
+  it("只有文档的目录也有展开箭头，并与名称使用同一折叠状态", async () => {
+    await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
+    const row = folderRow("架构");
+    const caret = row.querySelector<HTMLButtonElement>(".w-side-caret")!;
+    expect(caret.querySelector("svg")).not.toBeNull();
+    await click(caret);
+    expect(docTitles()).toContain("子目录文档");
+    await click(row.querySelector<HTMLButtonElement>(".w-side-folder-name")!);
+    expect(docTitles()).not.toContain("子目录文档");
+    expect(caret.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("选中目录不限制全局搜索，搜索结果不携带树缩进", async () => {
+    await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
+    await render("文档");
+    expect(docTitles()).toHaveLength(3);
+    const paddings = Array.from(container.querySelectorAll<HTMLAnchorElement>(".w-side-doc"))
+      .map((el) => el.style.paddingLeft);
+    expect(new Set(paddings).size).toBe(1);
+  });
+
+  it("选中目录后切换到「与我共享」，共享文档可见", async () => {
     await click(folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     expect(docTitles()).not.toContain("共享文档"); // 我的 tab:共享文档不在列表
     await click(navButton("与我共享"));
@@ -175,11 +224,15 @@ describe("云端目录过滤", () => {
     expect(cnt?.textContent).toBe("2");
   });
 
-  it("再次点击目录取消过滤", async () => {
+  it("再次点击目录收起全部子级，重开时保留子目录展开状态", async () => {
     const nameBtn = folderRow("技术文档").querySelector<HTMLButtonElement>(".w-side-folder-name")!;
     await click(nameBtn);
+    await click(folderRow("架构").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     await click(nameBtn);
-    expect(docTitles()).toHaveLength(3);
+    expect(docTitles()).toEqual(["根目录文档"]);
+    expect(container.querySelectorAll(".w-side-folder-name")).toHaveLength(1);
+    await click(nameBtn);
+    expect(docTitles()).toEqual(["子目录文档", "直属文档", "根目录文档"]);
   });
 });
 

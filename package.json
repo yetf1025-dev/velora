@@ -53,6 +53,7 @@
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^4.6.0",
     "happy-dom": "^20.11.2",
+    "jszip": "^3.10.1",
     "playwright": "^1.62.1",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.8.3",

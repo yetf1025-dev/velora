@@ -199,7 +199,33 @@ function CommentCard({
           「{c.anchor.quote.slice(0, 40)}」
         </button>
       ) : null}
-      {c.mismatch ? <div className="mismatch-tag">⚠ 锚点已失效(原内容被修改)</div> : null}
+      {c.mismatch ? (
+        <div className="mismatch-tag">
+          ⚠ 锚点已失效(原内容被修改)
+          <button
+            type="button"
+            className="w-btn sm"
+            style={{ marginLeft: 8 }}
+            onClick={() => {
+              // 尝试模糊搜索原锚点附近文本(取前 20 字符)
+              const text = buildDocTextIndex(editorRef.current!);
+              const shortQuote = c.anchor.quote.slice(0, 20);
+              const idx = text.toLowerCase().indexOf(shortQuote.toLowerCase());
+              if (idx !== -1) {
+                // 找到相似位置,定位过去
+                const words = text.slice(0, idx).split(/\s+/);
+                const prefix = words.slice(-5).join(" ");
+                const suffix = text.slice(idx + shortQuote.length).split(/\s+/).slice(0, 5).join(" ");
+                onJump({ ...c.anchor, prefix, suffix, quote: text.slice(idx, idx + shortQuote.length) });
+              } else {
+                window.alert("未找到相似文本,锚点可能已被完全删除");
+              }
+            }}
+          >
+            尝试重新定位
+          </button>
+        </div>
+      ) : null}
       <button
         type="button"
         className="w-reply-btn"
@@ -288,6 +314,7 @@ export function DocPage({
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportName, setExportName] = useState("");
+  const [exportProgress, setExportProgress] = useState<string | null>(null);
   /** null = 探测中;true 有附件 → 导 zip,否则 md */
   const [exportHasAssets, setExportHasAssets] = useState<boolean | null>(null);
   const [commentsOpen, setCommentsOpen] = useState(false);
@@ -1359,19 +1386,16 @@ export function DocPage({
             </div>
           </aside>
         ) : (
-          /* 收起态:等宽空占位,正文列宽恒定(展开/收起不再挤压布局导致水平跳动);FAB 悬浮其上 */
+          /* 收起态:FAB 固定在右下角,避免遮挡正文 */
           hasComments ? (
-            <>
-              <div className="w-comments-side is-placeholder" aria-hidden="true" />
-              <button
-                type="button"
-                className="w-comments-fab"
-                title="展开评论栏"
-                onClick={() => setCommentsOpen(true)}
-              >
-                💬 {comments.length}
-              </button>
-            </>
+            <button
+              type="button"
+              className="w-comments-fab"
+              title="展开评论栏"
+              onClick={() => setCommentsOpen(true)}
+            >
+              💬 {comments.length}
+            </button>
           ) : null
         )) : null}
       </div>
@@ -1399,15 +1423,19 @@ export function DocPage({
               />
             </label>
             <div className="w-export-hint">
-              {exportHasAssets === null
-                ? "正在检查附件…"
-                : exportHasAssets
-                  ? "将导出 .zip(Markdown + 附件,保持原相对路径)"
-                  : "将导出 .md(纯 Markdown 文件)"}
+              {exportProgress ? exportProgress : (
+                exportHasAssets === null
+                  ? "正在检查附件…"
+                  : exportHasAssets
+                    ? "将导出 .zip(Markdown + 附件,保持原相对路径)"
+                    : "将导出 .md(纯 Markdown 文件)"
+              )}
             </div>
             <div className="w-export-ops">
-              <button className="w-btn" onClick={() => setExportOpen(false)}>取消</button>
-              <button className="w-btn primary" disabled={!exportName.trim()} onClick={doExport}>导出</button>
+              <button className="w-btn" onClick={() => setExportOpen(false)} disabled={!!exportProgress}>取消</button>
+              <button className="w-btn primary" disabled={!exportName.trim() || !!exportProgress} onClick={doExport}>
+                {exportProgress || "导出"}
+              </button>
             </div>
           </div>
         </div>

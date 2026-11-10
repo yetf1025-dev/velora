@@ -807,7 +807,28 @@ export function DocListPanel({
           {(showTree ? tabDocs.filter((d) => d.folderId == null) : tabDocs).map((d) =>
             docRow(d, tab === "recent" ? relTime(recentAt(d.id)) : undefined),
           )}
-          {tabDocs.length === 0 && (!showTree || folders.length === 0) ? <div className="w-side-empty">{emptyHint}</div> : null}
+          {searching && tabDocs.length === 0 ? (
+            <div className="w-side-empty">
+              未找到「{query.trim()}」相关文档
+              <button
+                type="button"
+                className="w-btn sm"
+                style={{ marginTop: 8 }}
+                onClick={() => {
+                  // 清除搜索通过父组件的 query state 实现,这里通过事件通知
+                  const input = document.querySelector(".w-search input") as HTMLInputElement | null;
+                  if (input) {
+                    input.value = "";
+                    input.dispatchEvent(new Event("input", { bubbles: true }));
+                  }
+                }}
+              >
+                清除搜索
+              </button>
+            </div>
+          ) : tabDocs.length === 0 && (!showTree || folders.length === 0) ? (
+            <div className="w-side-empty">{emptyHint}</div>
+          ) : null}
         </div>
       </div>
 

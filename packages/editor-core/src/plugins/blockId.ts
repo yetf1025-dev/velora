@@ -45,6 +45,7 @@ const BLOCK_ID_NODE_TYPES = [
   "htmlBlock",
   "toc",
   "mermaid",
+  "mindmap",
   "svgBlock",
   "mathematics",
   "aiPreview",

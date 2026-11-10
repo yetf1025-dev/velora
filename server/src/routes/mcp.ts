@@ -62,7 +62,8 @@ const handler = async (c: Context) => {
   const host = c.req.header("x-forwarded-host") ?? c.req.header("host") ?? new URL(c.req.url).host;
   const proto = c.req.header("x-forwarded-proto") ?? "http";
   const api = new VeloraApi(`${proto}://${host}`, raw);
-  registerTools(server, api);
+  // HTTP 接入:工具跑在服务端,读不到客户端文件 → 关闭本地文件/关联语义,上传走 content_md
+  registerTools(server, api, { localFs: false });
   await server.connect(transport);
   return transport.handleRequest(c.req.raw);
 };

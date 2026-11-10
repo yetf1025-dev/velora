@@ -20,7 +20,17 @@ import { revalidateAnchors } from "../lib/anchor";
 import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
-import { authMiddleware, AppEnv } from "../middleware/auth";
+import type { MiddlewareHandler } from "hono";
+import { authMiddleware, optionalAuth, AppEnv } from "../middleware/auth";
+
+/** 链接分享(拿到链接可阅读)的匿名只读端点:GET /api/docs/:id 无凭证也放行,
+ *  由 accessDoc 按 linkShare=read 判定可见;其余端点一律强制登录 */
+const docsAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  if (c.req.method === "GET" && /^\/docs\/\d+$/.test(c.req.path.replace("/api", ""))) {
+    return optionalAuth(c, next);
+  }
+  return authMiddleware(c, next);
+};
 import { docAssets, docCollaborators, docRevisions, docStars, documents, folders, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
@@ -48,7 +58,7 @@ export const docsRoute = new Hono<AppEnv>();
 
 // 注意:子 app 的 use('*') 挂载后会覆盖整个 /api/*(含 auth 路由),必须按路径绑定
 docsRoute.use("/docs", authMiddleware);
-docsRoute.use("/docs/*", authMiddleware);
+docsRoute.use("/docs/*", docsAuth);
 
 /** POST /api/docs —— 上云创建。
  *  JSON:{title?, contentMd};或 multipart(assets 一步上云):
@@ -214,6 +224,12 @@ docsRoute.get("/assets/:assetId/:filename", async (c) => {
 const starredExpr = (userId: number) =>
   sql`EXISTS(SELECT 1 FROM doc_stars ds WHERE ds.doc_id = ${documents.id} AND ds.user_id = ${userId})`.mapWith(Boolean);
 
+/** 独立导图文档 = 全文仅一个 ```mindmap 围栏(JSON 正文无空行,出现空行即有其它块) */
+const kindExpr = sql<"doc" | "mindmap">`CASE WHEN LEFT(${documents.contentMd}, 3) = '\`\`\`'
+  AND TRIM(LEADING '\`' FROM LEFT(${documents.contentMd}, 40)) LIKE 'mindmap%'
+  AND LOCATE('\n\n', TRIM(TRAILING '\n' FROM ${documents.contentMd})) = 0
+  THEN 'mindmap' ELSE 'doc' END`;
+
 /** GET /api/docs —— 我创建的文档列表 */
 docsRoute.get("/docs", async (c) => {
   const user = c.get("user");
@@ -227,6 +243,7 @@ docsRoute.get("/docs", async (c) => {
       folderId: documents.folderId,
       role: docCollaborators.role,
       starred: starredExpr(user.id),
+      kind: kindExpr,
     })
     .from(documents)
     .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
@@ -253,6 +270,7 @@ docsRoute.get("/docs/shared", async (c) => {
       folderId: documents.folderId,
       role: docCollaborators.role,
       starred: starredExpr(user.id),
+      kind: kindExpr,
     })
     .from(documents)
     .innerJoin(docCollaborators, eq(docCollaborators.docId, documents.id))
@@ -293,17 +311,18 @@ docsRoute.delete("/docs/:id/star", async (c) => {
 
 /** GET /api/docs/:id —— 文档全文(reader 及以上;linkShare=read 兜底只读) */
 docsRoute.get("/docs/:id", async (c) => {
-  const user = c.get("user");
+  // 匿名链接读者无 user;uid=0 时 accessDoc 只认 linkShare=read
+  const uid = c.get("user")?.id ?? 0;
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const access = await accessDoc(user.id, docId);
+  const access = await accessDoc(uid, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   const { doc, role } = access;
   const [owner] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, doc.ownerId));
   const [star] = await db
     .select({ id: docStars.id })
     .from(docStars)
-    .where(and(eq(docStars.userId, user.id), eq(docStars.docId, docId)));
+    .where(and(eq(docStars.userId, uid), eq(docStars.docId, docId)));
   return c.json({
     id: doc.id,
     title: doc.title,
@@ -383,6 +402,14 @@ docsRoute.put("/docs/:id/content", async (c) => {
       merged = true;
     } else {
       return null; // baseVersion 超前于 head(异常):409 兜底
+    }
+
+    // 快路径下内容与云端一致(没改/改回原样):幂等返回当前版本,不写库、不涨版本、
+    // 不广播——「只是点进去没动」不再产生新版本。比对用原始串:云端存的就是客户端
+    // 上次序列化的串,同源相等即未改;规范化串(normalized)作第二判据兜底无害差异。
+    // 合并路径(merged)除外:冲突明细与版本推进是客户端「找回自己版本」的依据。
+    if (!merged && (body.contentMd === locked.contentMd || finalMd === locked.contentMd)) {
+      return { version: locked.version, contentMd: locked.contentMd, merged, conflicts: [] };
     }
 
     const next = locked.version + 1;

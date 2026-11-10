@@ -5,7 +5,10 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
-import { defaultMindDoc, importXmind, mindDocToOutline, parseMindSource, serializeMindDoc } from "@velora/editor-core";
+import { defaultMindDoc, importXmind, mindDocToOutline, parseMindSource, serializeMindDoc,
+  parseMarkdownList, listToMindmap, isMarkdownList, type MindDoc, type MindNode } from "@velora/editor-core";
+import type { Node as PMNode } from "@tiptap/pm/model";
+import type { JSONContent } from "@tiptap/react";
 import { copyText } from "../lib/clipboard";
 
 interface HandleState {
@@ -17,6 +20,44 @@ interface HandleState {
 }
 
 type MenuAction = { label: string; shortcut?: string; run: () => void };
+
+/** 整块是否为列表(列表节点,或整段都是列表文本) */
+function isListLikeBlock(node: PMNode): boolean {
+  if (node.type.name === "bulletList" || node.type.name === "orderedList") return true;
+  if (node.isTextblock) return isMarkdownList(node.textContent);
+  return false;
+}
+
+/** 块 → 缩进列表文本(列表节点按层级展开;段落直接取文本) */
+function blockToListMarkdown(node: PMNode): string {
+  if (node.isTextblock) return node.textContent;
+  const lines: string[] = [];
+  const walk = (n: PMNode, depth: number): void => {
+    if (n.type.name === "listItem") {
+      lines.push(`${"  ".repeat(depth)}- ${n.firstChild?.textContent ?? ""}`);
+      n.forEach((c) => {
+        if (c.type.name === "bulletList" || c.type.name === "orderedList") walk(c, depth + 1);
+      });
+      return;
+    }
+    if (n.type.name === "bulletList" || n.type.name === "orderedList") {
+      n.forEach((c) => walk(c, depth));
+    }
+  };
+  walk(node, 0);
+  return lines.join("\n");
+}
+
+/** 导图节点 → ProseMirror 列表节点 JSON */
+function mindNodeToListItem(n: MindNode): JSONContent {
+  const text = n.data.text ?? "";
+  const para: JSONContent = {
+    type: "paragraph",
+    content: text ? [{ type: "text", text }] : [],
+  };
+  const kids = n.children.map(mindNodeToListItem);
+  return { type: "listItem", content: kids.length > 0 ? [para, { type: "bulletList", content: kids }] : [para] };
+}
 
 export function WebBlockHandle({
   editor,
@@ -190,7 +231,18 @@ export function WebBlockHandle({
     }
     if (nodeKind === "mindmap") {
       const doc = parseMindSource((node?.attrs.source as string) ?? "");
-      return doc ? [{ label: "复制为 Markdown 大纲", run: () => void copyText(mindDocToOutline(doc)) }] : [];
+      if (!doc) return [];
+      return [
+        { label: "复制为 Markdown 大纲", run: () => void copyText(mindDocToOutline(doc)) },
+        {
+          label: "导图展平为列表",
+          run: () => convertMindToBulletList(doc),
+        },
+      ];
+    }
+    // 普通块:检测是否整块是列表,给出"转思维导图"入口
+    if (node && isListLikeBlock(node)) {
+      convert.push({ label: "列表转为思维导图", run: () => convertBlockListToMindmap() });
     }
     if (nodeKind === "toc" || nodeKind === "details") {
       return [];
@@ -253,8 +305,53 @@ export function WebBlockHandle({
     input.click();
   };
 
-  const runAction = (run: () => void): void => {
-    focusBlock();
+  /** 当前块(整块是列表)原地替换为思维导图块 */
+  const convertBlockListToMindmap = (): void => {
+    const pos = handlePosRef.current;
+    if (pos == null) return;
+    const blockNode = editor.state.doc.nodeAt(pos);
+    if (!blockNode) return;
+    const md = blockToListMarkdown(blockNode);
+    const items = parseMarkdownList(md);
+    if (items.length === 0) {
+      window.alert("当前块没有可转换的列表内容");
+      return;
+    }
+    const source = serializeMindDoc(listToMindmap(items));
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: pos, to: pos + blockNode.nodeSize }, { type: "mindmap", attrs: { source } })
+      .run();
+    setMenuOpen(false);
+    setHandle(null);
+    handlePosRef.current = null;
+  };
+
+  /** 导图展平:原地替换为嵌套列表(结构无损,节点备注不保留) */
+  const convertMindToBulletList = (doc: MindDoc): void => {
+    const pos = handlePosRef.current;
+    if (pos == null) return;
+    const blockNode = editor.state.doc.nodeAt(pos);
+    if (!blockNode) return;
+    const items = doc.root.children.map((n) => mindNodeToListItem(n));
+    // 根节点作首个条目,子节点挂在它下面,避免根标题丢失
+    const rootItem: JSONContent = {
+      type: "listItem",
+      content: [{ type: "paragraph", content: doc.root.data.text ? [{ type: "text", text: doc.root.data.text }] : [] },
+        ...(items.length > 0 ? [{ type: "bulletList", content: items }] : [])],
+    };
+    editor
+      .chain()
+      .focus()
+      .insertContentAt({ from: pos, to: pos + blockNode.nodeSize }, { type: "bulletList", content: [rootItem] })
+      .run();
+    setMenuOpen(false);
+    setHandle(null);
+    handlePosRef.current = null;
+  };
+
+  const runAction = (run: () => void): void => {    focusBlock();
     run();
     // 插入面板(table/mermaid)需要菜单保持挂载(面板是菜单兄弟节点);
     // 其他动作照旧收起菜单

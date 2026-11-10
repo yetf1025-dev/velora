@@ -1,81 +1,65 @@
 /**
- * 图片尺寸调整组件
- * 点击图片显示调整手柄，拖拽改变尺寸
+ * 图片尺寸调整(Web):选中图片后拖拽右下/左下角改变尺寸,保持原始宽高比。
+ * 尺寸写入节点 width/height 属性(序列化为 HTML width/height,Markdown 仍保留原图 URL)。
  */
-import { useState, useCallback, useRef, useEffect } from "react";
+import { useCallback, useRef, useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
 
-export function ImageResizable({ node, updateAttributes, selected }: NodeViewProps) {
+const MIN_SIZE = 80;
+
+export function ImageResizable({ node, updateAttributes, selected }: NodeViewProps): React.ReactNode {
   const [resizing, setResizing] = useState(false);
-  const [size, setSize] = useState({
-    width: (node.attrs.width as number) || null,
-    height: (node.attrs.height as number) || null,
-  });
   const imageRef = useRef<HTMLImageElement | null>(null);
-  const startRef = useRef({ x: 0, y: 0, width: 0, height: 0 });
+  /** 拖拽过程中的实时尺寸(onUp 时闭包里的 state 是旧的,必须用 ref) */
+  const liveSizeRef = useRef<{ width: number; height: number } | null>(null);
+  const startRef = useRef({ x: 0, width: 0 });
 
   const src = node.attrs.src as string;
   const alt = (node.attrs.alt as string) || "";
   const title = (node.attrs.title as string) || "";
+  const width = node.attrs.width as number | null;
+  const height = node.attrs.height as number | null;
 
-  // 开始调整尺寸
-  const startResize = useCallback((e: React.MouseEvent, corner: "se" | "sw") => {
-    e.preventDefault();
-    e.stopPropagation();
+  const startResize = useCallback(
+    (e: React.MouseEvent, corner: "se" | "sw") => {
+      e.preventDefault();
+      e.stopPropagation();
 
-    const img = imageRef.current;
-    if (!img) return;
+      const img = imageRef.current;
+      if (!img) return;
+      // naturalWidth 为 0(尚未加载完)时用渲染尺寸兜底,避免除零得到 Infinity
+      const aspect = img.naturalWidth > 0 ? img.naturalWidth / img.naturalHeight : img.width / Math.max(1, img.height);
+      if (!Number.isFinite(aspect) || aspect <= 0) return;
 
-    const rect = img.getBoundingClientRect();
-    startRef.current = {
-      x: e.clientX,
-      y: e.clientY,
-      width: rect.width,
-      height: rect.height,
-    };
+      const rect = img.getBoundingClientRect();
+      startRef.current = { x: e.clientX, width: rect.width };
+      liveSizeRef.current = { width: rect.width, height: rect.height };
+      setResizing(true);
 
-    setResizing(true);
+      const onMove = (ev: MouseEvent) => {
+        const dx = corner === "se" ? ev.clientX - startRef.current.x : startRef.current.x - ev.clientX;
+        const nextWidth = Math.max(MIN_SIZE, Math.round(startRef.current.width + dx));
+        liveSizeRef.current = { width: nextWidth, height: Math.round(nextWidth / aspect) };
+        updateAttributes({ width: liveSizeRef.current.width, height: liveSizeRef.current.height });
+      };
 
-    const onMove = (ev: MouseEvent) => {
-      const dx = corner === "se" ? ev.clientX - startRef.current.x : startRef.current.x - ev.clientX;
-      const dy = ev.clientY - startRef.current.y;
+      const onUp = () => {
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        setResizing(false);
+      };
 
-      // 保持宽高比
-      const aspectRatio = startRef.current.width / startRef.current.height;
-      let newWidth = startRef.current.width + dx;
-      let newHeight = newWidth / aspectRatio;
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    },
+    [updateAttributes],
+  );
 
-      // 限制最小尺寸
-      newWidth = Math.max(100, newWidth);
-      newHeight = Math.max(100 / aspectRatio, newHeight);
-
-      setSize({ width: Math.round(newWidth), height: Math.round(newHeight) });
-    };
-
-    const onUp = () => {
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("mouseup", onUp);
-      setResizing(false);
-
-      // 保存到节点属性
-      if (size.width && size.height) {
-        updateAttributes({ width: size.width, height: size.height });
-      }
-    };
-
-    document.addEventListener("mousemove", onMove);
-    document.addEventListener("mouseup", onUp);
-  }, [size, updateAttributes]);
-
-  // 重置尺寸
   const resetSize = useCallback(() => {
-    setSize({ width: null, height: null });
+    liveSizeRef.current = null;
     updateAttributes({ width: null, height: null });
   }, [updateAttributes]);
-
-  const displayWidth = size.width || undefined;
-  const displayHeight = size.height || undefined;
 
   return (
     <NodeViewWrapper className="image-resizable-wrapper">
@@ -85,24 +69,23 @@ export function ImageResizable({ node, updateAttributes, selected }: NodeViewPro
           src={src}
           alt={alt}
           title={title}
-          width={displayWidth}
-          height={displayHeight}
+          width={width || undefined}
+          height={height || undefined}
           draggable={false}
         />
-
-        {selected && !resizing && (
+        {selected && !resizing ? (
           <>
             <div className="resize-handle resize-se" onMouseDown={(e) => startResize(e, "se")} />
             <div className="resize-handle resize-sw" onMouseDown={(e) => startResize(e, "sw")} />
-            <div className="image-toolbar">
-              {size.width && (
-                <button className="image-btn" onClick={resetSize} title="重置尺寸">
-                  {size.width} × {size.height} px
+            {width && height ? (
+              <div className="image-toolbar">
+                <button type="button" className="image-btn" onClick={resetSize} title="重置为原始尺寸">
+                  {Math.round(width)} × {Math.round(height)} px · 重置
                 </button>
-              )}
-            </div>
+              </div>
+            ) : null}
           </>
-        )}
+        ) : null}
       </div>
     </NodeViewWrapper>
   );

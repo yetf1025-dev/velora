@@ -10,7 +10,7 @@ export interface ReadingModeState {
   focusMode: boolean;
 }
 
-export function useReadingMode(docId: number) {
+export function useReadingMode() {
   const [state, setState] = useState<ReadingModeState>({
     enabled: false,
     focusMode: false,

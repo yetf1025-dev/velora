@@ -21,6 +21,8 @@ export {
   ensureUids, findMindNode, mindFence, standaloneMindMarkdown, standaloneMindSource,
 } from "./extensions/mindmap/model";
 export type { MindDoc, MindNode, MindData } from "./extensions/mindmap/model";
+export { parseMarkdownList, listToMindmap, mindmapToList, isMarkdownList } from "./utils/listMindmapConverter";
+export type { ListItem } from "./utils/listMindmapConverter";
 export { importXmind, exportXmind, xmindSheetsToMindDoc, mindDocToXmindSheets } from "./extensions/mindmap/xmind";
 export { Mindmap } from "./extensions/mindmap";
 export { MindMapCanvas, loadMindMapEngine, browserSaveFile } from "./extensions/mindmap/MindMapCanvas";
@@ -34,6 +36,7 @@ export { SvgZoomOverlay, sizeSvgHtml } from "./extensions/svg/SvgZoomOverlay";
 export { HtmlBlock, HtmlBlockParser } from "./extensions/htmlblock/HtmlNode";
 export { Html } from "./extensions/htmlblock";
 export { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
+export { Image } from "./extensions";
 export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/blockId";
 export { CloudWsClient } from "./collab/wsClient";
 export type { WsClientDeps, LockInfo, LockHolder } from "./collab/wsClient";

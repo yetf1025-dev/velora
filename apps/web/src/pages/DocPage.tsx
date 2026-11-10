@@ -16,7 +16,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
   FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
-  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight,
+  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
@@ -30,6 +30,7 @@ import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { SvgWebView } from "../components/SvgWebView";
 import { CodeBlockWebView } from "../components/CodeBlockWebView";
+import { ImageResizable } from "../components/ImageResizable";
 import { WebBlockHandle } from "../components/BlockHandle";
 import { TableTools } from "../components/TableTools";
 import { DocToc } from "../components/Toc";
@@ -72,6 +73,13 @@ const SvgWeb = SvgNode.extend({
 const CodeBlockWeb = CodeBlockHighlight.extend({
   addNodeView() {
     return ReactNodeViewRenderer(CodeBlockWebView);
+  },
+});
+
+/** 图片 Web 版:选中后拖角改尺寸 */
+const ImageWeb = Image.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(ImageResizable);
   },
 });
 
@@ -153,6 +161,7 @@ function CommentCard({
   onSend,
   onResolve,
   onDelete,
+  onRelocate,
 }: {
   c: Comment;
   depth: number;
@@ -165,6 +174,8 @@ function CommentCard({
   onSend: (body: string, parentId: number) => void;
   onResolve?: (c: Comment, resolved: boolean) => void;
   onDelete?: (c: Comment) => void;
+  /** 锚点失效时尝试模糊重定位(depth 0 才有) */
+  onRelocate?: (c: Comment) => void;
 }): React.ReactNode {
   const name = (c as Comment & { displayName?: string }).displayName;
   const kids = childrenMap.get(c.id) ?? [];
@@ -211,28 +222,16 @@ function CommentCard({
       {c.mismatch ? (
         <div className="mismatch-tag">
           ⚠ 锚点已失效(原内容被修改)
-          <button
-            type="button"
-            className="w-btn sm"
-            style={{ marginLeft: 8 }}
-            onClick={() => {
-              // 尝试模糊搜索原锚点附近文本(取前 20 字符)
-              const text = buildDocTextIndex(editorRef.current!);
-              const shortQuote = c.anchor.quote.slice(0, 20);
-              const idx = text.toLowerCase().indexOf(shortQuote.toLowerCase());
-              if (idx !== -1) {
-                // 找到相似位置,定位过去
-                const words = text.slice(0, idx).split(/\s+/);
-                const prefix = words.slice(-5).join(" ");
-                const suffix = text.slice(idx + shortQuote.length).split(/\s+/).slice(0, 5).join(" ");
-                onJump({ ...c.anchor, prefix, suffix, quote: text.slice(idx, idx + shortQuote.length) });
-              } else {
-                window.alert("未找到相似文本,锚点可能已被完全删除");
-              }
-            }}
-          >
-            尝试重新定位
-          </button>
+          {onRelocate ? (
+            <button
+              type="button"
+              className="w-btn sm"
+              style={{ marginLeft: 8 }}
+              onClick={() => onRelocate(c)}
+            >
+              尝试重新定位
+            </button>
+          ) : null}
         </div>
       ) : null}
       <button
@@ -340,7 +339,7 @@ export function DocPage({
   /** 已解决分组展开态(默认折叠,飞书式) */
   const [resolvedOpen, setResolvedOpen] = useState(false);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
-  const readingMode = useReadingMode(docId);
+  const readingMode = useReadingMode();
   const clientRef = useRef<CloudWsClient | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -405,11 +404,12 @@ export function DocPage({
     // base 集中的 mermaid/svgBlock/htmlBlock/mindmap/codeBlock 是无视图版本,换成 Web 渲染版
     extensions: [
       ...veloraBaseExtensions().filter(
-        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap", "codeBlockLowlight"].includes(e.name),
+        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap", "codeBlockLowlight", "image"].includes(e.name),
       ),
       MermaidWeb,
       SvgWeb,
       CodeBlockWeb,
+      ImageWeb,
       Html,
       Mindmap,
       CommentHighlights,
@@ -955,6 +955,46 @@ export function DocPage({
     } catch { /* 位置失效 */ }
   };
 
+  /** 锚点失效:按原引文前缀做模糊重定位(取前 20 字,空格不敏感) */
+  const relocateComment = useCallback((c: Comment): void => {
+    const ed = editorRef.current;
+    const quote = c.anchor?.quote ?? "";
+    if (!ed || !quote.trim()) {
+      window.alert("这条评论没有可用的引文,无法重新定位");
+      return;
+    }
+    const norm = (t: string): string => t.replace(/\s+/g, "").toLowerCase();
+    const needle = norm(quote).slice(0, 20);
+    if (!needle) return;
+    const idx = buildDocTextIndex(ed.state.doc);
+    const hay = norm(idx.joined);
+    const at = hay.indexOf(needle);
+    if (at === -1) {
+      window.alert("未找到相似文本,原引文可能已被完全删除");
+      return;
+    }
+    // joined 里定位到块:取包含该偏移的块,滚动过去
+    let blockPos: number | null = null;
+    for (let i = 0; i < idx.blocks.length; i++) {
+      const start = idx.offsets[i] ?? 0;
+      const end = start + norm(idx.blocks[i].text).length;
+      if (at <= end) {
+        blockPos = idx.blocks[i].pos;
+        break;
+      }
+    }
+    if (blockPos == null) return;
+    const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
+    if (!main) return;
+    try {
+      const a = ed.view.domAtPos(blockPos + 1);
+      const rect = document.createRange();
+      rect.setStart(a.node, a.offset);
+      const box = rect.getBoundingClientRect();
+      main.scrollTo({ top: main.scrollTop + box.top - main.getBoundingClientRect().top - 16, behavior: "smooth" });
+    } catch { /* 位置失效 */ }
+  }, []);
+
   /** 收藏/取消收藏(乐观更新,失败回滚) */
   const toggleStar = (): void => {
     const next = !starred;
@@ -972,10 +1012,16 @@ export function DocPage({
       .catch(() => setExportHasAssets(false));
   };
 
+  /** 导出走浏览器原生下载:服务端返回 attachment,location.href 即可;
+   *  提示 2 秒后关窗,避免用户以为没反应又点一次 */
   const doExport = (): void => {
     const name = (exportName.trim() || doc?.title || "doc").replace(/\.(md|zip)$/i, "");
+    setExportProgress(exportHasAssets ? "正在打包附件…" : "正在生成 Markdown…");
     window.location.href = api.exportUrl(docId, name);
-    setExportOpen(false);
+    setTimeout(() => {
+      setExportProgress(null);
+      setExportOpen(false);
+    }, 1200);
   };
 
   /** 块冲突逐块找回:把编辑器中该冲突块(theirs)替换回我的版本(ours)并重新保存 */
@@ -1131,6 +1177,7 @@ export function DocPage({
           <div className="w-docsub">
             <span className={statusTone === "warn" ? "warn" : "green"}>● {saveState || "已同步"}</span>
             {` · ${doc.ownerName} · ${ROLE_LABEL[doc.role] ?? doc.role} · 更新于 ${new Date(doc.updatedAt).toLocaleString()}`}
+            {` · ${estimateReadTime(editor?.state.doc.textBetween(0, editor.state.doc.content.size, " ") ?? "")}`}
           </div>
         </div>
         <div className="spacer" />
@@ -1398,6 +1445,7 @@ export function DocPage({
                   onSend={sendReply}
                   onResolve={toggleResolve}
                   onDelete={deleteComment}
+                  onRelocate={relocateComment}
                 />
               ))}
               {orderedTop.some((c) => c.resolved) ? (
@@ -1424,6 +1472,7 @@ export function DocPage({
                           onSend={sendReply}
                           onResolve={toggleResolve}
                           onDelete={deleteComment}
+                          onRelocate={relocateComment}
                         />
                       ))
                     : null}

@@ -59,7 +59,7 @@ export function CodeBlockWebView({ node, updateAttributes }: NodeViewProps) {
         </div>
       </div>
       <pre className={showLineNumbers ? "show-line-numbers" : ""}>
-        <NodeViewContent as="code" />
+        <NodeViewContent />
       </pre>
     </NodeViewWrapper>
   );

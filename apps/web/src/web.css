@@ -111,6 +111,70 @@ a:hover { text-decoration: underline; }
   padding: 5px;
   display: flex; flex-direction: column;
 }
+
+/* ---- 阅读模式与专注模式 ---- */
+.reading-mode .vl-block-handle,
+.reading-mode .w-bubble,
+.reading-mode .w-docbar .w-docops button:not(.active) {
+  opacity: 0.3;
+  pointer-events: none;
+}
+
+.reading-mode .velora-editor {
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.focus-mode {
+  background: #FFF9E6 !important;
+}
+
+.focus-mode .w-topbar,
+.focus-mode .w-sidebar,
+.focus-mode .w-comments-side,
+.focus-mode .w-status,
+.focus-mode .vl-block-handle,
+.focus-mode .w-bubble {
+  display: none !important;
+}
+
+.focus-mode .w-docbar {
+  background: transparent;
+  border-bottom: none;
+  padding: 20px 0 10px;
+}
+
+.focus-mode .w-docbar .w-docops button:not(.active) {
+  display: none;
+}
+
+.focus-mode .w-main {
+  padding: 0 40px 60px;
+}
+
+.focus-mode .velora-editor {
+  font-size: 16px;
+  line-height: 1.9;
+  color: #2d2d2d;
+}
+
+.focus-mode .w-doc-main {
+  max-width: 680px !important;
+  margin: 0 auto;
+}
+
+.focus-mode-hint {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 100;
+  animation: fadeIn 0.3s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
 .w-block-item {
   display: flex; justify-content: space-between; align-items: center; gap: 18px;
   border: none; background: transparent; cursor: pointer;

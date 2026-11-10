@@ -21,6 +21,7 @@ import {
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
+import { useReadingMode, estimateReadTime } from "../hooks/useReadingMode";
 import { CommentHighlights, commentHlKey, buildDocTextIndex, findQuoteRange } from "../editor/commentHighlights";
 import { relTime } from "../lib/relTime";
 import type { SyncInfo } from "../App";
@@ -339,6 +340,7 @@ export function DocPage({
   /** 已解决分组展开态(默认折叠,飞书式) */
   const [resolvedOpen, setResolvedOpen] = useState(false);
   const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
+  const readingMode = useReadingMode(docId);
   const clientRef = useRef<CloudWsClient | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
   const editorRef = useRef<Editor | null>(null);
@@ -1073,7 +1075,12 @@ export function DocPage({
   }, [docId]);
 
   return (
-    <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""}`}>
+    <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""} ${readingMode.state.focusMode ? "focus-mode" : readingMode.state.enabled ? "reading-mode" : ""}`}>
+      {readingMode.state.focusMode ? (
+        <div className="focus-mode-hint">
+          <button className="w-btn sm" onClick={readingMode.exit}>退出专注模式 (Esc)</button>
+        </div>
+      ) : null}
       <div className="w-docbar">
         <span className="docicon">▤</span>
         <div className="titles">

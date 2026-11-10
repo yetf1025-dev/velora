@@ -16,7 +16,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
   FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
-  MindmapPage, useIsStandaloneMindmap,
+  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
@@ -28,6 +28,7 @@ import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { SvgWebView } from "../components/SvgWebView";
+import { CodeBlockWebView } from "../components/CodeBlockWebView";
 import { WebBlockHandle } from "../components/BlockHandle";
 import { TableTools } from "../components/TableTools";
 import { DocToc } from "../components/Toc";
@@ -63,6 +64,13 @@ const MermaidWeb = MermaidNode.extend({
 const SvgWeb = SvgNode.extend({
   addNodeView() {
     return ReactNodeViewRenderer(SvgWebView);
+  },
+});
+
+/** 增强型代码块 Web 版:带行号和复制按钮 */
+const CodeBlockWeb = CodeBlockHighlight.extend({
+  addNodeView() {
+    return ReactNodeViewRenderer(CodeBlockWebView);
   },
 });
 
@@ -392,13 +400,14 @@ export function DocPage({
   }, []);
 
   const editor = useEditor({
-    // base 集中的 mermaid/svgBlock/htmlBlock/mindmap 是无视图版本,换成 Web 渲染版
+    // base 集中的 mermaid/svgBlock/htmlBlock/mindmap/codeBlock 是无视图版本,换成 Web 渲染版
     extensions: [
       ...veloraBaseExtensions().filter(
-        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap"].includes(e.name),
+        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap", "codeBlockLowlight"].includes(e.name),
       ),
       MermaidWeb,
       SvgWeb,
+      CodeBlockWeb,
       Html,
       Mindmap,
       CommentHighlights,

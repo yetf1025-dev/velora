@@ -11,7 +11,7 @@
  */
 import { generateHTML } from "@tiptap/core";
 import type { JSONContent } from "@tiptap/core";
-import { veloraBaseExtensions } from "@velora/editor-core";
+import { mindDocToHtml, parseMindSource, veloraBaseExtensions } from "@velora/editor-core";
 import { resolveRelative } from "../platform/assetPath";
 import { renderDiagram } from "../diagram/engine";
 import { resolveThemeId } from "../diagram/themes";
@@ -52,6 +52,13 @@ export async function buildPrintHtml(
     if (node.type === "svgBlock") {
       parts.push(`<figure class="svg">${await resolveSvg(node, options)}</figure>`);
       continue;
+    }
+    if (node.type === "mindmap") {
+      const mind = parseMindSource(String(node.attrs?.source ?? ""));
+      if (mind) {
+        parts.push(mindDocToHtml(mind));
+        continue;
+      }
     }
     parts.push(generateHTML({ type: "doc", content: [node] }, extensions));
   }
@@ -145,6 +152,8 @@ th { background: var(--vl-code-bg); font-weight: 600; }
 img { max-width: 100%; }
 figure.diagram, figure.svg { display: flex; justify-content: center; margin: 1em 0; }
 figure svg { max-width: 100%; height: auto; }
+.mindmap-outline { border: 1px solid var(--vl-border); border-radius: 10px; padding: 12px 18px; margin: 1em 0; }
+.mindmap-note { color: var(--vl-text-muted); font-size: .9em; white-space: pre-wrap; }
 
 @media print {
   @page { size: ${size}; margin: 18mm 16mm; }

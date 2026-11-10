@@ -24,7 +24,21 @@ import { VSpace } from "./vspace/VSpace";
 
 /** 语法高亮代码块(lowlight common 全语言);替换 StarterKit 内置的无高亮版本 */
 const lowlight = createLowlight(common);
-export const CodeBlockHighlight = CodeBlockLowlight.configure({
+export const CodeBlockHighlight = CodeBlockLowlight.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      lineNumbers: {
+        default: false,
+        parseHTML: element => element.getAttribute('data-line-numbers') === 'true',
+        renderHTML: attributes => {
+          if (!attributes.lineNumbers) return {};
+          return { 'data-line-numbers': 'true' };
+        },
+      },
+    };
+  },
+}).configure({
   lowlight,
   defaultLanguage: "plaintext",
 });

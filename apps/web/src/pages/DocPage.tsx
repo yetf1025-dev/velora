@@ -485,6 +485,16 @@ export function DocPage({
   useEffect(() => {
     setDoc(null);
     setTitleDraft("");
+
+    // 恢复阅读位置
+    const savedScroll = localStorage.getItem(`doc-${docId}-scroll`);
+    if (savedScroll) {
+      // 延迟恢复，等待内容渲染完成
+      setTimeout(() => {
+        window.scrollTo({ top: Number(savedScroll), behavior: 'smooth' });
+      }, 100);
+    }
+
     api.getDoc(docId)
       .then((d) => {
         setDoc(d);
@@ -1029,6 +1039,29 @@ export function DocPage({
   const charCount = editor
     ? editor.state.doc.textBetween(0, editor.state.doc.content.size, "").replace(/\s+/g, "").length
     : 0;
+
+  // 保存阅读位置（防抖 1 秒）
+  useEffect(() => {
+    const saveScroll = () => {
+      const scroll = document.querySelector(".w-doc-scroll")?.scrollTop ?? window.scrollY;
+      localStorage.setItem(`doc-${docId}-scroll`, String(scroll));
+    };
+
+    let timer: ReturnType<typeof setTimeout>;
+    const handler = () => {
+      clearTimeout(timer);
+      timer = setTimeout(saveScroll, 1000);
+    };
+
+    const scrollContainer = document.querySelector(".w-doc-scroll");
+    const target = scrollContainer || window;
+    target.addEventListener("scroll", handler as EventListener);
+
+    return () => {
+      target.removeEventListener("scroll", handler as EventListener);
+      clearTimeout(timer);
+    };
+  }, [docId]);
 
   return (
     <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""}`}>

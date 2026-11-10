@@ -1,0 +1,82 @@
+/* 增强型代码块样式 */
+.code-block-enhanced {
+  position: relative;
+  margin: 1em 0;
+  border-radius: var(--vl-radius);
+  border: 1px solid var(--vl-border);
+  background: var(--vl-code-bg);
+  overflow: hidden;
+}
+
+.code-block-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: var(--vl-panel);
+  border-bottom: 1px solid var(--vl-border);
+  font-size: 12px;
+}
+
+.code-block-lang {
+  font-weight: 600;
+  color: var(--vl-text);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.code-block-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.code-block-btn {
+  border: none;
+  background: transparent;
+  color: var(--vl-text-muted);
+  font-size: 11px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all var(--vl-transition);
+}
+
+.code-block-btn:hover {
+  background: var(--vl-accent-soft);
+  color: var(--vl-accent);
+}
+
+.code-block-copy {
+  font-weight: 500;
+}
+
+.code-block-enhanced pre {
+  margin: 0;
+  padding: 12px 16px;
+  overflow-x: auto;
+  font-family: var(--vl-font-mono);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+/* 行号显示 */
+.code-block-enhanced pre.show-line-numbers {
+  counter-reset: line;
+}
+
+.code-block-enhanced pre.show-line-numbers code {
+  display: block;
+}
+
+.code-block-enhanced pre.show-line-numbers code::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2.5em;
+  margin-right: 1em;
+  padding-right: 0.5em;
+  text-align: right;
+  color: var(--vl-text-faint);
+  border-right: 1px solid var(--vl-border);
+  user-select: none;
+}

@@ -24,6 +24,18 @@ let pendingRemote: { version: number; contentMd: string } | null = null;
 /** 退出冲刷监听器(同步安装一次) */
 let quitFlushInstalled = false;
 
+/** 他人光标累积表 + 节流刷新(与 Web 端同策略:逐条 dispatch 会重排 widget) */
+const remoteCursors = new Map<string, { connId: string; userId: number; displayName: string; color: string; pos: number }>();
+let cursorFlushTimer: ReturnType<typeof setTimeout> | null = null;
+function scheduleCursorFlush(): void {
+  if (cursorFlushTimer) return;
+  cursorFlushTimer = setTimeout(() => {
+    cursorFlushTimer = null;
+    const editor = useAppStore.getState().cloudSyncTargetEditor;
+    editor?.commands.setRemoteCursors([...remoteCursors.values()]);
+  }, 80);
+}
+
 function wsUrl(serverUrl: string, docId: number): string {
   const token = useCloudStore.getState().token ?? "";
   return `${serverUrl.replace(/^http/, "ws").replace(/\/+$/, "")}/api/ws?docId=${docId}&token=${encodeURIComponent(token)}`;
@@ -158,6 +170,14 @@ export function startCloudSync(opts: { docId: number; serverUrl: string; version
       if (!editor) return;
       if (ok) editor.commands.markMyHold(blockId);
     },
+    onCursorMoved: (c) => {
+      remoteCursors.set(c.connId, c);
+      scheduleCursorFlush();
+    },
+    onCursorLeft: (connId) => {
+      remoteCursors.delete(connId);
+      scheduleCursorFlush();
+    },
     onLockState: (locks) => {
       const editor = useAppStore.getState().cloudSyncTargetEditor;
       editor?.commands.setCollabLockState(locks);
@@ -212,6 +232,12 @@ export function stopCloudSync(): void {
   cancelled = true;
   if (pushTimer) clearTimeout(pushTimer);
   pushTimer = null;
+  if (cursorFlushTimer) {
+    clearTimeout(cursorFlushTimer);
+    cursorFlushTimer = null;
+  }
+  remoteCursors.clear();
+  lastRequestedBlock = null;
   pendingRemote = null;
   client?.close();
   client = null;
@@ -235,6 +261,11 @@ export function requestLockForCurrentBlock(editor: Editor): void {
   if (!blockId || blockId === lastRequestedBlock) return;
   lastRequestedBlock = blockId;
   client.lock(blockId);
+}
+
+/** 上报自己的光标位置(协作感知);client 内部做 100ms 节流 */
+export function reportCursor(pos: number): void {
+  client?.cursor(pos);
 }
 
 /** 手动请求某块锁(设置面板等) */

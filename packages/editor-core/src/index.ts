@@ -42,4 +42,6 @@ export { CloudWsClient } from "./collab/wsClient";
 export type { WsClientDeps, LockInfo, LockHolder } from "./collab/wsClient";
 export { applyRemoteDocument } from "./collab/applyRemote";
 export { CollabLock, collabLockKey } from "./plugins/collabLock";
+export { RemoteCursors, remoteCursorsKey, REMOTE_CURSOR_TTL_MS } from "./plugins/remoteCursors";
+export type { RemoteCursor } from "./plugins/remoteCursors";
 export type { CollabLockState } from "./plugins/collabLock";

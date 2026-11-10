@@ -26,6 +26,7 @@ import {
   CodeBlockHighlight,
   Mindmap,
   MindmapPage,
+  RemoteCursors,
   useIsStandaloneMindmap,
 } from "@velora/editor-core";
 import { exportBinaryFile } from "../platform/fileService";
@@ -263,6 +264,7 @@ export function VeloraEditor() {
       SourceMarkers,
       MarkdownPaste,
       VSpace,
+      RemoteCursors,
     ],
     content: WELCOME_MARKDOWN,
     contentType: "markdown",
@@ -291,8 +293,10 @@ export function VeloraEditor() {
       // 选区进入新块 → 请求该块段落锁(云端同步中)
       if (useCloudStore.getState().cloudDoc) {
         void (async () => {
-          const { requestLockForCurrentBlock } = await import("../platform/cloudSyncBridge");
+          const { requestLockForCurrentBlock, reportCursor } = await import("../platform/cloudSyncBridge");
           requestLockForCurrentBlock(editor);
+          // 顺带上报光标位置(协作感知);客户端内部节流
+          reportCursor(editor.state.selection.from);
         })();
       }
       const { selection } = editor.state;

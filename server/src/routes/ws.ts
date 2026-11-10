@@ -10,6 +10,7 @@ import { db } from "../lib/db";
 import { verifySession } from "../lib/session";
 import { roleOf } from "../lib/perm";
 import { handleLockMessage, lockStatePayload, releaseAllOfConn } from "../lib/locks";
+import { handleCursorLeave, handleCursorMessage } from "../lib/cursorRelay";
 import { broadcast, broadcastPresence, colorForUser, joinRoom, leaveRoom } from "../lib/wsHub";
 
 export const wss = new WebSocketServer({ noServer: true });
@@ -67,8 +68,10 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
     const joinedAt = Date.now();
     ws.on("message", (data) => {
       try {
-        const msg = JSON.parse(String(data)) as { t: string; blockId?: string };
-        handleLockMessage(docId, conn, msg);
+        const msg = JSON.parse(String(data)) as { t: string; blockId?: string; pos?: number };
+        // 光标是高频消息,与锁分派分开:锁处理里没有 cursor 分支,统一进来会白白走一遍 switch
+        if (msg.t === "cursor") handleCursorMessage(docId, conn, msg);
+        else handleLockMessage(docId, conn, msg);
       } catch {
         // 非 JSON 消息忽略
       }
@@ -79,6 +82,7 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
     ws.on("close", (code, reason) => {
       console.log(`[ws] close doc=${docId} user=${uid} conn=${conn.connId} code=${code} reason=${reason?.toString?.() ?? ""} aliveMs=${Date.now() - joinedAt}`);
       releaseAllOfConn(docId, conn.connId);
+      handleCursorLeave(docId, conn.connId);
       leaveRoom(docId, conn.connId);
       broadcastPresence(docId);
       broadcastLockStateSafe(docId);

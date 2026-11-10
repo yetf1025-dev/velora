@@ -290,3 +290,40 @@
 .velora-editor .hljs-deletion { color: #b31d28; }
 .velora-editor .hljs-emphasis { font-style: italic; }
 .velora-editor .hljs-strong { font-weight: 600; }
+
+/* ── 协作光标(他人位置) ─────────────────────────────────
+   竖线用 ::before 绝对定位、宽度 2px;标签 hover 才显示,常驻会遮挡正文。
+   pointer-events: none 保证不拦截正文点击与选区。 */
+.vl-remote-caret {
+  position: relative;
+  display: inline-block;
+  width: 0;
+  height: 1.15em;
+  vertical-align: text-bottom;
+  pointer-events: none;
+}
+.vl-remote-caret::before {
+  content: "";
+  position: absolute;
+  left: -1px;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--vl-caret-color, #888);
+  border-radius: 1px;
+}
+.vl-remote-caret-label {
+  position: absolute;
+  left: -1px;
+  top: -1.35em;
+  padding: 1px 5px;
+  border-radius: 4px 4px 4px 0;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: #fff;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity var(--vl-transition);
+}
+.vl-remote-caret:hover .vl-remote-caret-label { opacity: 1; }

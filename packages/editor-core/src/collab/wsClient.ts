@@ -24,6 +24,10 @@ export type WsClientDeps = {
   onCommentDeleted?: (ids: number[]) => void;
   onDocRenamed?: (title: string) => void;
   onStatus?: (status: "connecting" | "open" | "closed") => void;
+  /** 他人光标移动(协作感知) */
+  onCursorMoved?: (c: { connId: string; userId: number; displayName: string; color: string; pos: number }) => void;
+  /** 他人光标离开(断连) */
+  onCursorLeft?: (connId: string) => void;
   /** 重连基 delay(ms),默认 1000 */
   reconnectBaseMs?: number;
 };
@@ -37,6 +41,9 @@ export class CloudWsClient {
   private attempts = 0;
   private closedByUser = false;
   private pending: PendingEdit | null = null;
+  private lastCursorAt = 0;
+  private cursorTrailing: number | null = null;
+  private cursorFlushTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(private deps: WsClientDeps) {}
 
@@ -91,6 +98,18 @@ export class CloudWsClient {
         case "docRenamed":
           this.deps.onDocRenamed?.(String(msg.title));
           break;
+        case "cursorMoved":
+          this.deps.onCursorMoved?.({
+            connId: String(msg.connId),
+            userId: Number(msg.userId),
+            displayName: String(msg.displayName ?? ""),
+            color: String(msg.color ?? "#888"),
+            pos: Number(msg.pos),
+          });
+          break;
+        case "cursorLeft":
+          this.deps.onCursorLeft?.(String(msg.connId));
+          break;
         default:
           break;
       }
@@ -108,6 +127,10 @@ export class CloudWsClient {
   close(): void {
     this.closedByUser = true;
     if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.cursorFlushTimer) {
+      clearTimeout(this.cursorFlushTimer);
+      this.cursorFlushTimer = null;
+    }
     this.stopHeartbeat();
     this.ws?.close();
     this.ws = null;
@@ -152,6 +175,27 @@ export class CloudWsClient {
 
   unlock(blockId: string): void {
     this.send({ t: "unlock", blockId });
+  }
+
+  /** 上报自己的光标位置(客户端节流 100ms;服务端另有 40ms 兜底) */
+  cursor(pos: number): void {
+    const now = Date.now();
+    if (now - this.lastCursorAt < 100) {
+      // 落在窗口内的位置先存着,由定时补齐最后一次,避免"停下后停在旧位置"
+      this.cursorTrailing = pos;
+      if (!this.cursorFlushTimer) {
+        this.cursorFlushTimer = setTimeout(() => {
+          this.cursorFlushTimer = null;
+          const p = this.cursorTrailing;
+          this.cursorTrailing = null;
+          if (p != null) this.cursor(p);
+        }, 100);
+      }
+      return;
+    }
+    this.lastCursorAt = now;
+    this.cursorTrailing = null;
+    this.send({ t: "cursor", pos: Math.round(pos) });
   }
 
   get pendingEdit(): PendingEdit | null {

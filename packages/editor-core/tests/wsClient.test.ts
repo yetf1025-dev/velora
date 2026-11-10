@@ -150,3 +150,61 @@ describe("CloudWsClient", () => {
     e.destroy();
   });
 });
+
+describe("CloudWsClient 光标", () => {
+  it("收到 cursorMoved / cursorLeft 时分发给依赖", async () => {
+    const onCursorMoved = vi.fn();
+    const onCursorLeft = vi.fn();
+    const client = new CloudWsClient({
+      url: "ws://x/api/ws?docId=1",
+      submit: async () => 1,
+      getLocalMd: () => "",
+      getLocalVersion: () => 0,
+      onDocUpdated: () => {},
+      onCursorMoved,
+      onCursorLeft,
+    });
+    client.connect();
+    const ws = lastSocket();
+    ws.__open();
+    ws.__msg({ t: "cursorMoved", connId: "c9", userId: 3, displayName: "李四", color: "#0091ff", pos: 42 });
+    expect(onCursorMoved).toHaveBeenCalledWith({
+      connId: "c9", userId: 3, displayName: "李四", color: "#0091ff", pos: 42,
+    });
+    ws.__msg({ t: "cursorLeft", connId: "c9" });
+    expect(onCursorLeft).toHaveBeenCalledWith("c9");
+    client.close();
+  });
+
+  it("节流:100ms 内多次 cursor 只发首条,窗口结束后补发最后位置", async () => {
+    vi.useFakeTimers();
+    const client = new CloudWsClient({
+      url: "ws://x/api/ws?docId=1",
+      submit: async () => 1,
+      getLocalMd: () => "",
+      getLocalVersion: () => 0,
+      onDocUpdated: () => {},
+    });
+    client.connect();
+    const ws = lastSocket();
+    ws.__open();
+
+    client.cursor(1);
+    client.cursor(2);
+    client.cursor(3);
+    const cursors = (): unknown[] =>
+      ws.sent.map((s) => JSON.parse(s)).filter((m: { t: string }) => m.t === "cursor");
+    // 首条立即发出,后续落在节流窗口内
+    expect(cursors()).toHaveLength(1);
+    expect((cursors()[0] as { pos: number }).pos).toBe(1);
+
+    vi.advanceTimersByTime(150);
+    // 窗口结束后补发最后位置 3(而不是停在 1)
+    const after = cursors();
+    expect(after.length).toBe(2);
+    expect((after[1] as { pos: number }).pos).toBe(3);
+
+    client.close();
+    vi.useRealTimers();
+  });
+});

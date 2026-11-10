@@ -16,7 +16,7 @@ import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
   FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
-  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image,
+  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image, RemoteCursors,
 } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
@@ -420,6 +420,7 @@ export function DocPage({
       }),
       FormattingKeymap,
       SourceMarkers,
+      RemoteCursors,
     ],
     content: "",
     contentType: "markdown",
@@ -581,6 +582,38 @@ export function DocPage({
     // 高亮永久丢失(约一半概率,取决于两个并行请求的完成顺序)
   }, [comments, editor, doc, highlightQuotes]);
 
+  /** 他人光标累积表:connId → 光标;节流刷新进编辑器插件 */
+  const remoteCursorsRef = useRef(new Map<string, { connId: string; userId: number; displayName: string; color: string; pos: number }>());
+  const cursorFlushTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const scheduleCursorFlush = useCallback((): void => {
+    if (cursorFlushTimerRef.current) return;
+    cursorFlushTimerRef.current = setTimeout(() => {
+      cursorFlushTimerRef.current = null;
+      const ed = editorRef.current;
+      if (!ed) return;
+      ed.commands.setRemoteCursors([...remoteCursorsRef.current.values()]);
+    }, 80);
+  }, []);
+
+  // 自己的光标位置上报(选区变化 / 打字 → ws.cursor)
+  useEffect(() => {
+    if (!editor) return;
+    const onSel = ({ transaction }: { transaction: { selectionSet?: boolean; docChanged?: boolean } }): void => {
+      if (!transaction.selectionSet && !transaction.docChanged) return;
+      const client = clientRef.current;
+      if (!client) return;
+      client.cursor(editor.state.selection.from);
+    };
+    editor.on("transaction", onSel as never);
+    return () => {
+      editor.off("transaction", onSel as never);
+      if (cursorFlushTimerRef.current) {
+        clearTimeout(cursorFlushTimerRef.current);
+        cursorFlushTimerRef.current = null;
+      }
+    };
+  }, [editor]);
+
   // WS 协同(只读/链接访问者也连:实时收评论与他人更新;只读不会触发提交/锁)
   useEffect(() => {
     if (!doc || !editor) return;
@@ -642,6 +675,16 @@ export function DocPage({
         applyingRef.current = false;
         syncedMdRef.current = contentMd;
         setSaveState(`已同步 v${version}`);
+      },
+      onCursorMoved: (c) => {
+        // 累积态:服务端每 40ms 可能来一条,逐条 dispatch 会重排 widget,
+        // 这里并入本地 Map,节流统一刷进插件
+        remoteCursorsRef.current.set(c.connId, c);
+        scheduleCursorFlush();
+      },
+      onCursorLeft: (connId) => {
+        remoteCursorsRef.current.delete(connId);
+        scheduleCursorFlush();
       },
       onLockState: (locks) => editor.commands.setCollabLockState(locks),
       onLockResult: (blockId, ok) => {

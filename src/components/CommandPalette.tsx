@@ -24,7 +24,7 @@ import {
   saveFile,
   switchEditMode,
 } from "../editor/editorController";
-import { isMarkdownPath } from "../platform/projectService";
+import { isOpenablePath } from "../platform/projectService";
 
 interface PaletteItem {
   id: string;
@@ -113,7 +113,7 @@ export function CommandPalette({
     const walk = (nodes: FileNode[]) => {
       for (const n of nodes) {
         if (n.isDir) walk(n.children ?? []);
-        else if (isMarkdownPath(n.path)) {
+        else if (isOpenablePath(n.path)) {
           out.push({
             id: `file:${n.path}`,
             label: n.name,

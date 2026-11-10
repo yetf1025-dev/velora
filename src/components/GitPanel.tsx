@@ -4,7 +4,7 @@ import { GitCommitHorizontal, History, RefreshCw, FileDiff, X } from "lucide-rea
 import { gitDiff, useGitStore } from "../state/gitStore";
 import { useAppStore } from "../state/appStore";
 import { openFilePath } from "../editor/editorController";
-import { isMarkdownPath } from "../platform/projectService";
+import { isOpenablePath } from "../platform/projectService";
 
 /** Git 变更面板:状态列表 + 提交 + diff 查看 */
 export function GitPanel() {
@@ -77,7 +77,7 @@ export function GitPanel() {
                 type="button"
                 className="truncate text-left hover:underline"
                 onClick={() => {
-                  if (isMarkdownPath(c.path)) {
+                  if (isOpenablePath(c.path)) {
                     void openFilePath(`${projectRoot}/${c.path}`);
                   }
                 }}

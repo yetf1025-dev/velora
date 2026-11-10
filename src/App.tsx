@@ -11,7 +11,7 @@ import { AiDiffDialog } from "./inspector/AiDiffDialog";
 import { RecoveryDialog } from "./components/RecoveryDialog";
 import { SearchPanel } from "./components/SearchPanel";
 import { LogPanel } from "./components/LogPanel";
-import { SvgZoomOverlay } from "./components/SvgZoomOverlay";
+import { SvgZoomOverlayDesktop } from "./components/SvgZoomOverlay";
 import { installGlobalErrorCapture } from "./platform/logService";
 import { loadRecoveryDraft, clearRecoveryDraft } from "./platform/recoveryService";
 import { RightPanel } from "./components/RightPanel";
@@ -34,6 +34,7 @@ import { installWheelZoom, restoreZoom, useUiZoomStore } from "./settings/uiZoom
 import { useRecentStore } from "./settings/recentStore";
 import { pathFromHash } from "./platform/multiWindow";
 import { onFileDrop, pickDroppedMarkdown } from "./platform/dragDrop";
+import { isOpenablePath } from "./platform/projectService";
 import { onSystemOpenPath } from "./platform/openFromSystem";
 import { openFromSystem } from "./editor/editorController";
 import { useEditorWidthToken } from "./settings/editorWidth";
@@ -181,7 +182,7 @@ export default function App() {
         }
         if (total > 0) {
           // 全是图片等非文档文件:明说而不是无声无息
-          useAppStore.getState().setNotice("拖入的文件不是 Markdown 文档,仅支持打开 .md / .markdown");
+          useAppStore.getState().setNotice("拖入的文件不是可打开的文档,仅支持 .md / .markdown / .xmind");
         }
       },
       setDropHover,
@@ -191,7 +192,7 @@ export default function App() {
   // 双击文件 / Finder「打开方式」(macOS Opened 事件、Windows argv)
   useEffect(() => {
     return onSystemOpenPath((paths) => {
-      const md = paths.find((p) => /\.md|\.markdown/i.test(p));
+      const md = paths.find(isOpenablePath);
       if (md) openFromSystem(md);
     });
   }, []);
@@ -234,7 +235,7 @@ export default function App() {
         onOpenChange={(open) => useAppStore.getState().setPrintDialogOpen(open)}
       />
       <AiDiffDialog />
-      <SvgZoomOverlay />
+      <SvgZoomOverlayDesktop />
       {dropHover && (
         <div className="vl-drop-hint">
           <div className="vl-drop-hint-card">松开以打开文档</div>

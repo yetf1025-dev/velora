@@ -109,7 +109,10 @@ export function CommentSidebar(): React.ReactElement {
       {comments.map((c) => (
         <div key={c.id} className={`vl-comment p-2 ${c.mismatch ? "opacity-60" : ""}`}>
           <div className="flex justify-between">
-            <span className="font-medium">{c.displayName}</span>
+            <span className="font-medium">
+              {c.displayName}
+              {c.viaAi ? <span className="ml-1 rounded-full border border-violet-200 bg-violet-50 px-1.5 py-px text-[10px] font-semibold text-violet-700" title="经 MCP 由 AI 提交">🤖 AI</span> : null}
+            </span>
             <span className="vl-settings-hint">{new Date(c.createdAt).toLocaleString()}</span>
           </div>
           <div className="mt-1">{c.body}</div>

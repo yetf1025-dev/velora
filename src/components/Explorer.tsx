@@ -6,6 +6,7 @@ import {
   FolderOpen,
   FolderPlus,
   Image as ImageIcon,
+  Network,
   RefreshCw,
 } from "lucide-react";
 import type { FileNode } from "../state/appStore";
@@ -15,7 +16,7 @@ import {
   openProject,
   refreshFileTree,
 } from "../editor/editorController";
-import { isMarkdownPath } from "../platform/projectService";
+import { isMarkdownPath, isOpenablePath, isXmindPath } from "../platform/projectService";
 
 /** Project Explorer:文件夹树 + 点击打开 + 刷新。bare 模式下不渲染外层边框(嵌在 SidePanel 里) */
 export function Explorer({ bare = false }: { bare?: boolean }) {
@@ -106,7 +107,7 @@ function TreeNode({ node, depth }: { node: FileNode; depth: number }) {
 
   const expanded = expandedPaths.includes(node.path);
   const isCurrent = currentFilePath === node.path;
-  const openable = !node.isDir && isMarkdownPath(node.path);
+  const openable = !node.isDir && isOpenablePath(node.path);
 
   return (
     <div>
@@ -159,6 +160,7 @@ function TreeNode({ node, depth }: { node: FileNode; depth: number }) {
 
 function FileTypeIcon({ name }: { name: string }) {
   if (isMarkdownPath(name)) return <FileText size={13} />;
+  if (isXmindPath(name)) return <Network size={13} />;
   if (/\.(png|jpe?g|gif|webp|svg)$/i.test(name)) return <ImageIcon size={13} />;
   return <FileIcon size={13} />;
 }

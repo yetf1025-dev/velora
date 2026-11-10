@@ -15,6 +15,7 @@ const KIND_LABELS: Record<string, string> = {
   table: "表格",
   mermaid: "Mermaid 图表",
   svgBlock: "SVG 图形",
+  mindmap: "思维导图",
   details: "折叠块",
   codeBlock: "代码块",
   toc: "目录",

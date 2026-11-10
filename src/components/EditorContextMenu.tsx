@@ -1,7 +1,7 @@
 import * as ContextMenu from "@radix-ui/react-context-menu";
 import { useState, type ReactNode } from "react";
 import { NodeSelection } from "@tiptap/pm/state";
-import { getEditor } from "../editor/editorController";
+import { getEditor, importXmindAsBlock } from "../editor/editorController";
 import { renderDiagram } from "../diagram/engine";
 import { resolveThemeId } from "../diagram/themes";
 import { aiMermaidToSvg } from "../ai/aiService";
@@ -244,6 +244,8 @@ function GenericMenu() {
       )}
       <ContextMenu.Separator className="vl-context-separator" />
       <Item onSelect={insertMermaid}>插入 Mermaid 图</Item>
+      <Item onSelect={() => editor?.chain().focus().insertMindmap().run()}>插入思维导图</Item>
+      <Item onSelect={() => void importXmindAsBlock()}>导入 XMind…</Item>
       <Item onSelect={insertDetails}>插入折叠块</Item>
       <Item onSelect={insertToc}>插入目录 (TOC)</Item>
       <ContextMenu.Separator className="vl-context-separator" />

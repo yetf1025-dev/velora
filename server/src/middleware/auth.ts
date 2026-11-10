@@ -5,7 +5,7 @@
  * - Authorization: Bearer <jwt>(桌面端会话)
  * - Cookie velora_session(Web 端)
  */
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
 import { getCookie } from "hono/cookie";
 import { eq } from "drizzle-orm";
 import { createHash } from "node:crypto";
@@ -25,6 +25,8 @@ export type AuthedUser = {
   displayName: string;
   feishuOpenId: string | null;
   avatarUrl: string | null;
+  /** 经 API Token(MCP/AI 工具)认证:该通道产生的内容可带 AI 标识 */
+  viaApiToken: boolean;
 };
 
 function sha256(s: string): string {
@@ -56,7 +58,7 @@ async function userByApiToken(token: string): Promise<AuthedUser | null> {
     void db.update(apiTokens).set({ lastUsedAt: new Date() }).where(eq(apiTokens.id, row.tokenId)).catch(() => {});
   }
   const { tokenId: _tokenId, ...user } = row;
-  return user;
+  return { ...user, viaApiToken: true };
 }
 
 async function loadUser(uid: number): Promise<AuthedUser | null> {
@@ -69,25 +71,42 @@ async function loadUser(uid: number): Promise<AuthedUser | null> {
     displayName: user.displayName,
     feishuOpenId: user.feishuOpenId,
     avatarUrl: user.avatarUrl,
+    viaApiToken: false,
   };
+}
+
+/** 凭证解析(共用于强制/可选鉴权) */
+async function resolveUser(c: Context): Promise<AuthedUser | null> {
+  const authHeader = c.req.header("authorization") ?? "";
+  const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
+  if (bearer.startsWith("vlt_")) return userByApiToken(bearer);
+  const token = bearer || getCookie(c, SESSION_COOKIE_NAME) || "";
+  const uid = token ? await verifySession(token) : null;
+  return uid != null ? loadUser(uid) : null;
 }
 
 export const authMiddleware: MiddlewareHandler<AppEnv> = async (c, next) => {
   const authHeader = c.req.header("authorization") ?? "";
   const bearer = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : "";
-  let user: AuthedUser | null = null;
   if (bearer.startsWith("vlt_")) {
     // API Token:失败即 401,不回退其他凭证(避免语义混淆)
-    user = await userByApiToken(bearer);
+    const user = await userByApiToken(bearer);
     if (!user) return c.json({ error: { code: "UNAUTHORIZED", message: "API Token 无效" } }, 401);
-  } else {
-    const token = bearer || getCookie(c, SESSION_COOKIE_NAME) || "";
-    const uid = token ? await verifySession(token) : null;
-    if (uid != null) user = await loadUser(uid);
+    c.set("user", user satisfies AuthedUser);
+    await next();
+    return;
   }
+  const user = await resolveUser(c);
   if (!user) {
     return c.json({ error: { code: "UNAUTHORIZED", message: "未登录" } }, 401);
   }
   c.set("user", user satisfies AuthedUser);
+  await next();
+};
+
+/** 可选鉴权:有有效凭证则注入 user,匿名放行(端点自行按 linkShare 判定可见性) */
+export const optionalAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const user = await resolveUser(c);
+  if (user) c.set("user", user satisfies AuthedUser);
   await next();
 };

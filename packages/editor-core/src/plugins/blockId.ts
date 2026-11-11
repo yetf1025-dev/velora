@@ -1,15 +1,20 @@
 /**
  * BlockIdPlugin —— 顶层块会话内稳定标识(AD-03,段落锁与远端选区恢复的基石)。
  *
- * - 为每个顶层块节点生成 blockId attr(nanoid),appendTransaction 补齐缺失项
- * - id 只存在于编辑会话内:序列化走 renderMarkdown,attr 不落 md(零污染)
+ * - 为每个顶层块节点生成 blockId attr,appendTransaction 补齐缺失项
+ * - id 由「块类型 + 文本内容 + 同类序号」确定性推导(见 deriveBlockId),不落 md
+ *
+ * 为什么必须是确定性的(而不是 nanoid 随机):
+ * 锁表与远端选区恢复都以 blockId 为跨端键。两个用户各自打开同一篇文档时,
+ * 随机 id 在两端完全不同 —— 线上实测 A 锁了 mwCAiISZD2、B 锁了 QJf9-cW0R8,
+ * 同一篇文档、同样的块,双方一个都对不上,虚线框因此永不出现。
+ * 确定性推导保证:同一份内容在任意客户端算出同一串 id。
  * - 新增/粘贴的顶层块在下一次事务后自动获得 id
  */
 import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Selection, Transaction } from "@tiptap/pm/state";
-import { nanoid } from "nanoid";
 
 export const blockIdPluginKey = new PluginKey("veloraBlockId");
 
@@ -54,6 +59,26 @@ const BLOCK_ID_NODE_TYPES = [
 ];
 
 /**
+ * 由「顶层块序号」推导稳定 id(确定性,跨客户端一致)。
+ *
+ * 为什么用序号而不是内容哈希:
+ * 锁的语义是「这块此刻正被人编辑」,而编辑本身就在改内容。若 id 含内容哈希,
+ * A 打一个字 id 就变,而 B 端此刻持有的还是同步前的旧内容 → 两端 id 永远错开,
+ * 等于又回到随机 id 的老问题。位置序号在「某块被编辑」期间是稳定的。
+ *
+ * 已知代价(明确接受):
+ * 在文档中部插入/删除块,其后所有块的序号平移,id 随之变化 —— 若恰好在
+ * 平移区段内锁着,虚线框会短暂错位,等 TTL(30s)自然消失,不会持续错。
+ * 这比「锁永远不生效」好得多。
+ *
+ * 编码:序号转 36 进制,前缀区分块类型,便于日志辨认。
+ */
+function deriveBlockId(node: ProseMirrorNode, index: number): string {
+  const kind = node.type.name.slice(0, 3);
+  return `${kind}${index.toString(36)}`;
+}
+
+/**
  * 为 doc 顶层缺失 blockId 的块补 id;有修改返回 true。
  *
  * 性能关键:不能用「逐块 setNodeMarkup」——每调一次都要在父节点里重建
@@ -69,10 +94,13 @@ function fillTopBlockIds(
   tr: Transaction,
 ): boolean {
   const children: ProseMirrorNode[] = [];
+  let index = 0;
   let missing = 0;
   state.doc.forEach((node: ProseMirrorNode) => {
+    const i = index++;
     if (node.attrs.blockId == null) {
-      children.push(node.type.create({ ...node.attrs, blockId: nanoid(10) }, node.content, node.marks));
+      const id = deriveBlockId(node, i);
+      children.push(node.type.create({ ...node.attrs, blockId: id }, node.content, node.marks));
       missing += 1;
     } else {
       children.push(node);

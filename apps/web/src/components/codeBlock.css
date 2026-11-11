@@ -1,0 +1,116 @@
+/* 代码块(Web NodeView):头部工具条 + 正文(可选行号槽)。
+   外层不设 overflow:hidden —— 协同锁的 ::after 署名要能探出块外;
+   圆角由头部/正文各自承担。 */
+.vl-code {
+  position: relative;
+  margin: 1em 0;
+  border: 1px solid var(--vl-border);
+  border-radius: var(--vl-radius-lg);
+  background: var(--vl-code-bg);
+}
+
+/* ── 头部 ── */
+.vl-code-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 8px 0 6px;
+  background: var(--vl-panel);
+  border-bottom: 1px solid var(--vl-border);
+  border-radius: calc(var(--vl-radius-lg) - 1px) calc(var(--vl-radius-lg) - 1px) 0 0;
+  font-family: var(--vl-font-ui);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.vl-code-spacer { flex: 1; }
+
+.vl-code-lang,
+.vl-code-select {
+  font: 600 12px/1 var(--vl-font-ui);
+  letter-spacing: 0.02em;
+  color: var(--vl-text-muted);
+}
+.vl-code-lang { padding: 0 8px; }
+.vl-code-select {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 22px 6px 8px;
+  background-color: transparent;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 10 10'><path d='M2 3.5 5 6.5 8 3.5' fill='none' stroke='%238a98ae' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-repeat: no-repeat;
+  background-position: right 7px center;
+  cursor: pointer;
+  transition: background-color var(--vl-transition), color var(--vl-transition);
+}
+.vl-code-select:hover {
+  background-color: var(--vl-panel-active);
+  color: var(--vl-text);
+}
+.vl-code-select:focus-visible,
+.vl-code-btn:focus-visible {
+  outline: 2px solid var(--vl-accent);
+  outline-offset: 1px;
+}
+
+.vl-code-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--vl-text-faint);
+  font: 500 12px/1 var(--vl-font-ui);
+  cursor: pointer;
+  transition: background-color var(--vl-transition), color var(--vl-transition);
+}
+.vl-code-btn:hover {
+  background: var(--vl-panel-active);
+  color: var(--vl-text);
+}
+.vl-code-btn.on {
+  background: var(--vl-accent-soft);
+  color: var(--vl-accent-text);
+}
+.vl-code-btn.done { color: var(--vl-success); }
+.vl-code-btn.fail { color: var(--vl-danger); }
+
+/* ── 正文 ── */
+.vl-code-body {
+  display: flex;
+  align-items: stretch;
+}
+/* 行号槽:与 pre 同字号/行高/上下内边距,逐行对齐;不随 pre 横向滚动 */
+.vl-code-gutter {
+  flex: none;
+  padding: 14px 10px 14px 14px;
+  border-right: 1px solid var(--vl-border);
+  font-family: var(--vl-font-mono);
+  font-size: 0.875em;
+  line-height: 1.6;
+  text-align: right;
+  white-space: pre;
+  color: var(--vl-text-faint);
+  user-select: none;
+  -webkit-user-select: none;
+}
+.velora-editor .vl-code .vl-code-pre {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  overflow-x: auto;
+}
+/* NodeViewContent 默认 white-space: pre-wrap,折行会让行号错位:强制不折行,横向滚动 */
+.vl-code-pre > * {
+  white-space: pre !important;
+  min-width: max-content;
+}

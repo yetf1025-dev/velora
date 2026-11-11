@@ -718,13 +718,7 @@ a.w-card:hover { text-decoration: none; }
 .w-article .ProseMirror { outline: none; min-height: 420px; }
 .w-article .ProseMirror p:first-child { margin-top: 0; }
 .w-article .ProseMirror h1:first-child { margin-top: 0; }
-/* 协同锁高亮(editor-core CollabLock) */
-.w-article .vl-locked-by-other { background: #fff7ed; border-radius: 6px; position: relative; }
-.w-article .vl-lock-badge {
-  position: absolute; top: -9px; right: 8px;
-  font-size: 11px; color: #fff; padding: 1px 8px; border-radius: 999px;
-  opacity: 0.9; pointer-events: none;
-}
+/* 协同锁样式见 editor-core editor.css */
 .w-mermaid-loading { color: var(--text-3); font-size: 13px; padding: 24px; }
 /* 渲染中占位:高度由 JS 按缓存宽高比预留(无缓存时给足默认高度,减少跳动) */
 .vl-mermaid-placeholder {

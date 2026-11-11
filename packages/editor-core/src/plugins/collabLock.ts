@@ -1,6 +1,6 @@
 /**
  * CollabLock —— 段落锁编辑集成(Task 24):
- * - 他人锁定块:阻止编辑(filterTransaction 丢弃变更)+ 底色装饰 + 署名 widget
+ * - 他人锁定块:阻止编辑(filterTransaction 丢弃变更)+ 虚线框(色=持有者)+ 右下角署名(CSS ::after)
  * - 自己持有/无主块:正常编辑;取锁由桥接层在选区进入块时发起(onLockRequest 注入)
  * - lockState(服务端全量锁表)经 command 更新;lockOk/lockBusy 经 command 维护自己持有集
  */
@@ -134,16 +134,8 @@ export const CollabLock = Extension.create<CollabLockConfig>({
                   Decoration.node(offset, offset + node.nodeSize, {
                     class: "vl-locked-by-other",
                     "data-locked-by": holder.displayName,
+                    style: `--vl-lock-color: ${safeLockColor(holder.color)}`,
                   }),
-                );
-                decos.push(
-                  Decoration.widget(offset, () => {
-                    const span = document.createElement("span");
-                    span.className = "vl-lock-badge";
-                    span.style.background = holder.color;
-                    span.textContent = `${holder.displayName} 编辑中`;
-                    return span;
-                  }, { side: -1 }),
                 );
               }
             });
@@ -166,4 +158,9 @@ function findBlockRange(state: EditorState, _blockId: string): { from: number; t
     }
   });
   return found;
+}
+
+/** 颜色来自服务端,写进 style 前只放行十六进制色值(防注入) */
+function safeLockColor(c: string): string {
+  return /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : "#f76b15";
 }

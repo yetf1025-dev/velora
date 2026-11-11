@@ -5,6 +5,7 @@
 import { useCallback, useRef, useState } from "react";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
+import "./imageResizable.css";
 
 const MIN_SIZE = 80;
 

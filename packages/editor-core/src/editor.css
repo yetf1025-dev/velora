@@ -327,3 +327,30 @@
   transition: opacity var(--vl-transition);
 }
 .vl-remote-caret:hover .vl-remote-caret-label { opacity: 1; }
+
+/* ── 协同:他人正在编辑的块(CollabLock)──────────────────
+   虚线框(色 = 持有者颜色,由装饰 style 注入 --vl-lock-color)+ 右下角署名。
+   overflow 强制可见:署名 ::after 要探出块外(表格包装层等自带 overflow)。 */
+.velora-editor .vl-locked-by-other {
+  --vl-lock-color: #f76b15;
+  position: relative;
+  overflow: visible !important;
+  outline: 1.5px dashed var(--vl-lock-color);
+  outline-offset: 6px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--vl-lock-color) 5%, transparent);
+}
+.velora-editor .vl-locked-by-other::after {
+  content: "✎ " attr(data-locked-by) " 正在编辑";
+  position: absolute;
+  right: 10px;
+  bottom: -16px;
+  z-index: 3;
+  padding: 0 8px;
+  border-radius: 4px;
+  background: var(--vl-lock-color);
+  color: #fff;
+  font: 600 11px/18px var(--vl-font-ui);
+  white-space: nowrap;
+  pointer-events: none;
+}

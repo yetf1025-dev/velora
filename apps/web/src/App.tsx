@@ -12,6 +12,16 @@ import { ErrorPage } from "./pages/ErrorPage";
 import { HelpPage } from "./pages/Help";
 import { TokenPanel } from "./components/TokenPanel";
 import { ToastHost } from "./components/Toast";
+import { Tour } from "./components/Tour";
+import { WhatsNewCard } from "./components/WhatsNewCard";
+import { TOUR_STEPS, WHATS_NEW_ITEMS, WHATS_NEW_VERSION } from "./lib/whatsNew";
+import {
+  markTourDone,
+  markWhatsNewRead,
+  pickPending,
+  readWhatsNewVersion,
+  shouldShowTour,
+} from "./lib/guideState";
 import "./components/toast.css";
 import "./web.css";
 
@@ -44,6 +54,16 @@ export function App() {
   const [userOpen, setUserOpen] = useState(false);
   const [tokenOpen, setTokenOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
+
+  /* ── 登录后功能导航:首次引导(Tour)+ 新特性公告(WhatsNew) ──
+   * 判定规则见 lib/guideState.ts 与 .ai/web/designs/2026-11-11-login-tour-design.md
+   * 两者共用 `me.id` 隔离的 localStorage,内容来自 lib/whatsNew.ts。 */
+  const [tourOpen, setTourOpen] = useState(false);
+  /** Tour 是否还会出现(决定公告要不要等它先走完) */
+  const [tourPending, setTourPending] = useState(false);
+  const [whatsNewItems, setWhatsNewItems] = useState<typeof WHATS_NEW_ITEMS>([]);
+  const tourChecked = useRef(false);
+  const whatsNewChecked = useRef(false);
 
   useEffect(() => {
     const onHash = () => setRoute(currentRoute());
@@ -78,6 +98,8 @@ export function App() {
 
   // ⌘K / Ctrl+K 聚焦搜索
   useEffect(() => {
+    // 引导期间屏蔽全局快捷键:⌘⇧B 收起侧栏会直接让锚点消失,⌘K 也会抢走焦点
+    if (tourOpen) return;
     const onKey = (e: KeyboardEvent): void => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -91,13 +113,60 @@ export function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [tourOpen]);
 
   const navigate = useCallback((to: string): void => {
     window.location.hash = to;
     setRoute(to);
     document.querySelector(".w-doc-scroll, .w-scroll")?.scrollTo(0, 0);
   }, []);
+
+  /* ── 登录后功能导航:引导与公告的触发逻辑(状态声明在组件顶部) ── */
+
+  // 引导只在 /docs 能跑(锚点都在欢迎页);从深链/分享链接进来先回 /docs
+  useEffect(() => {
+    if (!probed || !me || tourChecked.current) return;
+    tourChecked.current = true;
+    if (!shouldShowTour(me.id)) return;
+    setTourPending(true);
+    // 专注模式会把侧栏宽度置 0,锚点不可见;优先恢复侧栏
+    document.documentElement.classList.remove("focus-mode", "reading-mode");
+    setSidebarCollapsed(false);
+    if (route !== "/docs") navigate("/docs");
+    // 等侧栏文档树首帧渲染完,锚点才有尺寸
+    const timer = setTimeout(() => setTourOpen(true), 600);
+    return () => clearTimeout(timer);
+  }, [probed, me, route, navigate]);
+
+  // 公告:等 Tour 结束(或确认无 Tour)后再判定,避免两个浮层叠在一起
+  useEffect(() => {
+    if (!probed || !me || tourPending || whatsNewChecked.current) return;
+    whatsNewChecked.current = true;
+    const pending = pickPending(WHATS_NEW_ITEMS, readWhatsNewVersion(me.id));
+    if (pending.length > 0) setWhatsNewItems(pending);
+  }, [probed, me, tourPending]);
+
+  const finishTour = useCallback((): void => {
+    if (!me) return;
+    markTourDone(me.id);
+    // 走完引导 = 已了解能力,把公告一并标为已读,不叠弹
+    markWhatsNewRead(me.id, WHATS_NEW_VERSION);
+    setTourOpen(false);
+    setTourPending(false);
+  }, [me]);
+
+  const skipTour = useCallback((): void => {
+    if (!me) return;
+    // 跳过不等于看过:只记 Tour 已处理;公告留到下次登录再提示
+    markTourDone(me.id);
+    setTourOpen(false);
+    setTourPending(false);
+  }, [me]);
+
+  const dismissWhatsNew = useCallback((): void => {
+    if (me) markWhatsNewRead(me.id, WHATS_NEW_VERSION);
+    setWhatsNewItems([]);
+  }, [me]);
 
   if (!probed) return <div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div>;
 
@@ -133,7 +202,7 @@ export function App() {
     if (route === "/docs") {
       page = (
         <div className="w-welcome">
-          <div className="w-welcome-hero">
+          <div className="w-welcome-hero" data-tour="welcome">
             <span className="logo">V</span>
             <h2>Velora 云端文档</h2>
             <p>从左侧选择一篇文档开始——打开即编辑,所见即所得,与桌面端同一排版引擎。</p>
@@ -172,7 +241,7 @@ export function App() {
           {sidebarCollapsed ? "»" : "«"}
         </button>
 
-        <div className="w-search">
+        <div className="w-search" data-tour="search">
           <span className="icon">⌕</span>
           <input
             ref={searchRef}
@@ -199,6 +268,7 @@ export function App() {
           ) : null}
           <button
             type="button"
+            data-tour="help"
             className={`w-top-help${route === "/help" ? " active" : ""}`}
             title="使用帮助(MCP 接入、快捷键、常见问题)"
             onClick={() => navigate("/help")}
@@ -258,6 +328,14 @@ export function App() {
 
       {tokenOpen ? <TokenPanel onClose={() => setTokenOpen(false)} /> : null}
       <ToastHost />
+
+      {/* 首次分步引导:仅欢迎页启动(锚点都在这里) */}
+      {tourOpen && route === "/docs" ? (
+        <Tour steps={TOUR_STEPS} onFinish={finishTour} onSkip={skipTour} />
+      ) : null}
+
+      {/* 新特性公告:与引导互斥,需用户主动确认 */}
+      <WhatsNewCard items={whatsNewItems} onRead={dismissWhatsNew} onClose={dismissWhatsNew} />
     </div>
   );
 }

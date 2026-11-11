@@ -689,7 +689,7 @@ export function DocListPanel({
   /* ── 收起态:窄图标条(logo + 常用入口;点击展开) ── */
   if (collapsed) {
     return (
-      <aside className="w-sidebar w-sidebar-mini">
+      <aside className="w-sidebar w-sidebar-mini" data-tour="sidebar">
         <div className="w-mini-brand" title="Velora"><span className="logo">V</span></div>
         <div className="w-mini-nav">
           <button type="button" title="我的文档" onClick={() => { setTab("mine"); expandSidebar(); }}><StackIcon /></button>
@@ -714,6 +714,7 @@ export function DocListPanel({
   return (
     <aside
       className={`w-sidebar ${fileOver ? "file-over" : ""}`}
+      data-tour="sidebar"
       onDragOver={(e) => {
         if (Array.from(e.dataTransfer.types).includes("Files")) {
           e.preventDefault();

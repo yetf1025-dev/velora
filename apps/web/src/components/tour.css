@@ -1,0 +1,147 @@
+/* 首次分步引导:遮罩 + 聚光灯 + 气泡(全部自绘,不引第三方 tour 库) */
+
+.w-tour {
+  position: fixed;
+  inset: 0;
+  z-index: 300; /* 高于 Toast(200)与各种弹层(≤80) */
+}
+
+/* 半透明底:聚光框本身用巨型 box-shadow 再盖一层,两者叠加不影响可读性 */
+.w-tour-backdrop {
+  position: absolute;
+  inset: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* 聚光框:透明盒子 + 9999px 外投影形成四周暗化;不吃鼠标事件,点击穿透到遮罩 */
+.w-tour-spot {
+  position: fixed;
+  pointer-events: none;
+  border-radius: 10px;
+  box-shadow: 0 0 0 9999px rgba(17, 24, 39, 0.55);
+  outline: 2px solid rgba(79, 111, 245, 0.9);
+  outline-offset: 0;
+  transition: top 0.18s ease, left 0.18s ease, width 0.18s ease, height 0.18s ease;
+}
+
+.w-tour-bubble {
+  position: fixed;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 12px 32px rgba(17, 24, 39, 0.18);
+  padding: 14px 16px 12px;
+  outline: none;
+  animation: w-tour-in 0.16s ease-out;
+}
+
+/* 小三角指向目标 */
+.w-tour-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  margin-left: -5px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transform: rotate(45deg);
+}
+.w-tour-bubble.arrow-up::after {
+  top: -6px;
+  border-right: none;
+  border-bottom: none;
+}
+.w-tour-bubble.arrow-down::after {
+  bottom: -6px;
+  border-left: none;
+  border-top: none;
+}
+
+@keyframes w-tour-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+.w-tour-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.w-tour-step {
+  font-size: 11.5px;
+  color: var(--primary);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.w-tour-x {
+  border: none;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+  font-size: 13px;
+  line-height: 1;
+  padding: 2px 4px;
+  border-radius: 5px;
+}
+.w-tour-x:hover { background: var(--primary-soft); color: var(--primary); }
+
+.w-tour-title {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.w-tour-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.65;
+  color: var(--text-2);
+}
+
+.w-tour-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.w-tour-dots {
+  display: inline-flex;
+  gap: 5px;
+  margin-left: auto;
+  margin-right: 4px;
+}
+.w-tour-dots i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: background 0.15s;
+}
+.w-tour-dots i.on { background: var(--primary); }
+
+.w-tour-btn {
+  font: inherit;
+  font-size: 12.5px;
+  padding: 6px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+}
+.w-tour-btn:hover:not(:disabled) { border-color: #c3d0fb; color: var(--primary); }
+.w-tour-btn:disabled { opacity: 0.45; cursor: default; }
+.w-tour-btn.ghost { background: transparent; }
+.w-tour-btn.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+.w-tour-btn.primary:hover { filter: brightness(1.05); color: #fff; }

@@ -125,6 +125,19 @@ function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: ()
   );
 }
 
+/** 按文档位置找所在的顶层块 blockId(取锁/定位共用)。
+ *  位置落在块边界内(textblock 之间)时返回 null —— 边界不属于任何块。 */
+export function blockIdAt(doc: { forEach: (f: (node: { attrs: Record<string, unknown>; nodeSize: number }, offset: number) => void) => void }, pos: number): string | null {
+  let found: string | null = null;
+  doc.forEach((node, offset) => {
+    if (found !== null) return;
+    if (pos > offset && pos <= offset + node.nodeSize) {
+      found = (node.attrs.blockId as string | null) ?? null;
+    }
+  });
+  return found;
+}
+
 /** 评论树工具:目标及其全部后代(与服务端删除的 BFS 级联同构) */
 function collectSubtreeIds(list: Comment[], rootId: number): Set<number> {
   const ids = new Set<number>([rootId]);
@@ -623,6 +636,22 @@ export function DocPage({
     }, 80);
   }, []);
 
+  /** 上次请求过锁的块 id(同一块只请求一次,与桌面端同策略) */
+  const lastLockBlockRef = useRef<string | null>(null);
+
+  /** 选区进入新块 → 请求该块段落锁。
+   *  没有这一步服务端锁表始终为空,别人的虚线框永远不会出现(此前 Web 端漏了)。
+   *  只读用户不发(服务端也会忽略),匿名读者不连 ws。 */
+  const requestLockForSelection = useCallback((): void => {
+    const ed = editorRef.current;
+    const client = clientRef.current;
+    if (!ed || !client || !ed.isEditable) return;
+    const blockId = blockIdAt(ed.state.doc, ed.state.selection.from);
+    if (!blockId || blockId === lastLockBlockRef.current) return;
+    lastLockBlockRef.current = blockId;
+    client.lock(blockId);
+  }, []);
+
   // 自己的光标位置上报(选区变化 / 打字 → ws.cursor)
   useEffect(() => {
     if (!editor) return;
@@ -631,6 +660,8 @@ export function DocPage({
       const client = clientRef.current;
       if (!client) return;
       client.cursor(editor.state.selection.from);
+      // 光标进了新块 → 顺带取该块锁(他人随即看到虚线框)
+      if (transaction.selectionSet) requestLockForSelection();
     };
     editor.on("transaction", onSel as never);
     return () => {
@@ -640,7 +671,7 @@ export function DocPage({
         cursorFlushTimerRef.current = null;
       }
     };
-  }, [editor]);
+  }, [editor, requestLockForSelection]);
 
   // WS 协同(只读/链接访问者也连:实时收评论与他人更新;只读不会触发提交/锁)
   useEffect(() => {

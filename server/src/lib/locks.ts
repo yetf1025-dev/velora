@@ -121,8 +121,12 @@ export function handleLockMessage(docId: number, conn: ConnMeta, msg: { t: strin
       if (r.ok) {
         conn.ws.send(JSON.stringify({ t: "lockOk", blockId: msg.blockId }));
         broadcastLockState(docId);
+        // 锁链路此前完全静默,断链时无从察觉(Web 端漏调用取锁,线上表现为
+        // 「只看得到光标、看不到虚线框」)。保留这一行便于线上核对。
+        console.log(`[lock] acquire doc=${docId} block=${msg.blockId} by=${conn.displayName}(${conn.userId})`);
       } else {
         conn.ws.send(JSON.stringify({ t: "lockBusy", blockId: msg.blockId, holder: r.holder }));
+        console.log(`[lock] busy doc=${docId} block=${msg.blockId} want=${conn.displayName} holder=${r.holder?.displayName}`);
       }
       return;
     }

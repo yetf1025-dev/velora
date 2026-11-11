@@ -57,6 +57,12 @@ export function tryLock(docId: number, conn: ConnMeta, blockId: string): {
       holder: { userId: existing.userId, displayName: existing.displayName, color: existing.color },
     };
   }
+  // 一把锁配一个人:取新锁时先释放该连接在本文档内的其他锁。
+  // 客户端会在转移时显式发 unlock,这里是服务端兜底 —— 网络乱序或客户端
+  // 漏发时,旧块不会一直显示「某某编辑中」(心跳会给该连接全部锁续期)。
+  for (const [otherId, entry] of table) {
+    if (otherId !== blockId && entry.connId === conn.connId) table.delete(otherId);
+  }
   table.set(blockId, {
     userId: conn.userId,
     displayName: conn.displayName,
@@ -137,7 +143,7 @@ export function handleLockMessage(docId: number, conn: ConnMeta, msg: { t: strin
       return;
     }
     case "hb": {
-      // 心跳:续期该连接全部锁;回 pong 让客户端确认链路双向通
+      // 心跳:续期该连接的锁(每连接最多一把,见 tryLock);回 pong 确认链路双向通
       conn.ws.send(JSON.stringify({ t: "pong" }));
       const table = locks.get(docId);
       if (!table) return;

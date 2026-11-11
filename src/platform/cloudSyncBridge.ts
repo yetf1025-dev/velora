@@ -237,6 +237,8 @@ export function stopCloudSync(): void {
     cursorFlushTimer = null;
   }
   remoteCursors.clear();
+  // 关闭文档:主动交还当前锁,对方立刻看到虚线框消失
+  if (lastRequestedBlock && client) client.unlock(lastRequestedBlock);
   lastRequestedBlock = null;
   pendingRemote = null;
   client?.close();
@@ -245,22 +247,30 @@ export function stopCloudSync(): void {
   useAppStore.setState({ cloudSyncStatus: null });
 }
 
+/** 自己当前持有锁的块(任意时刻最多一个,随光标转移) */
 let lastRequestedBlock: string | null = null;
 
-/** 选区进入新块时请求段落锁(幂等:同一块只发一次) */
+/**
+ * 选区进入新块 → 转移段落锁:取新块 + 立刻释放旧块。
+ * 只取不放会让别人看到「这个人走过的每一块都在编辑中」——心跳会给该连接的
+ * 全部锁续期,旧锁不会自然过期。
+ */
 export function requestLockForCurrentBlock(editor: Editor): void {
   if (!client) return;
   const { state } = editor;
   const from = state.selection.from;
   let blockId: string | null = null;
-  state.doc.forEach((node, offset: number) => {
-    if (blockId === null && from > offset && from <= offset + node.nodeSize) {
+  state.doc.forEach((node, offset) => {
+    if (blockId !== null) return;
+    if (from > offset && from <= offset + node.nodeSize) {
       blockId = (node.attrs.blockId as string | null) ?? null;
     }
   });
-  if (!blockId || blockId === lastRequestedBlock) return;
+  const prev = lastRequestedBlock;
+  if (prev === blockId) return;
   lastRequestedBlock = blockId;
-  client.lock(blockId);
+  if (prev) client.unlock(prev);
+  if (blockId) client.lock(blockId);
 }
 
 /** 上报自己的光标位置(协作感知);client 内部做 100ms 节流 */

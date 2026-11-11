@@ -21,6 +21,7 @@ import {
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
+import { planLockChange } from "../lib/lockTrack";
 import { useReadingMode, estimateReadTime } from "../hooks/useReadingMode";
 import { CommentHighlights, commentHlKey, buildDocTextIndex, findQuoteRange } from "../editor/commentHighlights";
 import { relTime } from "../lib/relTime";
@@ -636,20 +637,22 @@ export function DocPage({
     }, 80);
   }, []);
 
-  /** 上次请求过锁的块 id(同一块只请求一次,与桌面端同策略) */
-  const lastLockBlockRef = useRef<string | null>(null);
+  /** 自己当前持有锁的块(任意时刻最多一个) */
+  const heldLockRef = useRef<string | null>(null);
 
-  /** 选区进入新块 → 请求该块段落锁。
-   *  没有这一步服务端锁表始终为空,别人的虚线框永远不会出现(此前 Web 端漏了)。
+  /** 选区进入/离开块 → 转移段落锁:取新块、立刻释放旧块。
+   *  只取不放会让对方走过的每一块都持续高亮(心跳还给该连接全部锁续期)。
    *  只读用户不发(服务端也会忽略),匿名读者不连 ws。 */
   const requestLockForSelection = useCallback((): void => {
     const ed = editorRef.current;
     const client = clientRef.current;
     if (!ed || !client || !ed.isEditable) return;
-    const blockId = blockIdAt(ed.state.doc, ed.state.selection.from);
-    if (!blockId || blockId === lastLockBlockRef.current) return;
-    lastLockBlockRef.current = blockId;
-    client.lock(blockId);
+    const next = blockIdAt(ed.state.doc, ed.state.selection.from);
+    const action = planLockChange(heldLockRef.current, next);
+    if (action.unlock === null && action.lock === null) return;
+    heldLockRef.current = action.held;
+    if (action.unlock) client.unlock(action.unlock);
+    if (action.lock) client.lock(action.lock);
   }, []);
 
   // 自己的光标位置上报(选区变化 / 打字 → ws.cursor)
@@ -795,6 +798,12 @@ export function DocPage({
     client.connect();
     return () => {
       flushSave();
+      // 关闭文档/切换文档:主动交还当前锁。服务端在断连时也会释放
+      // (releaseAllOfConn),但主动释放能让对方立刻看到虚线框消失。
+      if (heldLockRef.current) {
+        client.unlock(heldLockRef.current);
+        heldLockRef.current = null;
+      }
       client.close();
       clientRef.current = null;
     };

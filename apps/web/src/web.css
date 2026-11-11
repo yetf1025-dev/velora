@@ -430,7 +430,8 @@ a:hover { text-decoration: underline; }
 .w-side-docs { display: flex; flex-direction: column; gap: 1px; }
 .w-side-doc {
   display: flex; align-items: center; gap: 4px;
-  padding: 5px 8px 5px 6px; margin: 1px 0; border-radius: 7px; color: var(--text-2);
+  padding: 5px 8px 5px 9px; margin: 1px 0; border-radius: 7px; color: var(--text-2);
+  position: relative;
 }
 .w-side-doc:hover { background: #f4f6fa; text-decoration: none; }
 .w-side-doc.active { background: var(--primary-soft); }
@@ -1186,12 +1187,19 @@ a.w-card:hover { text-decoration: none; }
 .w-title-input:hover { border-color: var(--border); }
 .w-title-input:focus { border-color: var(--primary); background: var(--surface); }
 
-/* ---- 标题目录路径(只读前缀) ---- */
+/* ---- 标题目录路径:每段可点击定位到侧栏目录 ---- */
 .w-title-path {
   color: var(--text-3); font-size: 0.85em; font-weight: 400;
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40vw;
   user-select: none;
 }
+.w-title-path-seg {
+  color: var(--text-3); text-decoration: none; cursor: pointer;
+  border-radius: 4px; padding: 1px 3px; margin-left: -3px;
+  transition: color var(--vl-transition), background-color var(--vl-transition);
+}
+.w-title-path-seg:hover { color: var(--primary); background: var(--primary-soft); }
+.w-title-path-sep { color: var(--text-3); opacity: 0.6; }
 
 /* ---- 侧栏收起:窄图标条 ---- */
 .w-sidebar-mini { align-items: center; padding: 10px 0 10px; gap: 8px; }
@@ -1224,6 +1232,17 @@ a.w-card:hover { text-decoration: none; }
 
 /* ---- 文档行:操作组(收藏 + 更多) ---- */
 .w-side-doc-wrap { position: relative; min-width: 0; }
+/* 当前打开的文档:左侧主色竖条 + 浅底(仅 w-side-doc-wrap.active 本行,不含子级) */
+.w-side-doc-wrap.active > .w-side-doc {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+.w-side-doc-wrap.active > .w-side-doc::before {
+  content: ""; position: absolute; left: 0; top: 4px; bottom: 4px;
+  width: 3px; border-radius: 2px; background: var(--primary);
+}
+.w-side-doc-wrap.active > .w-side-doc .t { color: inherit; }
 .w-side-doc-wrap .w-side-doc { padding-left: 21px !important; }
 .w-side-doc-ops {
   display: none; align-items: center; gap: 0; flex: none; margin-left: auto;

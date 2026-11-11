@@ -7,7 +7,7 @@
  * - 拖拽:文档拖到目录(或根)→ 云端移动;目录拖到目录(防成环)
  * - 搜索:顶栏输入关键字 → 只列命中(标题或所属目录名)的文档
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type DocSummary, type Folder } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { defaultMindDoc, importXmind, standaloneMindMarkdown } from "@velora/editor-core";
@@ -175,6 +175,56 @@ export function DocListPanel({
   useEffect(() => {
     setRecentTick((t) => t + 1);
   }, [route]);
+
+  /** 展开目录链上所有节点并选中目标目录(打开文档 / 点标题路径共用) */
+  const expandFolderChain = useCallback((chain: number[], focusFolder: number | null): void => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      for (const id of chain) next.add(id);
+      return next;
+    });
+    if (focusFolder !== null) setActiveFolder(focusFolder);
+    // 确保落在「我的文档」视图(其它 tab 没有目录树)
+    setTab("mine");
+  }, []);
+
+  // 当前打开的文档变化 → 默认展开其目录链(用户手动折叠后不强制;点标题路径可恢复)
+  const openDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
+  const openDoc = useMemo(() => mine.find((d) => d.id === openDocId) ?? shared.find((d) => d.id === openDocId), [mine, shared, openDocId]);
+  const prevOpenDocRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (!openDoc || openDoc.id === prevOpenDocRef.current) return;
+    prevOpenDocRef.current = openDoc.id;
+    if (openDoc.folderId == null) return;
+    // 从 folders 反推根→叶链(文档数据里只有直属 folderId)
+    const byId = new Map(folders.map((f) => [f.id, f]));
+    const chain: number[] = [];
+    let cur = byId.get(openDoc.folderId);
+    while (cur) {
+      chain.unshift(cur.id);
+      cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
+    }
+    if (chain.length > 0) expandFolderChain(chain, null);
+  }, [openDoc, folders, expandFolderChain]);
+
+  // 点标题路径段 → 展开到该目录并选中(目录被手动折叠后从此处恢复)
+  useEffect(() => {
+    const onFocusFolder = (e: Event): void => {
+      const { folderId, docId } = (e as CustomEvent<{ folderId: number; docId: number }>).detail;
+      // 展开链须从 folders 现算(文档可能与目录数据不同步)
+      const byId = new Map(folders.map((f) => [f.id, f]));
+      const chain: number[] = [];
+      let cur = byId.get(folderId);
+      while (cur) {
+        chain.unshift(cur.id);
+        cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
+      }
+      expandFolderChain(chain, folderId);
+      void docId;
+    };
+    window.addEventListener("velora:focus-folder", onFocusFolder);
+    return () => window.removeEventListener("velora:focus-folder", onFocusFolder);
+  }, [folders, expandFolderChain]);
 
   const allDocs = useMemo(() => [...mine, ...shared], [mine, shared]);
   const activeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;

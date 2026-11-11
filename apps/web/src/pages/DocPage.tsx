@@ -8,7 +8,7 @@
  * - 同步:1.5s 防抖推送;远端更新按版本闸过滤自己回声(同账号双端互通);
  *   本地有未推送修改时不被覆盖,冲突条二选一
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
@@ -313,7 +313,8 @@ export function DocPage({
 }): React.ReactNode {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
-  const [folderPath, setFolderPath] = useState("");
+  /** 文档所在目录链(结构化:每段可点击,驱动侧栏定位展开) */
+  const [folderChain, setFolderChain] = useState<{ id: number; name: string }[]>([]);
 
   // 标题宽度自适应:字符数(含中英,CJK 按 2 计)写入 CSS 变量
   const titleCh = Math.max(8, [...titleDraft].reduce((n, c) => n + (c.charCodeAt(0) > 0x2e80 ? 2 : 1), 0));
@@ -556,20 +557,20 @@ export function DocPage({
       .then((d) => {
         setDoc(d);
         setTitleDraft(d.title);
-        // 拼目录全路径(改名只改文件名,路径展示只读)
+        // 目录链:根→叶顺序,标题路径与侧栏定位共用(见 focusFolderChain)
         if (d.folderId == null) {
-          setFolderPath("");
+          setFolderChain([]);
         } else {
           void api.listFolders().then((r) => {
             const byId = new Map(r.folders.map((f) => [f.id, f]));
-            const segs: string[] = [];
+            const chain: { id: number; name: string }[] = [];
             let cur = byId.get(d.folderId!);
             while (cur) {
-              segs.unshift(cur.name);
+              chain.unshift({ id: cur.id, name: cur.name });
               cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
             }
-            setFolderPath(segs.join(" / "));
-          }).catch(() => setFolderPath(""));
+            setFolderChain(chain);
+          }).catch(() => setFolderChain([]));
         }
         versionRef.current = d.version;
         const ed = editorRef.current;
@@ -1245,8 +1246,25 @@ export function DocPage({
             >
               <StarIcon filled={starred} size={14} />
             </button>
-            {folderPath ? (
-              <span className="w-title-path" title={folderPath}>{folderPath} / </span>
+            {folderChain.length > 0 ? (
+              <span className="w-title-path" title={folderChain.map((f) => f.name).join(" / ")}>
+                {folderChain.map((f, i) => (
+                  <React.Fragment key={f.id}>
+                    <a
+                      className="w-title-path-seg"
+                      title={`定位到「${f.name}」`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        window.dispatchEvent(new CustomEvent("velora:focus-folder", { detail: { folderId: f.id, docId } }));
+                      }}
+                    >
+                      {f.name}
+                    </a>
+                    {i < folderChain.length - 1 ? <span className="w-title-path-sep"> / </span> : null}
+                  </React.Fragment>
+                ))}
+                <span className="w-title-path-sep"> / </span>
+              </span>
             ) : null}
             {canEdit ? (
               <input

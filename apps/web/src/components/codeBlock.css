@@ -80,15 +80,25 @@
 .vl-code-btn.done { color: var(--vl-success); }
 .vl-code-btn.fail { color: var(--vl-danger); }
 
-/* ── 正文 ── */
+/* ── 正文:行号槽(定宽) + 代码区(吃掉剩余宽度) ──
+   两者都是 flex 子项,必须显式约束宽度,否则长代码会把行号槽撑开到整行,
+   正文被挤成几十 px(实测过:gutter 1584px / pre 32px)。 */
 .vl-code-body {
   display: flex;
   align-items: stretch;
+  max-width: 100%;
 }
-/* 行号槽:与 pre 同字号/行高/上下内边距,逐行对齐;不随 pre 横向滚动 */
-.vl-code-gutter {
-  flex: none;
-  padding: 14px 10px 14px 14px;
+
+/* 行号槽:宽度按内容定、不参与 flex 增长、不收缩。
+   white-space 必须用 .ProseMirror 前缀:ProseMirror 自带的
+   `.ProseMirror [contenteditable="false"]{white-space:normal}` 特异性更高,
+   会把 \n 当空格、65 个行号挤成一行(实测 gutter 撑到 1582px,正文只剩 32px)。 */
+.ProseMirror .vl-code-gutter {
+  flex: 0 0 auto;
+  width: max-content;
+  min-width: 2.25em;
+  box-sizing: content-box;
+  padding: 14px 10px 14px 12px;
   border-right: 1px solid var(--vl-border);
   font-family: var(--vl-font-mono);
   font-size: 0.875em;
@@ -99,8 +109,10 @@
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* 代码区:占据剩余宽度并横向滚动;flex-basis 0 保证不被内容撑破 */
 .velora-editor .vl-code .vl-code-pre {
-  flex: 1;
+  flex: 1 1 0;
   min-width: 0;
   margin: 0;
   padding: 14px 16px;
@@ -109,8 +121,14 @@
   background: transparent;
   overflow-x: auto;
 }
-/* NodeViewContent 默认 white-space: pre-wrap,折行会让行号错位:强制不折行,横向滚动 */
+/* NodeViewContent 默认 white-space: pre-wrap,折行会让行号错位:强制不折行,横向滚动。
+   缩进保留靠 pre 容器的 white-space:pre,子元素只需不折行。 */
+.vl-code-pre,
 .vl-code-pre > * {
-  white-space: pre !important;
+  white-space: pre;
+  tab-size: 4;
+  -moz-tab-size: 4;
+}
+.vl-code-pre > * {
   min-width: max-content;
 }

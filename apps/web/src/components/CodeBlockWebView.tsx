@@ -140,9 +140,10 @@ export function CodeBlockWebView({ node, editor, updateAttributes }: NodeViewPro
         </button>
       </div>
       <div className="vl-code-body">
-        {showLn ? (
-          <div className="vl-code-gutter" contentEditable={false} aria-hidden="true">{gutter}</div>
-        ) : null}
+        {/* 行号槽不用 contentEditable={false}:会命中 ProseMirror 的
+            `.ProseMirror [contenteditable="false"]{white-space:normal}`,
+            把行号的换行当空格挤成一行。user-select:none + aria-hidden 已足够 */}
+        {showLn ? <div className="vl-code-gutter" aria-hidden="true">{gutter}</div> : null}
         <pre className="vl-code-pre">
           <NodeViewContent />
         </pre>

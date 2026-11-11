@@ -11,7 +11,7 @@ import { verifySession } from "../lib/session";
 import { roleOf } from "../lib/perm";
 import { handleLockMessage, lockStatePayload, releaseAllOfConn } from "../lib/locks";
 import { handleCursorLeave, handleCursorMessage } from "../lib/cursorRelay";
-import { broadcast, broadcastPresence, colorForUser, joinRoom, leaveRoom } from "../lib/wsHub";
+import { broadcast, broadcastPresence, colorForUser, joinRoom, joinUserRoom, leaveRoom, leaveUserRoom } from "../lib/wsHub";
 
 export const wss = new WebSocketServer({ noServer: true });
 
@@ -64,6 +64,8 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
       ws,
       readOnly,
     });
+    // 用户级房间:文档列表变更通知(与文档房间独立,断开时一并退出)
+    joinUserRoom(uid, conn);
     console.log(`[ws] join doc=${docId} user=${user?.displayName ?? uid}(${uid}) ro=${readOnly} conn=${conn.connId}`);
     const joinedAt = Date.now();
     ws.on("message", (data) => {
@@ -84,6 +86,7 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
       releaseAllOfConn(docId, conn.connId);
       handleCursorLeave(docId, conn.connId);
       leaveRoom(docId, conn.connId);
+      leaveUserRoom(uid, conn);
       broadcastPresence(docId);
       broadcastLockStateSafe(docId);
     });

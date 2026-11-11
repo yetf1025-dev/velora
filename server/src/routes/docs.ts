@@ -17,8 +17,8 @@ import {
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
 import { revalidateAnchors } from "../lib/anchor";
-import { atLeast, roleOf, softDeleteDoc } from "../lib/perm";
-import { broadcast } from "../lib/wsHub";
+import { atLeast, collaboratorsOfDoc, roleOf, softDeleteDoc } from "../lib/perm";
+import { broadcast, notifyDocsChanged } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import type { MiddlewareHandler } from "hono";
 import { authMiddleware, optionalAuth, AppEnv } from "../middleware/auth";
@@ -170,6 +170,8 @@ docsRoute.post("/docs", async (c) => {
     if (saved.length > 0) await removeAssetFiles(saved);
     throw e;
   }
+  // 文档列表变化通知:同一用户的其它标签页/MCP 上传后立即刷新侧栏
+  notifyDocsChanged([user.id], { kind: "created", docId: docId!, title, by: user.displayName });
   return c.json({ id: docId, version: 1, title });
 });
 
@@ -489,6 +491,8 @@ docsRoute.patch("/docs/:id/folder", async (c) => {
     if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "目录不存在" } }, 400);
   }
   await db.update(documents).set({ folderId }).where(eq(documents.id, docId));
+  const affectedMove = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  notifyDocsChanged(affectedMove, { kind: "moved", docId, by: user.displayName });
   return c.json({ folderId });
 });
 
@@ -621,8 +625,11 @@ docsRoute.post("/docs/:id/rollback", async (c) => {
 /** DELETE /api/docs/:id —— 软删除(manager 及以上) */
 docsRoute.delete("/docs/:id", async (c) => {
   const user = c.get("user");
-  const ok = await softDeleteDoc(user.id, Number(c.req.param("id")));
+  const docId = Number(c.req.param("id"));
+  const affected = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  const ok = await softDeleteDoc(user.id, docId);
   if (!ok) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  notifyDocsChanged(affected, { kind: "deleted", docId, by: user.displayName });
   return c.json({ ok: true });
 });
 
@@ -639,6 +646,8 @@ docsRoute.patch("/docs/:id/title", async (c) => {
   }
   await db.update(documents).set({ title, updatedAt: new Date() }).where(eq(documents.id, docId));
   broadcast(docId, { t: "docRenamed", title, by: { userId: user.id, displayName: user.displayName } });
+  const affected = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  notifyDocsChanged(affected, { kind: "renamed", docId, title, by: user.displayName });
   return c.json({ title });
 });
 

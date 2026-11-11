@@ -65,6 +65,49 @@ export function broadcast(docId: number, payload: unknown, excludeConnId?: strin
   }
 }
 
+/* ── 用户级房间:文档列表变更通知 ─────────────────────────────
+   文档的增/删/移/改名不是「某篇文档内部」的事件,而是「某个用户的列表变了」。
+   按用户订阅:同一用户开多个标签页都能收到,且不会把别人的私有文档变化推给他。 */
+
+const userRooms = new Map<number, Set<ConnMeta>>();
+
+export function joinUserRoom(userId: number, meta: ConnMeta): void {
+  let set = userRooms.get(userId);
+  if (!set) {
+    set = new Set();
+    userRooms.set(userId, set);
+  }
+  set.add(meta);
+}
+
+export function leaveUserRoom(userId: number, meta: ConnMeta): void {
+  const set = userRooms.get(userId);
+  if (!set) return;
+  set.delete(meta);
+  if (set.size === 0) userRooms.delete(userId);
+}
+
+/** 通知某用户的全部连接:文档列表变了(前端据此刷新侧栏 + 弹提示) */
+export function notifyUserDocsChanged(
+  userId: number,
+  payload: { kind: "created" | "deleted" | "moved" | "renamed"; docId: number; title?: string; by?: string },
+): void {
+  const set = userRooms.get(userId);
+  if (!set) return;
+  const data = JSON.stringify({ t: "docsChanged", ...payload });
+  for (const conn of set) {
+    if (conn.ws.readyState === conn.ws.OPEN) conn.ws.send(data);
+  }
+}
+
+/** 文档所有者 + 全部协作者都要收到列表变化 */
+export function notifyDocsChanged(
+  userIds: number[],
+  payload: { kind: "created" | "deleted" | "moved" | "renamed"; docId: number; title?: string; by?: string },
+): void {
+  for (const id of new Set(userIds)) notifyUserDocsChanged(id, payload);
+}
+
 export function broadcastPresence(docId: number): void {
   broadcast(docId, {
     t: "presence",
@@ -72,6 +115,7 @@ export function broadcastPresence(docId: number): void {
       userId: c.userId,
       displayName: c.displayName,
       color: c.color,
+      readOnly: c.readOnly ?? false,
     })),
   });
 }

@@ -39,7 +39,7 @@ export { IndentedCodeFix } from "./extensions/indentedCodeFix/IndentedCodeFix";
 export { Image } from "./extensions";
 export { BlockIdPlugin, blockIdPluginKey, BLOCK_ID_FILL_META } from "./plugins/blockId";
 export { CloudWsClient } from "./collab/wsClient";
-export type { WsClientDeps, LockInfo, LockHolder } from "./collab/wsClient";
+export type { WsClientDeps, LockInfo, LockHolder, PresenceUser, DocsChangedEvent } from "./collab/wsClient";
 export { applyRemoteDocument } from "./collab/applyRemote";
 export { CollabLock, collabLockKey } from "./plugins/collabLock";
 export { RemoteCursors, remoteCursorsKey, REMOTE_CURSOR_TTL_MS } from "./plugins/remoteCursors";

@@ -125,8 +125,12 @@ export function DocListPanel({
   };
 
   // 文档变更(改名/新建/删除等)全局事件 → 刷新列表
+  // 文档列表变化(本地操作 / WS 广播的 MCP 上传、他端操作)→ 立即重拉
   useEffect(() => {
-    const onDocsChanged = (): void => reload();
+    const onDocsChanged = (): void => {
+      reload();
+      setRecentTick((t) => t + 1);
+    };
     window.addEventListener("velora:docs-changed", onDocsChanged);
     return () => window.removeEventListener("velora:docs-changed", onDocsChanged);
   }, []);

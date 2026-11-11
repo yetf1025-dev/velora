@@ -11,6 +11,8 @@ import { DocPage } from "./pages/DocPage";
 import { ErrorPage } from "./pages/ErrorPage";
 import { HelpPage } from "./pages/Help";
 import { TokenPanel } from "./components/TokenPanel";
+import { ToastHost } from "./components/Toast";
+import "./components/toast.css";
 import "./web.css";
 
 type Me = { id: number; displayName: string; feishuBound: boolean };
@@ -255,6 +257,7 @@ export function App() {
       </div>
 
       {tokenOpen ? <TokenPanel onClose={() => setTokenOpen(false)} /> : null}
+      <ToastHost />
     </div>
   );
 }

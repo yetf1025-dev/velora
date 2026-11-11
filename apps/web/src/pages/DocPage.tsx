@@ -18,6 +18,7 @@ import {
   FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
   MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image, RemoteCursors,
 } from "@velora/editor-core";
+import type { PresenceUser } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
 import { StarIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
@@ -31,6 +32,8 @@ import { SharePanel } from "../components/SharePanel";
 import { MermaidWebView } from "../components/MermaidWebView";
 import { SvgWebView } from "../components/SvgWebView";
 import { CodeBlockWebView } from "../components/CodeBlockWebView";
+import { OnlineMembers } from "../components/OnlineMembers";
+import { toast } from "../components/Toast";
 import { ImageResizable } from "../components/ImageResizable";
 import { WebBlockHandle } from "../components/BlockHandle";
 import { TableTools } from "../components/TableTools";
@@ -637,6 +640,9 @@ export function DocPage({
     }, 80);
   }, []);
 
+  /** 在线成员(服务端 presence 广播;含查看与编辑者) */
+  const [presence, setPresence] = useState<PresenceUser[]>([]);
+
   /** 自己当前持有锁的块(任意时刻最多一个) */
   const heldLockRef = useRef<string | null>(null);
 
@@ -748,6 +754,17 @@ export function DocPage({
         remoteCursorsRef.current.delete(connId);
         scheduleCursorFlush();
       },
+      onPresence: (users) => setPresence(users),
+      onDocsChanged: (e) => {
+        // 列表变化(可能来自 MCP 上传、他端操作):刷新侧栏并提示
+        window.dispatchEvent(new Event("velora:docs-changed"));
+        const label =
+          e.kind === "created" ? "新增文档"
+          : e.kind === "deleted" ? "文档已删除"
+          : e.kind === "renamed" ? "文档已重命名"
+          : "文档已移动";
+        toast("info", label, { detail: e.title ?? `#${e.docId}` });
+      },
       onLockState: (locks) => editor.commands.setCollabLockState(locks),
       onLockResult: (blockId, ok) => {
         if (ok) editor.commands.markMyHold(blockId);
@@ -806,6 +823,7 @@ export function DocPage({
       }
       client.close();
       clientRef.current = null;
+      setPresence([]);
     };
   }, [doc, editor, flushSave]);
 
@@ -1279,6 +1297,7 @@ export function DocPage({
               ☰ 目录
             </button>
           ) : null}
+          <OnlineMembers users={presence} meId={meId} />
           <button className="w-pill" title="版本历史与回滚" onClick={() => setRevOpen(true)}>⟲ 历史版本</button>
           <button className="w-pill" title="导出 Markdown 与附件" onClick={openExport}>⬇ 导出</button>
           <button

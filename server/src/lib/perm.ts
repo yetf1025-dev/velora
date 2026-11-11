@@ -31,3 +31,12 @@ export async function softDeleteDoc(userId: number, docId: number): Promise<bool
   await db.update(documents).set({ status: "deleted", updatedAt: new Date() }).where(eq(documents.id, docId));
   return true;
 }
+
+/** 文档的全部协作者 userId(列表变更广播用) */
+export async function collaboratorsOfDoc(docId: number): Promise<number[]> {
+  const rows = await db
+    .select({ userId: docCollaborators.userId })
+    .from(docCollaborators)
+    .where(eq(docCollaborators.docId, docId));
+  return rows.map((r) => r.userId);
+}

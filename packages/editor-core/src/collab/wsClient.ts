@@ -7,6 +7,13 @@
  * 环境无关:仅依赖标准 WebSocket 与注入的提交函数,桌面/Web 共用。
  */
 export type LockHolder = { userId: number; displayName: string; color: string };
+export type PresenceUser = { userId: number; displayName: string; color: string; readOnly: boolean };
+export type DocsChangedEvent = {
+  kind: "created" | "deleted" | "moved" | "renamed";
+  docId: number;
+  title?: string;
+  by?: string;
+};
 export type LockInfo = { blockId: string; userId: number; displayName: string; color: string };
 
 export type WsClientDeps = {
@@ -28,6 +35,10 @@ export type WsClientDeps = {
   onCursorMoved?: (c: { connId: string; userId: number; displayName: string; color: string; pos: number }) => void;
   /** 他人光标离开(断连) */
   onCursorLeft?: (connId: string) => void;
+  /** 在线成员变化(文档房间 presence) */
+  onPresence?: (users: PresenceUser[]) => void;
+  /** 文档列表变化(创建/删除/移动/重命名;用户级房间广播) */
+  onDocsChanged?: (e: DocsChangedEvent) => void;
   /** 重连基 delay(ms),默认 1000 */
   reconnectBaseMs?: number;
 };
@@ -109,6 +120,17 @@ export class CloudWsClient {
           break;
         case "cursorLeft":
           this.deps.onCursorLeft?.(String(msg.connId));
+          break;
+        case "presence":
+          this.deps.onPresence?.((msg.users as PresenceUser[]) ?? []);
+          break;
+        case "docsChanged":
+          this.deps.onDocsChanged?.({
+            kind: String(msg.kind) as DocsChangedEvent["kind"],
+            docId: Number(msg.docId),
+            title: typeof msg.title === "string" ? msg.title : undefined,
+            by: typeof msg.by === "string" ? msg.by : undefined,
+          });
           break;
         default:
           break;

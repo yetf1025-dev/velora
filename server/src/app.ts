@@ -13,6 +13,7 @@ import { authLdapRoute } from "./routes/authLdap";
 import { meRoute } from "./routes/me";
 import { usersRoute } from "./routes/users";
 import { mcpRoute } from "./routes/mcp";
+import { kbsRoute } from "./routes/kbs";
 
 export const app = new Hono<AppEnv>();
 
@@ -44,6 +45,7 @@ app.route("/api", authLdapRoute);
 app.route("/api", meRoute);
 app.route("/api", usersRoute);
 app.route("/api", foldersRoute);
+app.route("/api", kbsRoute);
 app.route("/api", tokensRoute);
 // MCP over HTTP:自带 vlt_ Token 鉴权,不走 authMiddleware;
 // 双路径注册 —— 客户端 URL 习惯不一(claude code http 传输会拼 /mcp),两种都通

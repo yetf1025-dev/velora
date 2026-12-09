@@ -1,0 +1,2527 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Velora 云端展示优化 · 设计稿</title>
+<link rel="stylesheet" href="mockup.css" />
+</head>
+<body class="after">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="fdBack" x1="0" y1="0" x2="0" y2="16" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6fb2f7" /><stop offset="1" stop-color="#4a90e8" />
+    </linearGradient>
+    <linearGradient id="fdFront" x1="0" y1="6" x2="0" y2="14" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8ec4fb" /><stop offset="1" stop-color="#5ea3ef" />
+    </linearGradient>
+  </defs>
+
+  <symbol id="i-folder" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.5 6h13v6.5c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V6Z" fill="url(#fdFront)"/>
+  </symbol>
+  <symbol id="i-folder-open" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.9 6.2c.1-.6.62-1.05 1.23-1.05h9.74c.79 0 1.38.72 1.22 1.49l-.94 4.5c-.14.66-.72 1.13-1.39 1.13H3.3c-.86 0-1.53-.74-1.44-1.59l.04-4.48Z" fill="url(#fdFront)"/>
+    <path d="M3.2 5.9h9.9c.3 0 .5.28.42.57l-.2.63H2.9l.16-.8c.03-.24.1-.4.14-.4Z" fill="#bcd7ff" opacity=".9"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 16 16">
+    <path d="M3.5 1.75h5.34c.26 0 .5.1.68.29l2.44 2.44c.18.18.29.43.29.68v9.09c0 .53-.43.96-.96.96H3.5c-.53 0-.96-.43-.96-.96V2.71c0-.53.43-.96.96-.96Z" fill="#fdfdfe" stroke="#c7d2e3" stroke-width=".9"/>
+    <path d="M9 1.9v2.4c0 .39.31.7.7.7h2.4L9 1.9Z" fill="#dde7f3" stroke="#c7d2e3" stroke-width=".7" stroke-linejoin="round"/>
+    <rect x="4.6" y="7.1" width="6.8" height="1.05" rx=".5" fill="#9db4d4"/>
+    <rect x="4.6" y="9.3" width="6.8" height="1.05" rx=".5" fill="#b9cae2"/>
+    <rect x="4.6" y="11.5" width="4.4" height="1.05" rx=".5" fill="#cdd9ea"/>
+  </symbol>
+  <symbol id="i-chev" viewBox="0 0 10 10">
+    <path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-star" viewBox="0 0 16 16">
+    <path d="M8 1.6l1.9 3.85 4.25.62-3.07 3 .72 4.23L8 11.3l-3.8 2 .72-4.23-3.07-3 4.25-.62L8 1.6Z" fill="none" stroke="#98a5b8" stroke-width="1.1" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-stack" viewBox="0 0 16 16">
+    <rect x="2" y="4.2" width="9" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M5 4V3.4C5 2.63 5.63 2 6.4 2h6.2c.77 0 1.4.63 1.4 1.4v6.2c0 .77-.63 1.4-1.4 1.4H12" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 4.8V8l2.3 1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-people" viewBox="0 0 16 16">
+    <circle cx="5.6" cy="5.4" r="2.4" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M1.8 13.2c.5-2.3 2-3.5 3.8-3.5s3.3 1.2 3.8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M10.2 3.4a2.4 2.4 0 1 1 .9 4.6M11.6 9.9c1.4.4 2.4 1.5 2.8 3.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-book" viewBox="0 0 16 16">
+    <path d="M2.4 13.6a1.9 1.9 0 0 1 1.9-1.9h9.3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M4.3 2.2h9.3v13H4.3a1.9 1.9 0 0 1-1.9-1.9V4.1c0-1.05.85-1.9 1.9-1.9Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16">
+    <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 16 16">
+    <circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4" fill="none"/>
+    <path d="m10.6 10.6 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-more" viewBox="0 0 16 16">
+    <circle cx="3.4" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.6" cy="8" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16">
+    <rect x="3.2" y="7" width="9.6" height="7" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M5.4 7V5.1a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 7.2v3.6M8 5.1v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16">
+    <path d="M13.4 10.4v2.2c0 .77-.63 1.4-1.4 1.4H4c-.77 0-1.4-.63-1.4-1.4v-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M8 10.6V2.4M4.6 5.4 8 2l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 16 16">
+    <path d="m4.4 4.4 7.2 7.2M11.6 4.4l-7.2 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+</svg>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="arw" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
+      <path d="M0 0.6 7.4 4 0 7.4Z" fill="#64748b" />
+    </marker>
+  </defs>
+
+  <symbol id="i-help" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M6.2 6.1a1.9 1.9 0 1 1 2.7 1.7c-.6.3-.9.7-.9 1.3v.3M8 11.4v.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-bell" viewBox="0 0 16 16">
+    <path d="M8 2a4.2 4.2 0 0 0-4.2 4.2c0 3-1.2 4.1-1.2 4.1h10.8s-1.2-1.1-1.2-4.1A4.2 4.2 0 0 0 8 2Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+    <path d="M6.6 13.1a1.5 1.5 0 0 0 2.8 0" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-download" viewBox="0 0 16 16">
+    <path d="M13.4 10.4v2.2c0 .77-.63 1.4-1.4 1.4H4c-.77 0-1.4-.63-1.4-1.4v-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M8 2.4v8.2M4.6 7.6 8 11l3.4-3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-desktop" viewBox="0 0 16 16">
+    <rect x="1.8" y="2.6" width="12.4" height="8.4" rx="1.4" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M6 13.4h4M8 11v2.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-history" viewBox="0 0 16 16">
+    <path d="M2.4 8a5.6 5.6 0 1 0 1.7-4L2.4 5.6" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M2.4 2.6v3h3M8 5.2V8l2 1.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-share" viewBox="0 0 16 16">
+    <circle cx="12" cy="4" r="2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <circle cx="4" cy="8" r="2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <circle cx="12" cy="12" r="2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="m5.8 7 4.4-2.2M5.8 9l4.4 2.2" stroke="currentColor" stroke-width="1.3"/>
+  </symbol>
+  <symbol id="i-comment" viewBox="0 0 16 16">
+    <path d="M2.4 4.2c0-1 .8-1.8 1.8-1.8h7.6c1 0 1.8.8 1.8 1.8v5.2c0 1-.8 1.8-1.8 1.8H7.2l-3.2 2.6v-2.6h-.8c-1 0-1.8-.8-1.8-1.8V4.2Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-toc" viewBox="0 0 16 16">
+    <path d="M3 4h10M3 8h10M3 12h6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16">
+    <path d="M9.6 2.6h3.8v3.8M6.4 13.4H2.6V9.6M13.4 2.6 9.2 6.8M2.6 13.4l4.2-4.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-sidebar" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="12" height="10" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M6.2 3v10" stroke="currentColor" stroke-width="1.3"/>
+  </symbol>
+  <symbol id="i-table" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 6.4h12M2 9.8h12M6.4 3v10" stroke="currentColor" stroke-width="1.3"/>
+  </symbol>
+  <symbol id="i-code" viewBox="0 0 16 16">
+    <path d="m5.6 4.6-3.2 3.4 3.2 3.4M10.4 4.6l3.2 3.4-3.2 3.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-flow" viewBox="0 0 16 16">
+    <rect x="1.6" y="2.2" width="5" height="3.6" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <rect x="9.4" y="10.2" width="5" height="3.6" rx="1" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <path d="M4.1 5.8v3.4a1.6 1.6 0 0 0 1.6 1.6h3.7" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <path d="m8.6 9.4 1.4 1.4-1.4 1.4" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-mind" viewBox="0 0 16 16">
+    <rect x="5.8" y="6.2" width="4.4" height="3.4" rx="1.2" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <rect x="1.6" y="1.8" width="3.2" height="2.6" rx="0.9" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <rect x="11.2" y="1.8" width="3.2" height="2.6" rx="0.9" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <rect x="11.2" y="11.6" width="3.2" height="2.6" rx="0.9" stroke="currentColor" stroke-width="1.2" fill="none"/>
+    <path d="M4.8 3.4h3.6a1.4 1.4 0 0 1 1.4 1.4v1.4M11.2 3.4H10a1.4 1.4 0 0 0-1.4 1.4v1.4M11.2 12.4H10a1.4 1.4 0 0 1-1.4-1.4V9.6" stroke="currentColor" stroke-width="1.2" fill="none"/>
+  </symbol>
+  <symbol id="i-quote" viewBox="0 0 16 16">
+    <path d="M3 4v8M6.6 4v8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M9.4 5h3.2M9.4 8h3.2M9.4 11h3.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity=".45"/>
+  </symbol>
+  <symbol id="i-list" viewBox="0 0 16 16">
+    <circle cx="3.2" cy="4.2" r="1" fill="currentColor"/><circle cx="3.2" cy="8" r="1" fill="currentColor"/><circle cx="3.2" cy="11.8" r="1" fill="currentColor"/>
+    <path d="M6.2 4.2h6.6M6.2 8h6.6M6.2 11.8h6.6" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-list-ol" viewBox="0 0 16 16">
+    <path d="M6.6 4.2h6.2M6.6 8h6.2M6.6 11.8h6.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M2 3.2h1v2M2 5.2h1.4M2.2 9.8c0-.6.5-1 1-1s.9.4.9.9c0 .7-1.9 1.5-1.9 1.5h2M2 13.2h2" stroke="currentColor" stroke-width="0.9" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-task" viewBox="0 0 16 16">
+    <rect x="2" y="2.6" width="4.4" height="4.4" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="m3.2 4.9 1 1 1.8-2" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M8.6 4.8h5.2M8.6 11.2h5.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <rect x="2" y="9" width="4.4" height="4.4" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+  </symbol>
+  <symbol id="i-image" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <circle cx="5.6" cy="6.4" r="1.1" stroke="currentColor" stroke-width="1.1" fill="none"/>
+    <path d="m3.4 12.2 3.4-3.6 2.4 2.4 2-2 2.4 2.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-rule" viewBox="0 0 16 16">
+    <path d="M2 8h12" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-trash" viewBox="0 0 16 16">
+    <path d="M2.8 4.4h10.4M6 4.4V3.2c0-.66.54-1.2 1.2-1.2h1.6c.66 0 1.2.54 1.2 1.2v1.2M4.2 4.4l.6 8.2c.05.8.7 1.4 1.5 1.4h3.4c.8 0 1.45-.6 1.5-1.4l.6-8.2M6.6 7v4M9.4 7v4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-edit" viewBox="0 0 16 16">
+    <path d="M9.8 3.2l3 3M3.4 12.6l.7-3 6.4-6.4a1.3 1.3 0 0 1 1.8 0l1.2 1.2a1.3 1.3 0 0 1 0 1.8l-6.4 6.4-3 .7Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-settings" viewBox="0 0 16 16">
+    <path d="M2.4 13.6v-4.4M2.4 6.1V2.4M8 13.6V9.2M8 5.9V2.4M13.6 13.6v-2.9M13.6 7.6V2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M1 8.6h2.8M6.6 4.6h2.8M12.2 9.6H15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-back" viewBox="0 0 16 16">
+    <path d="M13 8H3M7 3.6 2.6 8 7 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="9" y="2.4" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="2.4" y="9" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="9" y="9" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+  </symbol>
+  <symbol id="i-link" viewBox="0 0 16 16">
+    <path d="M6.7 9.3a2.9 2.9 0 0 0 4.1 0l1.8-1.8a2.9 2.9 0 0 0-4.1-4.1L7.5 4.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M9.3 6.7a2.9 2.9 0 0 0-4.1 0L3.4 8.5a2.9 2.9 0 0 0 4.1 4.1l.9-.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-reset" viewBox="0 0 16 16">
+    <path d="M2.4 8a5.6 5.6 0 1 0 1.7-4L2.4 5.6" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M2.4 2.6v3h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-token" viewBox="0 0 16 16">
+    <rect x="4.9" y="4.9" width="6.2" height="6.2" rx="1.3" transform="rotate(45 8 8)" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <circle cx="8" cy="8" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-copy" viewBox="0 0 16 16">
+    <rect x="5.4" y="5.4" width="8" height="8" rx="1.4" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M10.6 3.4V3a1.4 1.4 0 0 0-1.4-1.4H3A1.4 1.4 0 0 0 1.6 3v6.2A1.4 1.4 0 0 0 3 10.6h.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 16 16">
+    <path d="m3.4 8.4 3 3 6.2-6.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-user" viewBox="0 0 16 16">
+    <circle cx="8" cy="5.4" r="2.6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2.9 13.4c.6-2.6 2.7-4 5.1-4s4.5 1.4 5.1 4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+</svg>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- 元素操作条专用图标:与现有图标同一套线性风格(16×16,stroke=currentColor,线宽 1.3~1.4) -->
+  <symbol id="i-align-left" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M10 4.5h4M10 8h4M10 11.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-center" viewBox="0 0 16 16">
+    <rect x="5" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M1.6 11.5h2M12.4 11.5h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-right" viewBox="0 0 16 16">
+    <rect x="8" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 4.5h4M2 8h4M2 11.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-wide" viewBox="0 0 16 16">
+    <rect x="1.8" y="4.6" width="12.4" height="6.8" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M4 8h8M6 5.8 3.8 8 6 10.2M10 5.8 12.2 8 10 10.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-row-above" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="11.2" height="3.4" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <rect x="2.4" y="8.2" width="11.2" height="5.4" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 6.4V4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-row-below" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="11.2" height="5.4" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="2.4" y="10.2" width="11.2" height="3.4" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <path d="M8 8.4v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-col-left" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="3.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <rect x="8.2" y="2.4" width="5.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M6.4 8H4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-col-right" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="5.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="10.2" y="2.4" width="3.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <path d="M8.4 8h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-header-row" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 6.4h12" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M2 3.6h12v2.8H2z" fill="currentColor" opacity=".22"/>
+  </symbol>
+  <symbol id="i-formula" viewBox="0 0 16 16">
+    <path d="M3.2 3h10l-6.4 10h-4z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+    <path d="M8.6 5.2h4M3.4 10.8h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-collapse" viewBox="0 0 16 16">
+    <rect x="2.2" y="2.6" width="11.6" height="11" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2.2 6h11.6" stroke="currentColor" stroke-width="1.3"/>
+    <path d="m6.6 10.2 1.4 1.4 1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-replace" viewBox="0 0 16 16">
+    <path d="M13.2 6.6V3.4M13.2 3.4H10M13.2 3.4 9.6 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M2.8 9.4v3.2M2.8 12.6H6M2.8 12.6 6.4 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 16 16">
+    <path d="M2.4 6V2.4H6M10 2.4h3.6V6M13.6 10v3.6H10M6 13.6H2.4V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-fit-width" viewBox="0 0 16 16">
+    <path d="M2.4 2.6v10.8M13.6 2.6v10.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M5 8h6M7.4 5.6 5 8l2.4 2.4M8.6 5.6 11 8l-2.4 2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-wrap-text" viewBox="0 0 16 16">
+    <rect x="1.8" y="3" width="5.2" height="6.6" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8.8 3.6h4.8M8.8 6.2h4.8M2 11.6h11.6M2 13.8h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-caption" viewBox="0 0 16 16">
+    <rect x="2" y="2.6" width="12" height="7.2" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M4 6.2 6 8.4l2.4-2.8 1.6 1.8 2-2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M4 12.6h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>
+  </symbol>
+  <symbol id="i-merge-cells" viewBox="0 0 16 16">
+    <rect x="2" y="4.2" width="12" height="7.6" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 8h12M5.6 4.2v7.6M10.4 4.2v7.6" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M6.8 6.4h2.4v3.2H6.8z" fill="currentColor" opacity=".25"/>
+  </symbol>
+  <symbol id="i-sort" viewBox="0 0 16 16">
+    <path d="M5 3.4v9.2M5 12.6 2.8 10.4M5 12.6l2.2-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M11 12.6V3.4M11 3.4 8.8 5.6M11 3.4l2.2 2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-external" viewBox="0 0 16 16">
+    <path d="M6.6 3.4H3.6a1.2 1.2 0 0 0-1.2 1.2v7.8a1.2 1.2 0 0 0 1.2 1.2h7.8a1.2 1.2 0 0 0 1.2-1.2V9.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M9.4 2.6h4v4M13.2 2.8 7.6 8.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+</svg>
+
+
+<!-- ============ 原型外壳:切屏 / 视口 / 现状对比 ============ -->
+<div class="frame-bar" role="navigation" aria-label="设计稿导航">
+  <span class="title">Velora 云端展示优化</span>
+  <div class="tabs" id="tabs">
+    <button data-go="home" class="active">① 首页</button>
+    <button data-go="login">② 登录页</button>
+    <button data-go="doc">③ 文档页</button>
+    <button data-go="edit">④ 编辑态</button>
+    <button data-go="rev">⑤ 历史版本</button>
+    <button data-go="elements">⑥ 元素操作</button>
+    <button data-go="kblist">⑦ 知识库</button>
+    <button data-go="kbhome">⑧ 知识库详情</button>
+    <button data-go="mind">⑨ 导图</button>
+    <button data-go="dialogs">⑩ 分享 / Token</button>
+  </div>
+  <label class="vp">视口
+    <select id="vp">
+      <option value="1280x800">1280 × 800</option>
+      <option value="1440x900">1440 × 900</option>
+      <option value="1920x1080" selected>1920 × 1080</option>
+      <option value="2560x1440">2K · 2560 × 1440</option>
+    </select>
+  </label>
+  <div class="cmp">
+    <span>现状</span><button class="sw" id="cmp" aria-label="切换现状 / 优化后"></button><span>优化后</span>
+  </div>
+  <label class="vp" title="同一评论状态下对比正文宽度才公平"><input type="checkbox" id="cmt-toggle" checked style="vertical-align:-2px"> 评论栏展开</label>
+  <span class="vp" id="fit-info" style="color:#fbbf24"></span>
+  <span class="vp" id="vp-info"></span>
+</div>
+
+<div class="stage">
+  <div class="notes" id="notes"></div>
+
+
+<!-- ============ ① 首页 ============ -->
+<div class="canvas-fit" data-fit="home">
+<section class="screen" id="s-home" data-name="home">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+  <div class="home">
+    <div class="home-hero-old">
+      <div class="box">
+        <span class="logo">V</span>
+        <h2>Velora 云端文档</h2>
+        <p>从左侧选择一篇文档开始——打开即编辑,所见即所得,与桌面端同一排版引擎。</p>
+        <div class="keys">
+          <span><kbd>⌘1</kbd>~<kbd>⌘6</kbd> 标题</span><span><kbd>⌘B</kbd> / <kbd>⌘I</kbd> 加粗 / 斜体</span><span><kbd>⌘⌥C</kbd> 代码块</span>
+          <span><kbd>⌘⌥M</kbd> Mermaid 图</span><span><kbd>⌘S</kbd> 立即保存</span><span><kbd>⌘K</kbd> 搜索文档</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="home-inner">
+      <div class="home-hello">
+        <div>
+          <h1>下午好,yetengfei</h1>
+          <p>你有 59 篇文档、3 篇与你共享、1 条未读评论。</p>
+        </div>
+        <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建文档</button>
+      </div>
+
+      <div class="quick">
+        <a href="#"><span class="qi"><svg class="icon"><use href="#i-plus"/></svg></span><span class="qt"><strong>新建文档</strong><span>空白工程文档</span></span></a>
+        <a href="#"><span class="qi"><svg class="icon"><use href="#i-mind"/></svg></span><span class="qt"><strong>新建导图</strong><span>思维导图</span></span></a>
+        <a href="#"><span class="qi"><svg class="icon"><use href="#i-upload"/></svg></span><span class="qt"><strong>导入</strong><span>Markdown / XMind</span></span></a>
+        <a href="#"><span class="qi"><svg class="icon"><use href="#i-book"/></svg></span><span class="qt"><strong>知识库</strong><span>对象设计文档</span></span></a>
+      </div>
+
+      <div class="sect"><svg class="icon"><use href="#i-clock"/></svg>最近打开<a class="more" href="#">全部 »</a></div>
+      <div class="recent">
+        <a href="#"><span class="rt">块存储分布式缓存特性设计文档 V2.35</span><span class="rp">设计文档 / 缓存</span><span class="rm"><span class="avatar av-c">Z</span>zhoulei · 11/23<span class="cm"><svg class="icon"><use href="#i-comment"/></svg>302</span></span></a>
+        <a href="#"><span class="rt">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="rp">设计文档 / Matrix265 / 按对象大小选池</span><span class="rm"><span class="avatar av-a">Y</span>yetengfei · 11/23</span></a>
+        <a href="#"><span class="rt">小对象按大小选择存储池 特性设计文档 · 代码级实现细化</span><span class="rp">panpan</span><span class="rm"><span class="avatar av-b">P</span>panpan · 11/23<span class="cm"><svg class="icon"><use href="#i-comment"/></svg>18</span></span></a>
+        <a href="#"><span class="rt">LC ack_map erase 返回 end() 解引用致 backend S…</span><span class="rp">缺陷分析</span><span class="rm"><span class="avatar av-a">Y</span>yetengfei · 11/23</span></a>
+        <a href="#"><span class="rt">分布式块缓存 GC 内部元数据结构设计</span><span class="rp">dengjie</span><span class="rm"><span class="avatar av-d">D</span>dengjie · 11/23</span></a>
+        <a href="#"><span class="rt">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="rp">未分类</span><span class="rm"><span class="avatar av-a">Y</span>yetengfei · 11/18</span></a>
+        <a href="#"><span class="rt">块存储分布式缓存 开发任务分工表 v15</span><span class="rp">缺陷处理</span><span class="rm"><span class="avatar av-c">Z</span>zhoulei · 11/16</span></a>
+        <a href="#"><span class="rt">分布式块缓存后台回刷详细设计(设计文档 §4.1.5 细化)</span><span class="rp">hanqiu</span><span class="rm"><span class="avatar av-d">H</span>hanqiu · 11/17</span></a>
+      </div>
+    </div>
+  </div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ② 登录页 ============ -->
+<div class="canvas-fit" data-fit="login">
+<section class="screen" id="s-login" data-name="login">
+<div class="login">
+  <div class="login-brand">
+    <div class="inner">
+      <div class="copy">
+        <span class="logo">V</span>
+        <h1>Velora 云端文档</h1>
+        <p class="lead">AI-Native 工程文档编辑器的云端侧——桌面端写,任意设备读,协同评。</p>
+        <ul>
+          <li><span class="icon">✓</span><span><b>与桌面端同一排版引擎</b><span>打开即编辑,所见即所得</span></span></li>
+          <li><span class="icon">✓</span><span><b>Mermaid / SVG / 数学公式原生渲染</b><span>时序图、架构图、公式不用截图</span></span></li>
+          <li><span class="icon">✓</span><span><b>乐观锁版本管理</b><span>多人协作不丢修改</span></span></li>
+        </ul>
+      </div>
+      <div class="shot" aria-hidden="true">
+        <div class="st"><span class="logo">V</span><b>Velora</b><span style="color:#8a98ae">块存储分布式缓存特性设计文档</span></div>
+        <div class="sb">
+          <div>
+            <div class="ln w80 b"></div><div class="ln w60"></div><div class="ln w80"></div><div class="ln w40"></div><div class="ln w60"></div><div class="ln w80"></div><div class="ln w40"></div>
+          </div>
+          <div>
+            <div class="h"></div>
+            <div class="ln w80"></div><div class="ln w60"></div>
+            <div class="tb"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="dg"><span class="cur"></span></div>
+            <div class="ln w80"></div><div class="ln w60"></div>
+          </div>
+          <div>
+            <div class="ln w60 b"></div><div class="ln w80"></div><div class="ln w40"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="login-card">
+    <div class="box">
+      <h2>登录</h2>
+      <div class="sub">用公司域账号访问团队文档</div>
+      <div class="field"><label>域账号</label><div class="inp focus"><svg class="icon"><use href="#i-user"/></svg>如 zhangsan(邮箱亦可)</div></div>
+      <div class="field"><label>密码</label><div class="inp"><svg class="icon"><use href="#i-lock"/></svg>域密码</div></div>
+      <button class="btn primary go">登录</button>
+      <div class="foot">Velora · 内部协作文档平台</div>
+    </div>
+  </div>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ③ 文档页(阅读) ============ -->
+<div class="canvas-fit" data-fit="doc">
+<section class="screen" id="s-doc" data-name="doc">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+<div class="doc-root">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">块存储分布式缓存特性设计文档 V2.35</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>zhoulei</span><span class="sep">·</span><span>可编辑</span><span class="sep">·</span><span>更新于 2026/11/23 15:47</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence" title="在线成员"><span class="avatar av-e">Z</span><span class="avatar av-b">D</span><span class="avatar av-c">H</span><span class="more">+0</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg><span class="badge">1</span></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度:舒适(固定 880) / 标准(随屏幕) / 全宽">
+        <button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button>
+      </div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <div class="cmt-mask"></div>
+  <div class="toc-mask"></div>
+  <div class="doc-scroll"><div class="doc-wrap has-cmt">
+    <nav class="toc" aria-label="文档目录">
+      <div class="toc-h"><span class="tt">目录</span><button class="toc-tgl" title="收起目录" aria-label="收起目录"><span class="as-inline">‹</span><span class="as-drawer">✕</span></button></div>
+      <div class="toc-scroll">
+        <button class="toc-i">特性设计文档:块存储分布式缓存</button>
+        <button class="toc-i">1 需求简介</button>
+        <button class="toc-i l2">1.1 需求背景</button>
+        <button class="toc-i l2">1.2 技术说明</button>
+        <button class="toc-i">2 需求分析</button>
+        <button class="toc-i l2">2.1 友商分析</button>
+        <button class="toc-i l2">2.2 可行性分析</button>
+        <button class="toc-i l2">2.3 需求详细描述</button>
+        <button class="toc-i l2">2.4 低保真</button>
+        <button class="toc-i l2">2.5 方案选型</button>
+        <button class="toc-i l3">2.5.1 数据组织</button>
+        <button class="toc-i l3">2.5.2 元数据布局</button>
+        <button class="toc-i">3 概要设计</button>
+        <button class="toc-i l2">3.1 Use Case梳理</button>
+        <button class="toc-i l2">3.2 非目标</button>
+        <button class="toc-i l2">3.3 系统架构设计</button>
+        <button class="toc-i l2">3.4 核心数据结构</button>
+        <button class="toc-i l3">3.4.1 数据结构</button>
+        <button class="toc-i l3 active">3.4.2 读路径</button>
+        <button class="toc-i l3">3.4.3 写路径</button>
+        <button class="toc-i l3">3.4.4 后端回写</button>
+        <button class="toc-i l3">3.4.5 GC 与回收</button>
+        <button class="toc-i l2">3.5 特性与限制</button>
+        <button class="toc-i l3">3.5.1 特性规格</button>
+        <button class="toc-i l3">3.5.2 设计限制</button>
+        <button class="toc-i l2">3.6 顶层设计</button>
+        <button class="toc-i l3">3.6.1 顶层数据</button>
+        <button class="toc-i">4 详细设计</button>
+        <button class="toc-i l2">4.1 设计思路</button>
+        <button class="toc-i l3">4.1.1 设计目标</button>
+        <button class="toc-i l3">4.1.2 选池规则</button>
+      </div>
+      <span class="toc-grip" title="拖拽调整宽度"></span>
+    </nav>
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed">
+          <!-- 文内目录 [TOC]:线上渲染成 <div data-type="toc"></div>,高度 0,页面上不显示任何内容(Web 端没给 toc 节点注册 NodeView)。
+               优化后:从文档标题实时生成,带层级缩进;点击定位;显示到三级标题。 -->
+          <div class="el is-hover" data-el="tocblk" data-toc-block>
+            <div class="elbar">
+              <button class="eb on" title="显示到三级标题"><svg class="icon"><use href="#i-toc"/></svg><span class="ebl">3 级</span></button>
+              <button class="eb" title="收起子级"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="复制为 Markdown 目录"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <nav class="tocblk in-doc" aria-label="本页目录">
+              <a class="ti" href="#">1 需求简介</a>
+              <a class="ti l2" href="#">1.1 需求背景</a>
+              <a class="ti l2" href="#">1.2 技术说明</a>
+              <a class="ti" href="#">2 需求分析</a>
+              <a class="ti l2" href="#">2.1 友商分析</a>
+              <a class="ti" href="#">3 概要设计</a>
+              <a class="ti l2" href="#">3.4 核心数据结构</a>
+              <a class="ti l3 cur" href="#">3.4.2 读路径</a>
+              <a class="ti l2" href="#">3.5 特性与限制</a>
+              <a class="ti" href="#">4 详细设计</a>
+              <a class="ti l2" href="#">4.1 设计思路</a>
+              <a class="ti l3" href="#">4.1.3 热度公式</a>
+            </nav>
+            <!-- 现状:线上这个块高度为 0,什么都不显示。用一个说明框把这个"看不见"标出来。 -->
+            <div class="toc-empty-note"><svg class="icon"><use href="#i-info"/></svg><code>[TOC]</code> 在页面上不显示任何内容(渲染高度为 0)。此处应有目录。</div>
+          </div>
+
+          <h3>3.4.2 读路径</h3>
+          <p>读请求全流程时序如下图,涉及 libbd、OSD、PrimaryLogPG、ObjectMapper、BcacheIndex 五个模块。<span class="cmt-a" data-cmt="1">命中后按 data_index 定位取数,未命中转本节环节 4 后端直读。</span>建议放大查看细节。</p>
+
+          <figure class="fig" data-fig>
+            <span class="bar"><svg class="icon"><use href="#i-expand"/></svg>放大查看</span>
+            <div class="hoverbar"><button>放大</button><button>复制图片</button><button>查看源码</button></div>
+            <div class="frame">
+            <div class="canvas" title="点击放大">
+              <svg class="dia" viewBox="0 0 1200 330" role="img" aria-label="读路径时序图">
+                <g font-family="-apple-system,PingFang SC,sans-serif" font-size="15" fill="#1d2a43">
+                  <rect x="60" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="135" y="31" text-anchor="middle">libbd(块客户端)</text>
+                  <rect x="320" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="395" y="31" text-anchor="middle">OSD(init_op_flags)</text>
+                  <rect x="580" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="655" y="31" text-anchor="middle">PrimaryLogPG</text>
+                  <rect x="840" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="915" y="31" text-anchor="middle">ObjectMapper</text>
+                  <rect x="1040" y="10" width="130" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1105" y="31" text-anchor="middle">BcacheIndex</text>
+                  <g stroke="#94a3b8" stroke-dasharray="4 5"><path d="M135 42v280M395 42v280M655 42v280M915 42v280M1105 42v280"/></g>
+                  <g stroke="#64748b" fill="none" marker-end="url(#arw)">
+                    <path d="M135 82h255"/><path d="M395 122h255"/><path d="M655 162h255"/><path d="M915 202h185"/>
+                    <path d="M1105 242h-185" stroke-dasharray="6 4"/><path d="M915 282h-255" stroke-dasharray="6 4"/>
+                  </g>
+                  <g font-size="13.5" fill="#334155">
+                    <text x="140" y="76">读请求(4M 切分)</text><text x="400" y="116">进入块缓存分叉</text><text x="660" y="156">查 Bcache_Key_Bucket</text>
+                    <text x="920" y="196">查索引(off, len)</text><text x="1095" y="236" text-anchor="end">命中:缓存位置</text><text x="910" y="276" text-anchor="end">返回数据</text>
+                  </g>
+                  <rect x="600" y="215" width="560" height="44" fill="#fff" stroke="#e2e8f0"/>
+                  <text x="880" y="241" text-anchor="middle" font-size="13.5" fill="#1d2a43" font-weight="600">FLUSHING:在途快照等待回刷完成后才可写</text>
+                </g>
+              </svg>
+            </div>
+            <div class="hint"><svg class="icon"><use href="#i-info"/></svg><span data-fig-hint></span></div>
+            </div>
+          </figure>
+          <div class="cap">图11: 写路径全流程时序图</div>
+
+          <h3>4.1.2 读路径</h3>
+          <div class="tblwrap scroll can-r">
+            <table>
+              <thead><tr><th>环节</th><th>机制</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>路由与表查询</td><td>同 §4.1.1 环节 2~3 后查内存目录(权威、装载即全量);命中按 data_index(off_logic→off_bcache,经 chunkmap 一次转换)定位取数,未命中转本节环节 4 后端直读</td></tr>
+                <tr><td>2</td><td>数据区误</td><td>从数据区按 data_index 的 off_bcache 读出区段返回</td></tr>
+                <tr><td>3</td><td>热度记账</td><td>命中读与写路径(双得分)、回填写入均走 Chunk.update_score() 累计 chunk 热度(hot_score,公式见 §4.1.16.(2c)),运行态命中需观测(当前选块以净空闲收益与待淘汰有效字节为准,§4.16)</td></tr>
+                <tr><td>4</td><td>后端直读</td><td>按后端原各对象+当前上下文读读大容量池返回前台(先应答)</td></tr>
+              </tbody>
+            </table>
+            <span class="fade-l"></span><span class="fade-r"></span><span class="tblhint">横向滚动 →</span>
+          </div>
+
+          <h3>4.1.3 热度公式</h3>
+          <p>热度分由访问频次与最近访问时间衰减共同决定,详见下方公式与 <code>hot_score</code> 的计算示例。<span class="cmt-a" data-cmt="2">当前选块以净空闲收益与待淘汰有效字节为准</span>,这一点与早期版本不同。</p>
+          <p><span class="cmt-a res" data-cmt="3">回刷需要拼装满条带后按条带下发,较方案 B 多一道拼装</span>。元数据、崩溃恢复与缓存池快照设计均需原创。</p>
+          <p>回刷零拼装:数据原样搬移,回刷路径最简单;全链路单一数据组织,无「两套格式」转换成本。</p>
+
+          <h3>4.1.4 热度衰减</h3>
+          <p>热度分随时间衰减:每个 chunk 维护 last_access,超过窗口未被访问则按指数衰减。衰减只影响选块顺序,不改变已驻留数据的物理位置。</p>
+          <p>扫描时按 pool 内 chunk 逐一计算,与回刷、淘汰共用同一把锁;单次扫描的 chunk 数量有上限,避免长时间占用。</p>
+          <h3>4.1.5 淘汰策略</h3>
+          <p>池参数可配:16 个单元 = 64M 档;多版本驻留由该条量与水位回收。GC 反压共同承接空闲回收。</p>
+          <p><span class="cmt-a" data-cmt="4">GC 反压共同承接空闲回收</span>,驻留量到达高水位时触发同步回收,低水位时只做异步回刷。</p>
+          <h3>4.1.6 元数据持久化</h3>
+          <p>元数据以快照 + 增量日志的方式持久化:每 64M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 128M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 192M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 256M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 320M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 384M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 448M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 512M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 576M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 640M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 704M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 768M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+        </div>
+      </article>
+    </div>
+  </div>
+  <div class="cmt-col"><aside class="comments" aria-label="评论">
+      <div class="cmt-h"><span class="tt">评论</span><span class="n">5</span><span class="cmt-legend">卡片与正文同高</span><button class="ibtn x" title="收起评论"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="cmt-tabs"><button class="active">未解决 3</button><button>已解决 1</button><button>定位不到 1</button></div>
+      <div class="cmt-list">
+        <!-- 卡片贴在对应正文的高度(脚本按锚点位置定位),序号与正文标记一致 -->
+        <div class="cmt" data-cmt="1">
+          <span class="cmt-no">1</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/17</time></div>
+          <div class="q">命中后按 data_index 定位取数,未命中转本节环节 4 后端直读。</div>
+          <div class="body">表格宽度超宽</div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+        <div class="cmt" data-cmt="2">
+          <span class="cmt-no">2</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>15:25</time></div>
+          <div class="q">当前选块以净空闲收益与待淘汰有效字节为准</div>
+          <div class="body">已修复:§4.5.1 五张接口表宽度治理——后台层表行为列压缩(最长 449→145 字符)。</div>
+          <div class="cmt reply"><div class="cmt-hd"><span class="avatar av-a">Y</span><strong>yetengfei</strong><time>15:40</time></div><div class="body">收到,我再核对一下 §4.5.1 的引用是否都还在。</div></div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+        <div class="cmt res" data-cmt="3">
+          <span class="cmt-no">3</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/13</time><span class="st">✓ 已解决</span></div>
+          <div class="q">回刷需要拼装满条带后按条带下发,较方案 B 多一道拼装</div>
+          <div class="body">这一条不要</div>
+        </div>
+        <div class="cmt" data-cmt="4">
+          <span class="cmt-no">4</span>
+          <div class="cmt-hd"><span class="avatar av-b">P</span><strong>panpan</strong><time>11/21</time></div>
+          <div class="q">GC 反压共同承接空闲回收</div>
+          <div class="body">这里的高水位默认值是多少?和后端 GC 的触发阈值是什么关系?</div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+      </div>
+      <!-- 没有锚点的内容:固定在面板底部(不跟随正文、不依赖滚动),点开才展开。
+           "跟随正文的轨道上只放带锚点的卡片" —— 这样面板不用自己滚,也不存在两个滚动条打架。 -->
+      <div class="cmt-foot">
+        <details class="cmt-fold-grp">
+          <summary><svg class="icon"><use href="#i-info"/></svg>定位不到原文<span class="cnt">1</span><svg class="i16 chev"><use href="#i-chev"/></svg></summary>
+          <div class="cmt">
+            <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/13</time><span class="st lost">原文已改动</span></div>
+            <div class="q lost">「时序以」</div>
+            <div class="body">移除全文的锚点,没有啥实际作用</div>
+            <div class="cmt-lost-f">原文中已找不到这段文字。<a href="#">按章节重新定位</a></div>
+          </div>
+        </details>
+        <details class="cmt-fold-grp">
+          <summary><svg class="icon"><use href="#i-check"/></svg>已解决归档<span class="cnt">199</span><svg class="i16 chev"><use href="#i-chev"/></svg></summary>
+          <div class="cmt res"><div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/17</time><span class="st">✓ 已解决</span></div><div class="body">表格宽度超宽</div></div>
+        </details>
+      </div>
+    </aside></div>
+  </div></div>
+<div class="status">
+  <span class="green">● 已同步</span><span>可编辑</span><span>字数:77844</span><span>版本 v152</span>
+  <span class="spacer"></span>
+  
+</div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ④ 编辑态 ============ -->
+<div class="canvas-fit" data-fit="edit">
+<section class="screen" id="s-edit" data-name="edit">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <!-- ROWMENU-START -->
+  <div class="rowmenu down" id="rowmenu" style="left:14px;top:394px">
+    <span class="arrow" style="left:150px"></span>
+    <button><svg class="icon"><use href="#i-edit"/></svg><span class="em">✎ </span>重命名</button>
+    <button><svg class="icon"><use href="#i-folder"/></svg><span class="em">📁 </span>移动到<span class="sub">▸</span></button>
+    <button><svg class="icon"><use href="#i-book"/></svg><span class="em">📚 </span>移入知识库</button>
+    <div class="sep"></div>
+    <button><svg class="icon"><use href="#i-download"/></svg><span class="em">⬇ </span>导出</button>
+    <button class="danger"><svg class="icon"><use href="#i-trash"/></svg><span class="em">🗑 </span>删除</button>
+  </div>
+  <div style="position:absolute;left:12px;top:392px;width:236px;height:30px;border-radius:7px;background:var(--primary-soft);z-index:55;pointer-events:none"></div>
+  <!-- ROWMENU-END -->
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+<div class="doc-root">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">按对象大小选择存储池 · 方案设计说明</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span><span class="sep">·</span><span>更新于 2026/11/23 11:47</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度"><button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button></div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <div class="toc-mask"></div>
+  <nav class="toc" aria-label="文档目录" style="--drawer-only:1">
+    <div class="toc-h"><span class="tt">目录</span><button class="toc-tgl" title="关闭目录" aria-label="关闭目录"><span class="as-inline">‹</span><span class="as-drawer">✕</span></button></div>
+    <div class="toc-scroll">
+      <button class="toc-i">1. 文档说明</button>
+      <button class="toc-i l2">1.1 目的</button>
+      <button class="toc-i l2 active">1.2 适用范围</button>
+      <button class="toc-i l2">1.3 术语与缩略语</button>
+      <button class="toc-i">2. 背景与现状</button>
+      <button class="toc-i l2">2.1 现状架构</button>
+      <button class="toc-i l2">2.2 存在的问题</button>
+      <button class="toc-i">3. 设计目标与非目标</button>
+      <button class="toc-i">4. 总体设计</button>
+      <button class="toc-i l2">4.1 设计思路</button>
+      <button class="toc-i">5. 详细设计</button>
+    </div>
+  </nav>
+  <div class="doc-scroll"><div class="doc-wrap">
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed" style="position:relative">
+          <h3>1. 文档说明</h3>
+          <h4 style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em">1.1 目的</h4>
+          <p id="sel-p" data-anchor="sel">本文说明"按对象大小选择存储池"方案的背景、设计目标、总体与详细设计、实施步骤及验证方法,作为方案评审与部署实施的依据。<span class="sel">本文说明"按对象大小选择存储池"方案的背景、设计目标、总体与详细设计,作为方</span>案评审与部署实施的依据。</p>
+          <div class="bubble" id="bubble">
+            <button class="c"><svg class="icon"><use href="#i-comment"/></svg>评论</button>
+            <span class="sep"></span>
+            <button class="b"><strong>B</strong></button><button class="b"><em>I</em></button><button class="b"><s>S</s></button><button class="b on">&lt;&gt;</button>
+          </div>
+
+          <div class="blockmenu" id="blockmenu" data-anchor-for="block-anchor">
+            <div class="find"><svg class="icon"><use href="#i-search"/></svg>搜索要插入的内容…</div>
+            <div class="grp">常用</div>
+            <button class="it"><svg class="icon"><use href="#i-table"/></svg>表格<span class="sub">3×3</span></button>
+            <button class="it"><svg class="icon"><use href="#i-flow"/></svg>Mermaid 图<span class="sub">时序图 ›</span></button>
+            <button class="it"><svg class="icon"><use href="#i-code"/></svg>代码块<span class="k">⌘⌥C</span></button>
+            <button class="it"><svg class="icon"><use href="#i-image"/></svg>图片</button>
+            <div class="grp">块</div>
+            <button class="it"><svg class="icon"><use href="#i-mind"/></svg>思维导图</button>
+            <button class="it"><svg class="icon"><use href="#i-quote"/></svg>引用块</button>
+            <button class="it"><svg class="icon"><use href="#i-list"/></svg>无序列表</button>
+            <button class="it"><svg class="icon"><use href="#i-list-ol"/></svg>有序列表</button>
+            <button class="it"><svg class="icon"><use href="#i-task"/></svg>任务列表</button>
+            <button class="it"><svg class="icon"><use href="#i-rule"/></svg>分割线</button>
+            <div class="sep"></div>
+            <button class="it danger"><svg class="icon"><use href="#i-trash"/></svg><span class="em">🗑 </span>删除本块</button>
+          </div>
+
+          <h4 id="block-anchor" style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em;position:relative">
+            <span id="block-handle" style="position:absolute;left:-54px;top:4px;color:#8a98ae;font-size:13px;letter-spacing:2px;user-select:none">⠿ ＋</span>1.2 适用范围</h4>
+          <p>适用于采用 RGW(S3 网关)+ BFS 后端 + TiKV 元数据、并以 NVMe 缓存池 + HDD EC 池构成两级存储的部署环境。</p>
+          <h4 style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em">1.3 术语与缩略语</h4>
+          <div class="tblwrap"><table>
+            <thead><tr><th>术语</th><th>说明</th></tr></thead>
+            <tbody><tr><td>RGW</td><td>对象存储网关,对外提供 S3 接口</td></tr><tr><td>BFS</td><td>后端文件系统模块,负责对象数据的组织与持久化</td></tr><tr><td>TiKV</td><td>元数据服务,保存对象元数据、bucket index、inode 与分块清单</td></tr></tbody>
+          </table></div>
+        </div>
+      </article>
+    </div>
+  </div></div>
+</div>
+<div class="status"><span class="green">● 已保存</span><span>可编辑</span><span>字数:4944</span><span>版本 v4</span><span class="spacer"></span></div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ⑤ 历史版本 ============ -->
+<div class="canvas-fit" data-fit="rev">
+<section class="screen" id="s-rev" data-name="rev">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<main class="main">
+<div class="doc-root">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">按对象大小选择存储池 · 方案设计说明</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>更新于 2026/11/23 11:47</span></div>
+    </div>
+  </div>
+  <div class="doc-scroll"><div class="doc-wrap"><div class="doc-main"><article class="article"><div class="ed"><h3>1. 文档说明</h3><p>本文说明方案的背景、设计目标与实施步骤。</p></div></article></div></div></div>
+
+  <div class="overlay">
+    <div class="rev">
+      <div class="rev-h">
+        <h3>版本历史</h3><span class="meta">当前 v4 · 回滚会以此版内容创建新版本,历史保留</span>
+        <span class="spacer"></span>
+        <div class="seg"><button class="active">与当前差异</button><button>完整预览</button></div>
+        <button class="ibtn" title="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="rev-b">
+        <div class="rev-l">
+          <button class="rev-i"><span class="v">v4</span><span class="m"><span>yetengfei</span><time>2026/11/23 11:47:42</time></span><span class="cur">当前</span></button>
+          <button class="rev-i active"><span class="v">v3</span><span class="m"><span>yetengfei</span><time>2026/11/23 11:45:27</time></span></button>
+          <button class="rev-i"><span class="v">v2</span><span class="m"><span>yetengfei</span><time>2026/11/23 11:40:18</time></span></button>
+          <button class="rev-i"><span class="v">v1</span><span class="m"><span>yetengfei</span><time>2026/11/23 11:39:00</time></span></button>
+        </div>
+        <div class="rev-p">
+          <div class="diff">
+            <div class="dr mod">
+              <div class="hd"><svg class="icon"><use href="#i-edit"/></svg>文档标题与版本表<span class="sig" style="margin:0 0 0 auto"><span class="avatar av-a">Y</span>yetengfei · 11:45</span></div>
+              <div class="bd rich">
+                <table>
+                  <thead><tr><th>项目</th><th>v3(回滚后恢复)</th><th>当前(回滚后移除)</th></tr></thead>
+                  <tbody>
+                    <tr><td>文档标题</td><td><ins>小文件按对象大小选池 · 方案概述</ins></td><td><del>按对象大小选择存储池 · 方案设计说明</del></td></tr>
+                    <tr><td>文档版本</td><td>v3</td><td><del>v4(评审稿)</del></td></tr>
+                    <tr><td>适用范围</td><td>同左</td><td>同左</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <pre class="raw">− 当前(回滚后移除)
+# 按对象大小选择存储池 · 方案设计说明
++ 所选 v3(回滚后恢复)
+# 小文件按对象大小选池 · 方案概述(客户版)</pre>
+            </div>
+
+            <div class="dr mod">
+              <div class="hd"><svg class="icon"><use href="#i-table"/></svg>版本信息表<span class="sig" style="margin:0 0 0 auto"><span class="avatar av-a">Y</span>yetengfei · 11:45</span></div>
+              <div class="bd rich">
+                <table>
+                  <tbody>
+                    <tr><td>文档版本</td><td><ins>v3</ins></td><td><del>v4(评审稿)</del></td></tr>
+                    <tr><td>适用范围</td><td>对象存储(S3)读写路径优化</td><td>对象存储(S3)读写路径优化</td></tr>
+                    <tr><td>文档状态</td><td><ins>草稿</ins></td><td><del>待评审</del></td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <pre class="raw">− 当前(回滚后移除)
+| 项目       | 内容                  |
+| 文档版本   | v4(评审稿)            |
+| 日期       | 2026-11-23            |
++ 所选 v3(回滚后恢复)
+| 面向      | 客户交流版 · 与现实变更对比 |</pre>
+            </div>
+
+            <div class="dr add">
+              <div class="hd"><svg class="icon"><use href="#i-plus"/></svg>新增章节「一、方案一句话」<span class="sig" style="margin:0 0 0 auto"><span class="avatar av-a">Y</span>yetengfei · 11:45</span></div>
+              <div class="bd rich">按对象大小路由到不同存储池:小对象进高性能池,大对象进容量池,元数据与数据路径不变。</div>
+              <pre class="raw">+ 所选 v3(回滚后恢复)
+## 一、方案一句话</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="rev-f">
+        <span class="meta">回滚将应用左侧 <b>v3</b> 处差异</span>
+        <button class="btn">取消</button>
+        <button class="btn primary">回滚到 v3</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="status"><span class="green">● 已保存</span><span>可编辑</span><span>字数:4944</span><span>版本 v4</span><span class="spacer"></span></div>
+</main>
+</section>
+</div>
+
+
+<!-- ============ ⑥ 元素操作 · 上半:表格 / 代码块 / 图片 / Mermaid / SVG ============ -->
+<div class="canvas-fit" data-fit="elements">
+<section class="screen" id="s-elements" data-name="elements">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+<div class="doc-root" data-w="standard">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">设计文档排版规范 · 元素操作一览</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>可编辑</span><span class="sep">·</span><span>鼠标移到任一元素上查看操作</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度"><button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button></div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+  <div class="toc-mask"></div>
+  <div class="doc-scroll"><div class="doc-wrap">
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed">
+
+          <h3>1. 表格</h3>
+          <p>选中单元格后,行头 / 列头出现手柄;表格右上角是整表操作。</p>
+
+          <div class="el is-hover" data-el="table">
+            <div class="elbar">
+              <button class="eb on" title="表头行(开)"><svg class="icon"><use href="#i-header-row"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="上方插入行"><svg class="icon"><use href="#i-row-above"/></svg></button>
+              <button class="eb" title="下方插入行"><svg class="icon"><use href="#i-row-below"/></svg></button>
+              <button class="eb" title="左侧插入列"><svg class="icon"><use href="#i-col-left"/></svg></button>
+              <button class="eb" title="右侧插入列"><svg class="icon"><use href="#i-col-right"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="适应宽度"><svg class="icon"><use href="#i-fit-width"/></svg></button>
+              <button class="eb" title="复制为 Markdown"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="导出 CSV"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="tblwrap">
+              <table class="sel-tbl">
+                <thead><tr><th class="rh"></th><th class="th-sel">模块</th><th>负责人</th><th>状态</th><th>备注</th></tr></thead>
+                <tbody>
+                  <tr><td class="rh"></td><td>路由与表查询</td><td>周磊</td><td>已完成</td><td>含 chunkmap 一次转换</td></tr>
+                  <tr class="sel-row"><td class="rh on"></td><td class="cell-sel">热度记账</td><td>邓杰</td><td>进行中</td><td>公式见 §4.1.16</td></tr>
+                  <tr><td class="rh"></td><td>后端回写</td><td>韩秋</td><td>待开始</td><td>先应答后落盘</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- 行手柄菜单:贴着选中行的行头右侧、向下展开(盖在表格之上,不伸进侧栏) -->
+            <div class="cellmenu row" data-anchor="row">
+              <button><svg class="icon"><use href="#i-row-above"/></svg>上方插入行</button>
+              <button><svg class="icon"><use href="#i-row-below"/></svg>下方插入行</button>
+              <button><svg class="icon"><use href="#i-align-center"/></svg>行内容居中</button>
+              <div class="sep"></div>
+              <button class="danger"><svg class="icon"><use href="#i-trash"/></svg>删除行</button>
+            </div>
+            <!-- 列手柄菜单:从选中列的列头上方向上展开,箭头指向列头 -->
+            <div class="cellmenu col" data-anchor="col">
+              <button><svg class="icon"><use href="#i-col-left"/></svg>左侧插入列</button>
+              <button><svg class="icon"><use href="#i-col-right"/></svg>右侧插入列</button>
+              <button><svg class="icon"><use href="#i-sort"/></svg>按此列排序</button>
+              <button><svg class="icon"><use href="#i-align-left"/></svg>列左对齐</button>
+              <div class="sep"></div>
+              <button class="danger"><svg class="icon"><use href="#i-trash"/></svg>删除列</button>
+            </div>
+          </div>
+
+          <h3>2. 代码块</h3>
+          <div class="el" data-el="code">
+            <div class="elbar">
+              <button class="eb on" title="显示行号(开)"><svg class="icon"><use href="#i-list-ol"/></svg></button>
+              <button class="eb" title="自动换行"><svg class="icon"><use href="#i-wrap-text"/></svg></button>
+              <button class="eb" title="全屏编辑"><svg class="icon"><use href="#i-fullscreen"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制代码"><svg class="icon"><use href="#i-copy"/></svg><span class="ebl">复制</span></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="codeblk">
+              <div class="code-hd"><span class="lang">C++<svg class="i16"><use href="#i-chev"/></svg></span></div>
+              <pre class="code-pre"><span class="ln">1</span><span class="k">struct</span> DataIndexValue {
+<span class="ln">2</span>  uint64_t off_bcache;      <span class="c">// 缓存对象内偏移</span>
+<span class="ln">3</span>  uint8_t  stat;            <span class="c">// DIRTY / FLUSHING / CLEAN</span>
+<span class="ln">4</span>};</pre>
+            </div>
+          </div>
+
+          <h3>3. 图片</h3>
+          <div class="el el-img" data-el="image">
+            <div class="elbar">
+              <button class="eb" title="左对齐"><svg class="icon"><use href="#i-align-left"/></svg></button>
+              <button class="eb on" title="居中"><svg class="icon"><use href="#i-align-center"/></svg></button>
+              <button class="eb" title="右对齐"><svg class="icon"><use href="#i-align-right"/></svg></button>
+              <button class="eb" title="撑满宽度"><svg class="icon"><use href="#i-align-wide"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="添加说明文字"><svg class="icon"><use href="#i-caption"/></svg></button>
+              <button class="eb" title="替换图片"><svg class="icon"><use href="#i-replace"/></svg></button>
+              <button class="eb" title="放大查看"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="下载"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <figure class="imgfig">
+              <div class="imgbox"><svg viewBox="0 0 480 220" role="img" aria-label="示意图">
+                <rect width="480" height="220" fill="#f3f6fb"/>
+                <rect x="34" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <rect x="182" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <rect x="330" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <path d="M152 73h30M300 73h30" stroke="#7f97d8" stroke-width="1.6" marker-end="url(#arw)"/>
+                <rect x="34" y="138" width="414" height="40" rx="6" fill="#fff" stroke="#c7d2e3"/>
+                <text x="241" y="163" text-anchor="middle" font-size="13" fill="#53627b" font-family="-apple-system,PingFang SC,sans-serif">数据区 128M = WAL ≤ 2M + 数据区 126M</text>
+              </svg><span class="img-handle" title="拖拽调整大小"></span></div>
+              <figcaption>图 10 · 缓存对象物理布局</figcaption>
+            </figure>
+          </div>
+
+
+
+
+<!-- ============ ⑥ 元素操作 · 下半:Mermaid / SVG / 任务列表 / 折叠块 / 公式 / [TOC] / HTML 块 ============
+     (拼在 30-elements-a 的 .ed 内部之后、article 闭合之前) -->
+          <h3>4. Mermaid 图</h3>
+          <div class="el" data-el="mermaid">
+            <div class="elbar">
+              <button class="eb" title="编辑源码"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="放大(滚轮缩放 / 拖拽平移)"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb on" title="适应宽度"><svg class="icon"><use href="#i-fit-width"/></svg></button>
+              <button class="eb" title="撑满宽度"><svg class="icon"><use href="#i-align-wide"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制为图片"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="下载 PNG / SVG"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <figure class="fig">
+              <div class="frame">
+                <div class="canvas">
+                  <svg class="dia" viewBox="0 0 640 250" role="img" aria-label="流程图">
+                    <g font-family="-apple-system,PingFang SC,sans-serif" font-size="14" fill="#1d2a43">
+                      <rect x="250" y="14" width="140" height="40" rx="20" fill="#eef2ff" stroke="#4f6ff5"/>
+                      <text x="320" y="39" text-anchor="middle">读请求</text>
+                      <path d="M320 54v26" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <path d="M180 118 250 80h140l70 38-70 38H250z" fill="#fffbeb" stroke="#d97706"/>
+                      <text x="320" y="123" text-anchor="middle">命中缓存?</text>
+                      <path d="M250 156 140 200v22" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <path d="M390 156 500 200v22" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <rect x="70" y="204" width="140" height="36" rx="8" fill="#ecfdf5" stroke="#16a34a"/>
+                      <text x="140" y="227" text-anchor="middle">返回数据</text>
+                      <rect x="430" y="204" width="140" height="36" rx="8" fill="#fef2f2" stroke="#dc2626"/>
+                      <text x="500" y="227" text-anchor="middle">后端直读</text>
+                      <text x="186" y="184" font-size="12.5" fill="#53627b">是</text>
+                      <text x="444" y="184" font-size="12.5" fill="#53627b">否</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+            </figure>
+          </div>
+
+          <h3>5. SVG 图</h3>
+          <div class="el" data-el="svg">
+            <div class="elbar">
+              <button class="eb" title="编辑 SVG 源码"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="放大查看"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制 SVG"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="下载 .svg"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="svgbox">
+              <svg viewBox="0 0 720 190" role="img" aria-label="架构图">
+                <rect x="20" y="18" width="680" height="154" rx="8" fill="#fbfcfe" stroke="#c7d2e3"/>
+                <rect x="44" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="119" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">libbd</text>
+                <rect x="285" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="360" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">OSD</text>
+                <rect x="526" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="601" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">PrimaryLogPG</text>
+                <rect x="285" y="118" width="391" height="36" rx="6" fill="#fffbeb" stroke="#d97706"/>
+                <text x="480" y="141" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">BcacheIndex(内存目录)</text>
+                <path d="M194 67h91M435 67h91" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#arw)"/>
+              </svg>
+            </div>
+          </div>
+
+          <h3>6. 任务列表</h3>
+          <div class="el" data-el="task">
+            <div class="elbar">
+              <button class="eb" title="全部标为完成"><svg class="icon"><use href="#i-check"/></svg><span class="ebl">全部完成</span></button>
+              <button class="eb" title="隐藏已完成"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="进度 2/5"><svg class="icon"><use href="#i-task"/></svg><span class="ebl">2 / 5</span></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <ul class="tasks">
+              <li class="done"><span class="tk"><svg class="i16"><use href="#i-check"/></svg></span><span>路由与表查询：命中按 data_index 定位取数</span></li>
+              <li class="done"><span class="tk"><svg class="i16"><use href="#i-check"/></svg></span><span>数据区读：按 off_bcache 读出区段返回</span></li>
+              <li class="cur"><span class="tk"></span><span>热度记账：命中读与写路径累计 chunk 热度</span></li>
+              <li><span class="tk"></span><span>后端直读：未命中转后端,先应答后落盘</span></li>
+              <li><span class="tk"></span><span>异步回填：任意前台未命中读均可触发</span></li>
+            </ul>
+          </div>
+
+          <h3>7. 折叠块</h3>
+          <div class="el" data-el="details">
+            <div class="elbar">
+              <button class="eb" title="默认展开"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="复制内容"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <details class="folds" open>
+              <summary>附录 A · 接口返回码<span class="fsum">12 项</span></summary>
+              <div class="fbody">
+                <table>
+                  <thead><tr><th>返回码</th><th>含义</th><th>处理</th></tr></thead>
+                  <tbody><tr><td>0</td><td>命中</td><td>直接返回</td></tr><tr><td>-ENOENT</td><td>未命中</td><td>转后端直读</td></tr><tr><td>-EBUSY</td><td>在途快照</td><td>等待回刷完成后重试</td></tr></tbody>
+                </table>
+              </div>
+            </details>
+            <details class="folds">
+              <summary>附录 B · 参考文档<span class="fsum">3 项</span></summary>
+            </details>
+          </div>
+
+          <h3>8. 数学公式</h3>
+          <div class="el" data-el="math">
+            <div class="elbar">
+              <button class="eb" title="编辑公式"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="复制 LaTeX"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="mathblk">
+              <span class="mrow"><var>hot</var><sub>score</sub> = <var>α</var> · log(1 + <var>n</var><sub>hit</sub>) + <var>β</var> · e<sup>−λΔt</sup></span>
+              <span class="msrc">hot\_score = \alpha \cdot \log(1 + n\_{hit}) + \beta \cdot e^{-\lambda \Delta t}</span>
+            </div>
+          </div>
+
+          <h3>9. 目录占位 <code>[TOC]</code></h3>
+          <div class="el" data-el="tocblk">
+            <div class="elbar">
+              <button class="eb on" title="显示到三级标题"><svg class="icon"><use href="#i-toc"/></svg><span class="ebl">3 级</span></button>
+              <button class="eb" title="折叠子级"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="tocblk">
+              <a class="ti" href="#">1 表格</a>
+              <a class="ti" href="#">2 代码块</a>
+              <a class="ti" href="#">3 图片</a>
+              <a class="ti" href="#">4 Mermaid 图</a>
+              <a class="ti" href="#">5 SVG 图</a>
+              <a class="ti" href="#">6 任务列表</a>
+              <a class="ti" href="#">7 折叠块</a>
+              <a class="ti" href="#">8 数学公式</a>
+              <a class="ti" href="#">9 目录占位</a>
+              <a class="ti" href="#">10 HTML 块</a>
+            </div>
+          </div>
+
+          <h3>10. HTML 块</h3>
+          <div class="el" data-el="html">
+            <div class="elbar">
+              <button class="eb" title="编辑 HTML 源码"><svg class="icon"><use href="#i-code"/></svg></button>
+              <button class="eb" title="在新标签页打开"><svg class="icon"><use href="#i-external"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制 HTML"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="htmlblk">
+              <div class="html-hd"><svg class="icon"><use href="#i-code"/></svg>HTML · 内嵌内容</div>
+              <div class="html-body">
+                <div class="kbd-row"><span class="kbd">⌘</span><span class="kbd">⇧</span><span class="kbd">P</span><span class="kbd-lbl">命令面板</span></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </article>
+    </div>
+  </div></div>
+</div>
+<div class="status"><span class="green">● 已同步</span><span>可编辑</span><span>字数:3,204</span><span>版本 v7</span></div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ⑦ 知识库 · 列表 ============ -->
+<div class="canvas-fit" data-fit="kbhome">
+<section class="screen" id="s-kbhome" data-name="kbhome">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar kb-side">
+  <div class="kbs-back"><svg class="i16"><use href="#i-back"/></svg>全部知识库</div>
+  <div class="kbs-cur"><span class="kbico-sq"><svg class="i16"><use href="#i-grid"/></svg></span><span class="t">对象设计文档</span></div>
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>目录</button>
+  </div>
+  <div class="sidetitle">目录</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">库根目录</span><span class="cnt">1</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">IDM V3 / MOS V6 / USP V6</span><span class="cnt">0</span></div>
+      <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">IDM V5 / MOS V8</span><span class="cnt">0</span></div>
+      <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span>
+        <span class="role always">所有者</span>
+        <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+      </div>
+    </div>
+  </div>
+  <div class="side-bottom">
+    <a class="kbs-foot"><svg class="icon"><use href="#i-people"/></svg>成员<span class="cnt">5</span></a>
+    <a class="kbs-foot"><svg class="icon"><use href="#i-settings"/></svg>知识库设置</a>
+  </div>
+</aside>
+<main class="main">
+  <div class="kb-page">
+    <div class="kb-crumbs"><a href="#">知识库</a><span>/</span><span>对象设计文档</span></div>
+
+    <div class="kb-hero">
+      <span class="kb-hero-ico"><svg class="icon"><use href="#i-grid"/></svg></span>
+      <div class="kb-hero-tx">
+        <div class="l1"><h1>对象设计文档</h1><span class="kb-badge owner">所有者</span></div>
+        <div class="l2">归档对象设计文档</div>
+        <div class="l3">
+          <span class="avstack"><span class="avatar av-a">Y</span><span class="avatar av-b">P</span><span class="avatar av-c">S</span><span class="avatar av-e">D</span><span class="avmore">+1</span></span>
+          <span>5 位成员</span><span class="dot">·</span><span>14 篇文档</span><span class="dot">·</span><span>最近更新 今天 09:12</span>
+        </div>
+      </div>
+      <div class="kb-hero-acts">
+        <button class="btn"><svg class="icon"><use href="#i-user"/></svg>邀请成员</button>
+        <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建文档</button>
+      </div>
+    </div>
+
+    <div class="kb-split">
+      <div class="kb-main-col">
+        <div class="sect"><svg class="icon"><use href="#i-folder"/></svg>目录<span class="cnt">6</span><a class="more" href="#">管理目录</a></div>
+        <div class="kb-dirs">
+          <a class="kb-dir" href="#"><svg class="i16"><use href="#i-folder"/></svg><span class="t">IDM V3 / MOS V6 / USP V6</span><span class="cnt">3 篇</span></a>
+          <a class="kb-dir" href="#"><svg class="i16"><use href="#i-folder"/></svg><span class="t">IDM V5 / MOS V8</span><span class="cnt">4 篇</span></a>
+          <a class="kb-dir" href="#"><svg class="i16"><use href="#i-folder"/></svg><span class="t">接口与协议</span><span class="cnt">2 篇</span></a>
+          <a class="kb-dir" href="#"><svg class="i16"><use href="#i-folder"/></svg><span class="t">测试与验证</span><span class="cnt">5 篇</span></a>
+        </div>
+
+        <div class="sect"><svg class="icon"><use href="#i-clock"/></svg>最近更新<a class="more" href="#">全部文档 »</a></div>
+        <div class="kb-docs">
+          <a class="kb-doc" href="#"><svg class="i16"><use href="#i-file"/></svg><span class="t">特性设计文档：按对象大小选择存储池（性能优化）</span><span class="m">接口与协议</span><span class="m">panpan · 今天</span></a>
+          <a class="kb-doc" href="#"><svg class="i16"><use href="#i-file"/></svg><span class="t">WORM 相关 S3 接口使用说明</span><span class="m">IDM V5 / MOS V8</span><span class="m">yetengfei · 11/20</span></a>
+          <a class="kb-doc" href="#"><svg class="i16"><use href="#i-file"/></svg><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="m">测试与验证</span><span class="m">yetengfei · 11/18</span></a>
+          <a class="kb-doc" href="#"><svg class="i16"><use href="#i-file"/></svg><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="m">测试与验证</span><span class="m">yetengfei · 11/18</span></a>
+          <a class="kb-doc" href="#"><svg class="i16"><use href="#i-file"/></svg><span class="t">未命名文档</span><span class="m">库根目录</span><span class="m">yetengfei · 11/19</span></a>
+        </div>
+      </div>
+
+      <aside class="kb-side-col">
+        <div class="kb-card">
+          <div class="kb-card-h"><span>成员</span><span class="cnt">5</span></div>
+          <div class="kb-mem"><span class="avatar av-a">Y</span><span class="t">yetengfei</span><span class="kb-badge owner">所有者</span></div>
+          <div class="kb-mem"><span class="avatar av-b">P</span><span class="t">panpan</span><span class="kb-badge editor">可编辑</span></div>
+          <div class="kb-mem"><span class="avatar av-c">S</span><span class="t">sushangjie</span><span class="kb-badge editor">可编辑</span></div>
+          <div class="kb-mem"><span class="avatar av-e">D</span><span class="t">dengkun</span><span class="kb-badge editor">可编辑</span></div>
+          <a class="kb-more" href="#">查看全部成员 <svg class="i16"><use href="#i-chev"/></svg></a>
+        </div>
+        <div class="kb-card">
+          <div class="kb-card-h"><span>关于</span></div>
+          <dl class="kb-meta">
+            <dt>创建者</dt><dd>yetengfei</dd>
+            <dt>可见性</dt><dd>全公司可发现</dd>
+            <dt>创建于</dt><dd>2026/11/18</dd>
+          </dl>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ⑥ 知识库 · 列表(编号见外壳) ============ -->
+<div class="canvas-fit" data-fit="kblist">
+<section class="screen" id="s-kblist" data-name="kblist">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar">
+  <button class="navitem"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem active"><svg class="icon"><use href="#i-book"/></svg><span class="lbl">知识库</span><span class="cnt">3</span></button>
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>知识库</button>
+  </div>
+  <div class="sidetitle">我的知识库</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-grid"/></svg></span><span class="t">对象设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-row"><span class="fico"><svg class="i16"><use href="#i-flow"/></svg></span><span class="t">接口与协议规范</span><span class="cnt">23</span></div>
+    <div class="tree-row"><span class="fico"><svg class="i16"><use href="#i-task"/></svg></span><span class="t">测试用例库</span><span class="cnt">41</span></div>
+  </div>
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card"><svg class="icon"><use href="#i-desktop"/></svg><span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span></button>
+  </div>
+</aside>
+<main class="main">
+  <div class="kb-page kb-list-page">
+    <div class="home-hello">
+      <div>
+        <h1>知识库</h1>
+        <p>把团队的文档、规范与决策收在一起,按需授权给成员。</p>
+      </div>
+      <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建知识库</button>
+    </div>
+
+    <div class="kb-toolbar">
+      <div class="seg"><button class="active">全部 <span class="cnt">3</span></button><button>我参与的 <span class="cnt">2</span></button><button>我创建的 <span class="cnt">2</span></button><button>可发现 <span class="cnt">1</span></button></div>
+      <div class="search kb-filter"><svg class="icon"><use href="#i-search"/></svg>筛选知识库…</div>
+    </div>
+
+    <div class="kb-grid">
+      <a class="kbcard" href="#">
+        <div class="kbcard-top"><span class="kbcard-ico"><svg class="icon"><use href="#i-grid"/></svg></span><span class="kb-badge owner">所有者</span></div>
+        <div class="kbcard-t">对象设计文档</div>
+        <div class="kbcard-d">归档对象设计文档</div>
+        <div class="kbcard-foot"><span class="avstack"><span class="avatar av-a">Y</span><span class="avatar av-b">P</span><span class="avatar av-c">S</span><span class="avmore">+2</span></span><span class="m">14 篇 · 5 位成员</span></div>
+        <div class="kbcard-time"><svg class="i16"><use href="#i-clock"/></svg>今天 09:12</div>
+      </a>
+      <a class="kbcard" href="#">
+        <div class="kbcard-top"><span class="kbcard-ico c2"><svg class="icon"><use href="#i-flow"/></svg></span><span class="kb-badge editor">可编辑</span></div>
+        <div class="kbcard-t">接口与协议规范</div>
+        <div class="kbcard-d">S3 / RGW / NFS 对外接口与线上协议约束</div>
+        <div class="kbcard-foot"><span class="avstack"><span class="avatar av-d">Z</span><span class="avatar av-e">D</span><span class="avmore">+4</span></span><span class="m">23 篇 · 6 位成员</span></div>
+        <div class="kbcard-time"><svg class="i16"><use href="#i-clock"/></svg>昨天 17:40</div>
+      </a>
+      <a class="kbcard" href="#">
+        <div class="kbcard-top"><span class="kbcard-ico c3"><svg class="icon"><use href="#i-task"/></svg></span><span class="kb-badge discover">可发现</span></div>
+        <div class="kbcard-t">测试用例库</div>
+        <div class="kbcard-d">各版本功能测试与回归用例,按模块归档</div>
+        <div class="kbcard-foot"><span class="avstack"><span class="avatar av-b">P</span><span class="avatar av-f">H</span><span class="avmore">+9</span></span><span class="m">41 篇 · 11 位成员</span></div>
+        <div class="kbcard-time"><svg class="i16"><use href="#i-clock"/></svg>11/21</div>
+      </a>
+    </div>
+
+    <div class="sect"><svg class="icon"><use href="#i-clock"/></svg>知识库里最近更新的文档</div>
+    <div class="kb-recent">
+      <a class="kb-rec" href="#"><span class="rt">特性设计文档：按对象大小选择存储池（性能优化）</span><span class="rp"><svg class="i16"><use href="#i-grid"/></svg>对象设计文档</span></a>
+      <a class="kb-rec" href="#"><span class="rt">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="rp"><svg class="i16"><use href="#i-grid"/></svg>对象设计文档</span></a>
+      <a class="kb-rec" href="#"><span class="rt">S3 条件请求的线上约束与兼容矩阵</span><span class="rp"><svg class="i16"><use href="#i-flow"/></svg>接口与协议规范</span></a>
+      <a class="kb-rec" href="#"><span class="rt">分层归档回归用例(v6.16)</span><span class="rp"><svg class="i16"><use href="#i-task"/></svg>测试用例库</span></a>
+      <a class="kb-rec" href="#"><span class="rt">WORM 相关 S3 接口使用说明</span><span class="rp"><svg class="i16"><use href="#i-grid"/></svg>对象设计文档</span></a>
+      <a class="kb-rec" href="#"><span class="rt">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="rp"><svg class="i16"><use href="#i-grid"/></svg>对象设计文档</span></a>
+    </div>
+  </div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ⑨ 导图页 ============ -->
+<div class="canvas-fit" data-fit="mind">
+<section class="screen" id="s-mind" data-name="mind">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+<div class="doc-root mind-root" data-w="full">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-mind"/></svg><span class="tt">IDMV5支持将数据自动分层到标准s3对象存储-测试用例设计</span><span class="kind-tag">思维导图</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span><span class="sep">·</span><span>5,343 个节点</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn" title="查找节点 ⌘F"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <!-- 导图工具栏:按 编辑 | 布局 | 视图 | 导入导出 分组,带图标 -->
+  <div class="mm-bar">
+    <div class="mm-grp">
+      <button class="mb" title="插入子主题 (Tab)"><svg class="icon"><use href="#i-plus"/></svg><span>子主题</span><kbd>Tab</kbd></button>
+      <button class="mb" title="插入同级主题 (Enter)"><svg class="icon"><use href="#i-rule"/></svg><span>同级</span><kbd>⏎</kbd></button>
+      <button class="mb" title="删除 (Del)"><svg class="icon"><use href="#i-trash"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="备注"><svg class="icon"><use href="#i-quote"/></svg><span>备注</span></button>
+      <button class="mb" title="链接"><svg class="icon"><use href="#i-link"/></svg><span>链接</span></button>
+      <button class="mb" title="标记"><svg class="icon"><use href="#i-star"/></svg><span>标记</span></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="撤销 (⌘Z)" disabled><svg class="icon"><use href="#i-reset"/></svg></button>
+      <button class="mb" title="重做 (⇧⌘Z)" disabled><svg class="icon"><use href="#i-reset" style="transform:scaleX(-1)"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <label class="mb sel" title="导图布局"><svg class="icon"><use href="#i-mind"/></svg><select><option>思维导图</option><option>逻辑图(右)</option><option>逻辑图(左)</option><option>组织结构</option><option>时间轴</option></select></label>
+    </div>
+    <span class="mm-flex"></span>
+    <div class="mm-grp">
+      <button class="mb before-only" title="全部折叠 (⌘M)"><svg class="icon"><use href="#i-collapse"/></svg><span>折叠 (⌘M)</span></button>
+      <span class="mb before-only">展开 (⇧⌘M)</span><span class="mb before-only">查找</span>
+      <label class="mb sel after-only" title="默认展开到几层(打开文档时生效)"><svg class="icon"><use href="#i-collapse"/></svg><select><option>展开到 1 层</option><option>展开到 2 层</option><option selected>展开到 3 层</option><option>全部展开</option></select></label>
+      <button class="mb" title="适应画布 (⌘0)"><svg class="icon"><use href="#i-fit-width"/></svg><span>适应</span></button>
+      <span class="mm-zoom after-only" title="打开时:先折叠到前 3 层,再适应画布 = 100%(线上实测)">100%</span>
+      <span class="mm-zoom before-only" title="线上实测:打开时全部展开,被压到 9%">9%</span>
+      <button class="mb" title="缩小 (⌘-)"><svg class="icon"><use href="#i-plus" style="transform:rotate(45deg)"/></svg></button>
+      <button class="mb" title="放大 (⌘=)"><svg class="icon"><use href="#i-plus"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="导入 .xmind(替换当前导图,可撤销)"><svg class="icon"><use href="#i-upload"/></svg><span>导入 XMind</span></button>
+      <button class="mb primary" title="导出"><svg class="icon"><use href="#i-download"/></svg><span>导出</span><svg class="i16"><use href="#i-chev" style="transform:rotate(90deg)"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 画布:导图默认放大到"可读"比例(节点文字看得清),而不是整个塞进画布 -->
+  <div class="mm-stage">
+    <svg class="mm-svg" viewBox="0 0 1280 640" role="img" aria-label="思维导图">
+      <defs><marker id="mmArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 .6 7.4 4 0 7.4Z" fill="#b9c8e0"/></marker></defs>
+      <!-- 连线 -->
+      <g fill="none" stroke="#b9c8e0" stroke-width="1.8">
+        <path d="M560 318 C 640 318 660 120 740 120"/><path d="M560 318 C 640 318 660 220 740 220"/><path d="M560 318 C 640 318 660 320 740 320"/>
+        <path d="M560 318 C 640 318 660 430 740 430"/><path d="M560 318 C 640 318 660 540 740 540"/>
+        <path d="M980 120 C 1020 120 1040 78 1080 78"/><path d="M980 120 C 1020 120 1040 146 1080 146"/>
+        <path d="M980 220 C 1020 220 1040 234 1080 234"/><path d="M980 220 C 1020 220 1040 302 1080 302"/>
+        <path d="M980 430 C 1020 430 1040 408 1080 408"/><path d="M980 430 C 1020 430 1040 476 1080 476"/>
+      </g>
+      <!-- 中心主题 -->
+      <g class="mmn root"><rect x="400" y="292" width="160" height="52" rx="12" fill="#4f6ff5"/><text x="480" y="324" text-anchor="middle" font-size="15" font-weight="600" fill="#fff">S3 分层测试设计</text></g>
+      <!-- 一级分支 -->
+      <g class="mmn b1"><rect x="740" y="98" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="126" text-anchor="middle" font-size="14" fill="#1d2a43">需求分解与分配</text><circle cx="988" cy="120" r="9" fill="#4f6ff5"/><text x="988" y="124" text-anchor="middle" font-size="10" fill="#fff">12</text></g>
+      <g class="mmn b1 cur"><rect x="740" y="198" width="240" height="44" rx="10" fill="#fff" stroke="#4f6ff5" stroke-width="2"/><text x="860" y="226" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2a43">测试用例设计</text></g>
+      <g class="mmn b1"><rect x="740" y="298" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="326" text-anchor="middle" font-size="14" fill="#1d2a43">测试类型分析</text><circle cx="988" cy="320" r="9" fill="#4f6ff5"/><text x="988" y="324" text-anchor="middle" font-size="10" fill="#fff">9</text></g>
+      <g class="mmn b1"><rect x="740" y="408" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="436" text-anchor="middle" font-size="14" fill="#1d2a43">功能与接口验证</text><circle cx="988" cy="430" r="9" fill="#4f6ff5"/><text x="988" y="434" text-anchor="middle" font-size="10" fill="#fff">7</text></g>
+      <g class="mmn b1 collapsed"><rect x="740" y="518" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="546" text-anchor="middle" font-size="14" fill="#1d2a43">异常与回滚</text><circle cx="988" cy="540" r="9" fill="#4f6ff5"/><text x="988" y="544" text-anchor="middle" font-size="10" fill="#fff">6</text></g>
+      <!-- 二级节点 -->
+      <g class="mmn b2"><rect x="1080" y="60" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="83" text-anchor="middle" font-size="12.5" fill="#1d2a43">输出测试需求清单</text></g>
+      <g class="mmn b2"><rect x="1080" y="128" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="151" text-anchor="middle" font-size="12.5" fill="#1d2a43">需求覆盖矩阵</text></g>
+      <g class="mmn b2 sel"><rect x="1080" y="216" width="170" height="36" rx="8" fill="#edf2ff" stroke="#4f6ff5" stroke-width="1.6"/><text x="1165" y="239" text-anchor="middle" font-size="12.5" font-weight="600" fill="#3d5be7">OM 测试点</text></g>
+      <g class="mmn b2"><rect x="1080" y="284" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="307" text-anchor="middle" font-size="12.5" fill="#1d2a43">边界与异常用例</text></g>
+      <g class="mmn b2"><rect x="1080" y="390" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="413" text-anchor="middle" font-size="12.5" fill="#1d2a43">S3 接口兼容</text></g>
+      <g class="mmn b2"><rect x="1080" y="458" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="481" text-anchor="middle" font-size="12.5" fill="#1d2a43">回读一致性</text></g>
+      <!-- 选中节点旁的操作小条 -->
+      <g class="mm-nodebar"><rect x="1080" y="185" width="104" height="26" rx="7" fill="#1d2a43"/>
+        <text x="1102" y="202" text-anchor="middle" font-size="12" fill="#fff">＋</text><text x="1126" y="202" text-anchor="middle" font-size="11" fill="#fff">备</text><text x="1150" y="202" text-anchor="middle" font-size="11" fill="#fff">链</text><text x="1170" y="202" text-anchor="middle" font-size="12" fill="#fff">⋯</text></g>
+    </svg>
+
+    <!-- 小地图:大导图缩放后,用它知道"现在看到的是哪一块" -->
+    <div class="mm-minimap" aria-hidden="true"><svg viewBox="0 0 1280 640"><g fill="#c9d5ea"><rect x="400" y="292" width="160" height="52" rx="12"/><rect x="740" y="98" width="240" height="44" rx="10"/><rect x="740" y="198" width="240" height="44" rx="10"/><rect x="740" y="298" width="240" height="44" rx="10"/><rect x="740" y="408" width="240" height="44" rx="10"/><rect x="740" y="518" width="240" height="44" rx="10"/><rect x="1080" y="66" width="170" height="36" rx="8"/><rect x="1080" y="122" width="170" height="36" rx="8"/><rect x="1080" y="178" width="170" height="36" rx="8"/><rect x="1080" y="232" width="170" height="36" rx="8"/><rect x="1080" y="386" width="170" height="36" rx="8"/><rect x="1080" y="438" width="170" height="36" rx="8"/></g><rect x="360" y="40" width="920" height="560" fill="none" stroke="#4f6ff5" stroke-width="3" rx="6"/></svg></div>
+  </div>
+</div>
+<div class="status"><span class="green">● 已同步</span><span>可编辑</span><span>5,343 个节点</span><span class="after-only">展开 118 个</span><span class="after-only">缩放 100%</span><span class="before-only">缩放 9%</span></div>
+</main>
+</div>
+</section>
+</div>
+
+
+<!-- ============ ⑩ 弹层:分享 / API Token(同一屏,左上角切换) ============ -->
+<div class="canvas-fit" data-fit="dialogs">
+<section class="screen" id="s-dialogs" data-name="dialogs">
+<header class="topbar">
+  <button class="ibtn" title="收起侧栏"><svg class="icon"><use href="#i-sidebar"/></svg></button>
+  <div class="brand"><span class="logo">V</span>Velora</div>
+  <div class="search"><svg class="icon"><use href="#i-search"/></svg>搜索文档、文件夹…<kbd>⌘K</kbd></div>
+  <div class="top-right">
+    <button class="ibtn" title="帮助"><svg class="icon"><use href="#i-help"/></svg></button>
+    <button class="ibtn bell" title="更新与通知"><svg class="icon"><use href="#i-bell"/></svg><span class="dot"></span></button>
+    <button class="avatar" title="yetengfei">Y</button>
+  </div>
+</header>
+<div class="app">
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>
+<main class="main">
+<div class="doc-root" data-w="standard">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">按对象大小选择存储池 · 方案设计说明</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+  <div class="doc-scroll"><div class="doc-wrap"><div class="doc-main"><article class="article"><div class="ed">
+    <h3>1. 文档说明</h3><p>本文说明方案的背景、设计目标与实施步骤。</p>
+    <h3>2. 背景与现状</h3><p>当前小对象与大对象混存于同一存储池,元数据与数据路径耦合。</p>
+  </div></article></div></div></div>
+</div>
+
+<!-- 弹层切换(原型用):分享 / Token -->
+<div class="dlg-switch">
+  <div class="seg"><button class="active" data-dlg="share">分享与协作</button><button data-dlg="token">API Token</button></div>
+  <span class="hint">点遮罩或按 Esc 关闭</span>
+</div>
+
+<!-- ── 分享与协作 ── -->
+<div class="overlay is-on" data-dialog="share">
+  <div class="dlg dlg-share" role="dialog" aria-labelledby="dlg-share-t">
+    <div class="dlg-h">
+      <h3 id="dlg-share-t">分享与协作</h3>
+      <span class="dlg-sub">按对象大小选择存储池 · 方案设计说明</span>
+      <button class="ibtn dlg-x" title="关闭" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="dlg-b">
+      <!-- 链接分享 -->
+      <div class="sh-row">
+        <div class="sh-lab"><svg class="icon"><use href="#i-link"/></svg><span><b>链接分享</b><small>拿到链接的人可以访问</small></span></div>
+        <div class="sh-ctl"><div class="seg"><button class="active">关闭</button><button>可阅读</button></div></div>
+      </div>
+      <div class="sh-row">
+        <div class="sh-lab"><svg class="icon"><use href="#i-people"/></svg><span><b>指定的人</b><small>3 位协作者</small></span></div>
+        <div class="sh-ctl"><div class="invbox"><svg class="icon"><use href="#i-search"/></svg><input placeholder="搜索用户名邀请…" /><div class="seg sm"><button class="active">可编辑</button><button>可阅读</button><button>可管理</button></div><button class="btn primary sm">邀请</button></div></div>
+      </div>
+      <div class="sh-list">
+        <div class="sh-p"><span class="avatar av-a">Y</span><span class="t">yetengfei</span><span class="kb-badge owner">所有者</span><span class="m">创建者</span></div>
+        <div class="sh-p"><span class="avatar av-b">P</span><span class="t">panpan</span><span class="kb-badge editor">可编辑</span><button class="ibtn sm" title="移除"><svg class="icon"><use href="#i-x"/></svg></button></div>
+        <div class="sh-p"><span class="avatar av-c">S</span><span class="t">sushangjie</span><span class="kb-badge reader">可阅读</span><button class="ibtn sm" title="移除"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      </div>
+    </div>
+
+    <div class="dlg-f">
+      <span class="dlg-note"><svg class="icon"><use href="#i-info"/></svg>导出请用顶栏的「导出」按钮</span>
+      <div class="urlbox"><code>http://10.10.3.25:8090/#/doc/108/read</code><button class="btn sm"><svg class="icon"><use href="#i-copy"/></svg>复制链接</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── API Token ── -->
+<div class="overlay" data-dialog="token">
+  <div class="dlg dlg-token" role="dialog" aria-labelledby="dlg-token-t">
+    <div class="dlg-h">
+      <h3 id="dlg-token-t">API Token</h3>
+      <span class="dlg-sub">供 AI 工具 / 脚本以你的身份调用接口,权限与你的账号相同</span>
+      <button class="ibtn dlg-x" title="关闭" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="dlg-b">
+      <!-- 新建后:仅此一次展示 -->
+      <div class="tok-once">
+        <div class="tok-once-h"><svg class="icon"><use href="#i-info"/></svg><b>Token 已创建</b> —— 明文<span>仅此一次展示</span>,请立即复制保存</div>
+        <div class="tok-secret"><code>vlt_3f9a7c21e4b8d605a1c7f2e9b4d83507</code><button class="btn sm primary"><svg class="icon"><use href="#i-copy"/></svg>复制</button></div>
+        <div class="tok-usage">
+          <div class="tok-usage-h">用法</div>
+          <pre><span class="c"># 创建文档</span>
+curl -X POST http://10.10.3.25:8090/api/docs \
+  -H <span class="s">"Authorization: Bearer vlt_…"</span> \
+  -F <span class="s">"title=设计说明"</span> -F <span class="s">"file=@设计说明.md"</span></pre>
+        </div>
+      </div>
+
+      <div class="tok-create"><input placeholder="Token 名称,如「Claude」「同步脚本」" /><button class="btn primary">创建 Token</button></div>
+
+      <div class="tok-list">
+        <div class="tok-list-h">已有的 Token<span class="cnt">2</span></div>
+        <div class="tok-i">
+          <span class="tok-ico"><svg class="icon"><use href="#i-token"/></svg></span>
+          <div class="info"><b>Claude</b><span class="m"><code>vlt_3f9a7c21…</code> · 最近使用 5 分钟前</span></div>
+          <button class="btn sm danger-ghost">撤销</button>
+        </div>
+        <div class="tok-i">
+          <span class="tok-ico"><svg class="icon"><use href="#i-token"/></svg></span>
+          <div class="info"><b>同步脚本</b><span class="m"><code>vlt_a41e09bd…</code> · 创建于 2026/11/20,从未使用</span></div>
+          <button class="btn sm danger-ghost">撤销</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+</section>
+</div>
+
+
+</div><!-- /.stage -->
+
+<script>
+(function () {
+  var NOTES = {
+    home: {
+      title: "首页",
+      before: "侧栏 238px 固定;5 个目录折叠但 23 篇无目录文档平铺;「所有者」徽标挤掉标题;欢迎区在 2K 下只占 3% 面积;「下载桌面端」露出浏览器原生按钮边框;导航混用 emoji。",
+      after: "侧栏随视口 248~300px;无目录文档收进默认折叠的「未分类」;「我的文档」下不再显示「所有者」;欢迎区改为「快速开始 + 最近打开」;下载入口改为卡片;导航统一线性图标。",
+      tags: ["P1-1 目录形同虚设", "P1-2 欢迎区空置", "P0-5 标题被挤", "P0-7 原生按钮", "P2-3 emoji 混用"]
+    },
+    login: {
+      title: "登录页",
+      before: "品牌区 flex:1.1 无限拉伸(2K 下宽 2160px),文案仅 330px 贴在左下角;登录卡固定 400px。",
+      after: "品牌区内容限宽居中,文案 + 产品示意两栏;登录卡 400~460px 随视口;字号随视口放大。",
+      tags: ["P1-3 品牌区 84% 纯渐变"]
+    },
+    doc: {
+      title: "文档页(阅读)",
+      before: "正文固定 880px(2K 下占 30%);时序图缩到 18~30% 不可读且无提示;宽表格伸入评论栏被遮挡、无滚动条;目录 176px 三级标题全截断;宽度控件藏在 11px 状态栏;评论固定 296px 并排,窄屏上把正文挤到 370~530px;评论卡片从上往下堆,和它在正文里的位置无关;文内目录 [TOC] 不显示任何内容。",
+      after: "正文自身居中(不是整组居中),宽度分 舒适 / 标准 / 全宽;目录和评论挂在正文两侧,画布 <1800 时都收进抽屉;图表低于 50% 时提示放大;表格在列内横向滚动。评论对齐:正文里被评论的文字高亮并带序号 ①②③,右侧卡片与它同高,中间有引线;滚动正文评论跟着走;「定位不到」「已解决归档」固定在面板底部。文内目录 [TOC] 可见,三列、当前章节高亮。",
+      tags: ["P0-1 正文居中", "P0-2 图表不可读", "P0-3 表格被遮挡", "P0-8 评论对齐", "P1-4 目录截断", "P1-8 目录抽屉"]
+    },
+    edit: {
+      title: "编辑态",
+      before: "气泡工具栏压在上一行正文上;块菜单 12 项纯文字无图标无分组(高 384px);文档行菜单用 emoji。",
+      after: "气泡工具栏浮在选区上方;块菜单带图标、分组、快捷键与筛选框,矮屏时限高并在内部滚动(不压扁行高);行菜单挂到侧栏容器上(不再被滚动区裁切)、统一线性图标;操作条上有宽度三档切换。",
+      tags: ["P1-6 气泡遮挡", "P1-7 块菜单", "P0-4 菜单裁切", "P2-3 emoji 混用"]
+    },
+    elements: {
+      title: "元素操作(Markdown 各种元素)",
+      before: "表格只有「插入/删除行列」,按钮浮在表格旁边、文字很小;代码块的复制/行号在头部;SVG 悬停后只有右上角两个 22px 的小图标;图片没有对齐、没有说明文字;[TOC] 占位在页面上高度为 0、等于不显示;任务列表、折叠块、公式、HTML 块没有任何专门的样式和操作。",
+      after: "每种元素悬停时右上角淡入操作条(不占布局,元素尺寸不变):左侧是这类元素最常用的操作,中间是导出,「⋯」收纳次要和危险操作。表格选中单元格后,行头 / 列头浮出手柄菜单。补齐了任务列表、折叠块、公式、[TOC]、HTML 块的呈现。",
+      tags: ["P1-8 元素操作", "P0-3 表格", "P0-2 图表", "新增: TOC/折叠/公式"]
+    },
+    kblist: {
+      title: "知识库 · 列表",
+      before: "容器固定 1080px、卡片网格写死 3 列。2K 下左右各空约 780px;只有 1 个知识库时,一张卡片孤悬在页面正中,其余全空。",
+      after: "内容区随画布放宽(最大 1560px);卡片按最小宽度自适应排 2~5 列;下面补「知识库里最近更新的文档」,知识库少时页面也不空。卡片上直接标出我的角色(所有者 / 可编辑 / 可发现)。",
+      tags: ["2K 适配", "卡片网格"]
+    },
+    kbhome: {
+      title: "知识库 · 详情",
+      before: "同样的 1080px 固定容器;目录卡片名称被截断(IDM V3/MOS V6…)。结构本身合理,保留。",
+      after: "容器随画布放宽;目录卡片改为自适应网格、名称尽量不截断;头卡里显示文档数与最近更新时间;右侧成员 / 关于栏保持。",
+      tags: ["2K 适配", "目录卡片"]
+    },
+    mind: {
+      title: "导图页",
+      before: "打开文档时 5,343 个节点全部展开,被硬塞进一屏:缩放只有 9%,节点文字实际高度 2.2px,完全看不清(线上实测)。工具栏是纯文字平铺,没有图标也没有分组;放大之后不知道自己看到的是哪一块。",
+      after: "打开时先折叠到前 3 层,再适应画布 = 100%,节点文字 22px 清楚可读(线上实测「全部折叠 + 适应画布」正好是 100%)。需要看细节时逐层展开。工具栏按 编辑 | 布局 | 视图 | 导入导出 分组、带图标;右下角小地图标出当前视口;选中节点旁出现操作小条。",
+      tags: ["打开时 9% 不可读", "工具栏分组", "小地图"]
+    },
+    dialogs: {
+      title: "弹层:分享与协作 / API Token",
+      before: "分享面板标题出现两次(「分享与协作」连着两行);协作者角色直接显示英文 editor / reader;「导出」混在分享面板里,和顶栏的导出按钮重复。Token 面板的「仅此一次展示」只是一行小字,没有用法示例。",
+      after: "标题只出现一次;角色显示为中文徽标,每位协作者可直接移除;邀请框把 搜索 + 角色 + 邀请 放在一行;导出回到顶栏。Token 创建后用醒目的提示条 + 用法代码块。两个弹层用同一个外壳:带遮罩、点遮罩或 Esc 关闭。",
+      tags: ["P2-5 分享面板", "弹层一致性"]
+    },
+    rev: {
+      title: "历史版本",
+      before: "差异直接显示原始 Markdown 源码(表格的竖线裸露)。",
+      after: "差异按渲染后的块展示(表格显示为表格),每块标注作者与时间;标签明确写出「回滚后恢复 / 移除」。",
+      tags: ["P2-4 差异为源码"]
+    }
+  };
+
+  var body = document.body;
+  var screens = Array.prototype.slice.call(document.querySelectorAll(".screen"));
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("#tabs button"));
+  var notes = document.getElementById("notes");
+  var vpInfo = document.getElementById("vp-info");
+  var vpSel = document.getElementById("vp");
+  var cmp = document.getElementById("cmp");
+  var current = "home";
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  function measure() {
+    var r = document.createRange();
+    var q = function (sel, root) { var el = (root || document).querySelector(sel); return el ? rect(el) : null; };
+    var sc = screens.filter(function (s) { return s.dataset.name === current; })[0];
+    if (!sc) return "";
+    var vw = sc.clientWidth, vh = sc.clientHeight;
+    var parts = [vw + " × " + vh];
+    var dr = sc.querySelector(".doc-root[data-w]"); if (dr && dr.querySelector(".doc-main")) parts.push("宽度·" + ({ comfort: "舒适", standard: "标准", full: "全宽" })[dr.dataset.w]);
+    var ed = q(".doc-main", sc), sb = q(".sidebar", sc), toc = q(".toc", sc);
+    if (sb) parts.push("侧栏 " + Math.round(sb.width) + "px");
+    if (toc && toc.width > 0) parts.push("目录 " + Math.round(toc.width) + "px");
+    // 两个口径都给:"正文列"是含内边距的外框;"正文内容"是去掉内边距后真正排文字的宽度(design.md 里的数字用这个)
+    if (ed) parts.push("正文列 " + Math.round(ed.width) + "px(" + Math.round(ed.width / vw * 100) + "%)");
+    var edBody = q(".ed", sc); if (edBody) parts.push("文字区 " + Math.round(edBody.width) + "px(" + Math.round(edBody.width / vw * 100) + "%)");
+    var brand = q(".login-brand .copy", sc);
+    if (brand) { var b = q(".login-brand", sc); parts.push("品牌区 " + Math.round(b.width) + "px / 文案 " + Math.round(brand.width) + "px"); }
+    var hero = q(".home-hero-old .box", sc), hi = q(".home-inner", sc);
+    if (hero && body.classList.contains("before")) parts.push("欢迎区 " + Math.round(hero.width) + " × " + Math.round(hero.height) + "px(占屏 " + Math.round(hero.width * hero.height / (vw * vh) * 100) + "%)");
+    if (hi && body.classList.contains("after")) parts.push("内容区 " + Math.round(hi.width) + "px");
+    var dia = q(".fig svg.dia", sc);
+    if (dia) parts.push("图示缩放 " + Math.round(dia.width / 1200 * 100) + "%");
+    var kp = q(".kb-page", sc); if (kp) parts.push("内容区 " + Math.round(kp.width) + "px");
+    var kc = sc.querySelector(".kbcard");
+    if (kc) { var kcards = sc.querySelectorAll(".kbcard"), kw = Math.round(q(".kbcard", sc).width), ky = kcards[0].getBoundingClientRect().top, krow = [...kcards].filter((c) => Math.abs(c.getBoundingClientRect().top - ky) < 2).length; parts.push("卡片 " + kcards.length + " 个 · 每个 " + kw + "px · 一行 " + krow + " 个"); }
+    return parts.join(" · ");
+  }
+
+  function renderNotes() {
+    var n = NOTES[current];
+    var mode = body.classList.contains("before") ? "before" : "after";
+    var cls = { P0: "p0", P1: "p1", P2: "p2" };
+    var tags = n.tags.map(function (t) {
+      var k = t.slice(0, 2);
+      return '<span class="tag ' + (cls[k] || "p2") + '">' + esc(t) + "</span>";
+    }).join(" ");
+    notes.innerHTML = "<div><b>" + esc(n.title) + "</b> &nbsp; " + tags + "</div>" +
+      "<div style='margin-top:4px'>" + esc(n[mode]) + "</div>" +
+      '<div class="diff"><b>切换到「现状」时:</b>' + esc(n.before) + "</div>";
+  }
+
+  function renderInfo() { vpInfo.textContent = measure(); }
+
+  // 读数/浮层/图表提示都依赖布局。布局可能在事件之后的好几帧才稳定(例如评论抽屉出现引发的重排),
+  // 只在下一帧读一次会读到旧值 —— 所以除了立即算一次,再用 ResizeObserver 监听当前屏的关键元素,
+  // 布局一变就重算,保证读数始终等于真实布局。
+  function relayout() {
+    // 先同步算一遍:事件处理返回前读数就已经是新值(否则快速切换时用户会看到上一次的旧读数)。
+    // 这里读写的都是布局属性(getComputedStyle / offsetWidth),会强制一次同步排版,保证读到的是当前真实布局。
+    applyLayout();
+    // 再在下一帧补算一次:字体加载、图片、过渡等引起的后续布局变化由它和 ResizeObserver 兜底。
+    requestAnimationFrame(applyLayout);
+  }
+  function applyLayout() { fitCanvas(); placeOverlays(); placeCellMenus(document.querySelector('.screen.active')); alignComments(); renderFigHints(); renderInfo(); }
+  var ro = null, roEls = [];
+  function observeScreen(sc) {
+    if (!ro) ro = new ResizeObserver(function () { relayout(); });
+    roEls.forEach(function (el) { ro.unobserve(el); }); roEls = [];
+    if (!sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll(".doc-scroll, .doc-main, .sidebar, .toc, .comments, .home-inner, .login"), function (el) { ro.observe(el); roEls.push(el); });
+  }
+
+  function go(name) {
+    current = name;
+    screens.forEach(function (s) { s.classList.toggle("active", s.dataset.name === name); });
+    tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.go === name); });
+    renderNotes();
+    observeScreen(screens.filter(function (s) { return s.dataset.name === current; })[0]);
+    relayout();
+  }
+
+  function setViewport(val) {
+    var p = val.split("x");
+    canvasW = +p[0]; canvasH = +p[1];
+    document.documentElement.style.setProperty("--vw", p[0] + "px");
+    document.documentElement.style.setProperty("--vh", p[1] + "px");
+    relayout();
+  }
+
+  // 画布缩放适配:画布始终按所选视口的真实像素排版(容器单位 cqw 也以它为准),
+  // 预览窗口比画布窄时,把整张画布等比缩小显示 —— 用户在小窗口里看到的 2K 就是真实的 2K 排版。
+  var fitScale = 1;
+  // 取元素在"画布坐标系"里的矩形。画布被缩放显示时 getBoundingClientRect 返回的是缩放后的像素,
+  // 量测与浮层定位都必须用它除以缩放比还原,否则数值和定位都会错。
+  function rect(el) {
+    var r = el.getBoundingClientRect();
+    if (fitScale === 1) return r;
+    return { x: r.x / fitScale, y: r.y / fitScale, left: r.left / fitScale, top: r.top / fitScale, right: r.right / fitScale, bottom: r.bottom / fitScale,
+      width: r.width / fitScale, height: r.height / fitScale };
+  }
+  // 当前选中的画布尺寸(真实像素)。用变量保存而不是回读 CSS 自定义属性,避免读到尚未提交的旧值。
+  var canvasW = 0, canvasH = 0;
+  function fitCanvas() {
+    if (!canvasW || !canvasH) return;
+    // 可用宽度必须取"不会被画布撑开"的容器:.stage 是 flex 容器,会被过宽的子元素撑开,
+    // 用它的宽度当可用宽度会自我参照、越算越大。取 body 的内容宽度。
+    var avail = document.documentElement.clientWidth;
+    if (typeof ResizeObserver === "undefined") { /* 无 RO 时退化为只在事件时计算 */ }
+    var scale = Math.min(1, avail / canvasW);
+    fitScale = scale;
+    Array.prototype.forEach.call(document.querySelectorAll(".canvas-fit"), function (fit) {
+      fit.style.setProperty("--fit-scale", String(scale));
+      fit.style.setProperty("--fit-w", Math.round(canvasW * scale) + "px");
+      fit.style.setProperty("--fit-h", Math.round(canvasH * scale) + "px");
+    });
+    var fi = document.getElementById("fit-info");
+    if (fi) fi.textContent = scale < 0.999 ? "预览按 " + Math.round(scale * 100) + "% 缩放显示(画布本身仍是 " + canvasW + " × " + canvasH + ")" : "";
+  }
+
+  tabs.forEach(function (t) { t.addEventListener("click", function () { go(t.dataset.go); }); });
+  cmp.addEventListener("click", function () {
+    body.classList.toggle("before");
+    body.classList.toggle("after");
+    renderNotes();
+    applyComments();
+    relayout();
+  });
+  vpSel.addEventListener("change", function () { setViewport(vpSel.value); });
+  var cmtToggle = document.getElementById("cmt-toggle");
+  function applyComments() {
+    // 现状:评论栏恒展开(与线上一致)。优化后:默认展开,取消勾选才收起。
+    var on = body.classList.contains("before") ? true : cmtToggle.checked;
+    Array.prototype.forEach.call(document.querySelectorAll(".comments"), function (c) { c.classList.toggle("is-closed", !on); });
+    Array.prototype.forEach.call(document.querySelectorAll(".doc-wrap"), function (w) { w.classList.toggle("has-cmt", on); });
+    Array.prototype.forEach.call(document.querySelectorAll(".cmt-mask"), function (m) { m.classList.toggle("is-on", on); });
+    cmtToggle.disabled = body.classList.contains("before");
+    relayout();
+  }
+  cmtToggle.addEventListener("change", applyComments);
+  // 点遮罩收起评论(仅窄屏浮层形态下遮罩可见)
+  Array.prototype.forEach.call(document.querySelectorAll(".cmt-mask"), function (m) {
+    m.addEventListener("click", function () { cmtToggle.checked = false; applyComments(); });
+  });
+  window.addEventListener("resize", function () { fitCanvas(); relayout(); });
+
+  // 弹层屏:左上角切换 分享 / Token;遮罩可点、Esc 关闭(关闭后可再点切换按钮打开)
+  (function () {
+    var sc = document.querySelector("#s-dialogs"); if (!sc) return;
+    var btns = Array.prototype.slice.call(sc.querySelectorAll("[data-dlg]"));
+    function open(name) { Array.prototype.forEach.call(sc.querySelectorAll(".overlay[data-dialog]"), function (o) { o.classList.toggle("is-on", o.dataset.dialog === name); }); btns.forEach(function (b) { b.classList.toggle("active", b.dataset.dlg === name); }); }
+    btns.forEach(function (b) { b.addEventListener("click", function () { open(b.dataset.dlg); }); });
+    Array.prototype.forEach.call(sc.querySelectorAll(".overlay"), function (o) {
+      // 关闭时同时取消切换按钮的选中态,否则按钮仍高亮、让人以为弹层还开着
+      var close = function () { o.classList.remove("is-on"); btns.forEach(function (b) { b.classList.remove("active"); }); };
+      o.addEventListener("click", function (e) { if (e.target === o) close(); });
+      var x = o.querySelector(".dlg-x"); if (x) x.addEventListener("click", close);
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sc.classList.contains("active")) { Array.prototype.forEach.call(sc.querySelectorAll(".overlay.is-on"), function (o) { o.classList.remove("is-on"); }); btns.forEach(function (b) { b.classList.remove("active"); }); } });
+  })();
+
+  // 评论对齐:① 给正文里的每处锚点挂序号标记 ② 评论卡片钉在对应正文的高度 ③ 画引线
+  //
+  // 模型(一句话):评论列和正文在**同一个滚动容器**里,评论列用 sticky 停在视口;
+  //              卡片钉在评论列内的"轨道"上,轨道的纵向位置 = 锚点在正文里的位置;
+  //              每次滚动把轨道平移 −scrollTop,卡片就和锚点一起动、始终对齐。
+  //
+  // 为什么是单一滚动容器:之前评论栏在滚动容器之外、自己滚,要让两个滚动容器同步 ——
+  //   flex 子项的 min-height 被压、scroll 事件异步到达导致重入、公式用到自身的滚动状态(自指),
+  //   反复六轮都没稳定。改成同一个滚动容器后这些问题都不存在。
+  // 全部经 rect() 取画布坐标,预览缩放时也正确。
+  function clampV(y, box) { return Math.min(Math.max(y, box.top + 10), box.bottom - 10); }   // 把 y 夹在面板可视范围内
+  function alignComments() {
+    var sc = document.querySelector(".screen.active"); if (!sc) return;
+    var anchors = Array.prototype.slice.call(sc.querySelectorAll(".cmt-a[data-cmt]"));
+    var col = sc.querySelector(".cmt-col"), panel = sc.querySelector(".comments"), list = sc.querySelector(".cmt-list"), scroller = sc.querySelector(".doc-scroll"), article = sc.querySelector(".article");
+    if (!anchors.length || !col || !panel || !list || !scroller || !article) return;
+
+    // ① 序号标记:紧贴锚点之后(幂等)
+    anchors.forEach(function (a, i) {
+      var mk = a.nextElementSibling && a.nextElementSibling.classList.contains("cmt-mk") ? a.nextElementSibling : null;
+      if (!mk) { mk = document.createElement("span"); mk.className = "cmt-mk"; a.parentNode.insertBefore(mk, a.nextSibling); }
+      mk.textContent = String(i + 1); mk.dataset.cmt = a.dataset.cmt;
+      mk.classList.toggle("res", a.classList.contains("res"));
+    });
+
+    // 原点:正文卡片顶(内容坐标,不受滚动影响)
+    var scr = rect(scroller), art = rect(article), origin = art.top - scr.top + scroller.scrollTop;
+    var inDoc = function (el) { return rect(el).top - scr.top + scroller.scrollTop - origin; };
+    // 并排 = 评论面板是 sticky 且评论列在流里占位(抽屉形态下面板是 absolute,不算并排)
+    var panelPos = getComputedStyle(panel).position;
+    var inline = !panel.classList.contains("is-closed") && panelPos === "sticky" && col.offsetWidth > 0;
+    var lines = sc.querySelector(".cmt-lines");
+    if (!inline) {
+      // 抽屉形态:不跟随、不画线。把上一形态写在卡片 / 列表上的定位全部清掉,让抽屉里的卡片回到普通的从上往下排。
+      // (内联样式的特指度高于样式表,所以必须在脚本里清,不能只靠容器查询里的 CSS。)
+      Array.prototype.forEach.call(list.children, function (c) { c.style.position = ""; c.style.top = ""; c.style.left = ""; c.style.right = ""; c.style.marginTop = ""; });
+      list.style.position = ""; list.style.transform = ""; list.style.height = ""; list.style.overflow = ""; list.style.minHeight = "";
+      col.style.removeProperty("--doc-h");
+      if (lines) lines.innerHTML = "";
+      return;
+    }
+
+    // ② 卡片:绝对定位钉在列表上(top = 锚点在正文内容坐标里的位置)。不占文档流,互不影响。
+    var items = [];
+    Array.prototype.forEach.call(list.querySelectorAll(".cmt[data-cmt]"), function (card) {
+      var a = sc.querySelector('.cmt-a[data-cmt="' + card.dataset.cmt + '"]'); if (!a) return;
+      card.style.position = "absolute"; card.style.left = "8px"; card.style.right = "8px"; card.style.marginTop = "0"; card.style.top = "0px";
+      items.push({ card: card, anchor: a, want: inDoc(a) - 4, h: rect(card).height, res: a.classList.contains("res") });
+    });
+    // 不重叠:按文档顺序,每张卡不早于上一张的底边 + 8
+    var prevBottom = -Infinity;
+    items.forEach(function (it) { it.top = Math.max(it.want, prevBottom + 8); prevBottom = it.top + it.h; });
+    items.forEach(function (it) { it.card.style.top = Math.round(it.top) + "px"; });
+    // (没有锚点的两组"定位不到 / 已解决归档"已挪到面板底部的固定区 .cmt-foot,不在轨道上,不需要在这里定位。)
+    // 列表(轨道)与正文同高 —— 它在一个固定高、overflow:hidden 的面板里,整块平移
+    list.style.position = "absolute"; list.style.left = "0"; list.style.right = "0"; list.style.top = "0";
+    list.style.bottom = "";   // 高度由下面按正文高度设;不设 bottom
+    list.style.height = Math.round(rect(article).height) + "px";
+    list.style.overflow = "visible";
+
+    // 评论列的高度 = 正文容器高度(含上下内边距),并用等量负 margin 拉回正文容器顶部 —— 两者叠在一起
+    var wrapH = sc.querySelector(".doc-wrap").offsetHeight;
+    col.style.setProperty("--doc-h", wrapH + "px");
+    // 平移轨道。卡片的 top 是"正文内容坐标"(原点 = 正文卡片顶);面板(sticky)的内容区顶在视口里的位置
+    // 随正文滚动而上移。所以轨道平移量 = 面板内容区顶的视口位置 − 正文内容原点的视口位置:
+    //   原点的视口位置 = scr.top − scrollTop + origin
+    //   平移量          = listTop − (scr.top − scrollTop + origin)
+    // 正文滚动时 scrollTop 增大 ⇒ 原点上移 ⇒ 平移量增大,轨道把卡片往上带,与锚点同步。
+    var listTop = rect(list).top - (list.style.transform ? 0 : 0);   // 未平移时的位置:先清掉平移再量
+    list.style.transform = "";
+    listTop = rect(list).top;
+    var originViewport = scr.top - scroller.scrollTop + origin;
+    var shift = listTop - originViewport;
+    list.style.transform = "translateY(" + Math.round(-shift) + "px)";
+
+    // ③ 引线:正文右缘 → 卡片左缘(视口坐标)。只画在面板可视范围内的卡。
+    if (!lines) { lines = document.createElementNS("http://www.w3.org/2000/svg", "svg"); lines.setAttribute("class", "cmt-lines"); sc.querySelector(".doc-root").appendChild(lines); }
+    var base = rect(sc.querySelector(".doc-root")), artR = rect(article), pr = rect(panel);
+    lines.setAttribute("viewBox", "0 0 " + Math.round(base.width) + " " + Math.round(base.height));
+    lines.setAttribute("width", Math.round(base.width)); lines.setAttribute("height", Math.round(base.height));
+    lines.innerHTML = "";
+    items.forEach(function (it) {
+      var ar = rect(it.anchor), cr = rect(it.card);
+      if (cr.bottom < pr.top || cr.top > pr.bottom) return;
+      var x1 = artR.right - base.left + 1, y1 = clampV(ar.top + ar.height / 2, pr), x2 = pr.left - base.left - 1, y2 = clampV(cr.top + 18, pr), mx = (x1 + x2) / 2;
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M" + x1.toFixed(1) + " " + (y1 - base.top).toFixed(1) + " C" + mx.toFixed(1) + " " + (y1 - base.top).toFixed(1) + " " + mx.toFixed(1) + " " + (y2 - base.top).toFixed(1) + " " + x2.toFixed(1) + " " + (y2 - base.top).toFixed(1));
+      if (it.res) path.classList.add("res");
+      if (Math.abs(y2 - y1) > 80) path.classList.add("far");
+      path.dataset.cmt = it.card.dataset.cmt; lines.appendChild(path);
+      // 两端圆点
+      [x1, x2].forEach(function (x, i) {
+        var dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", x.toFixed(1)); dot.setAttribute("cy", ((i ? y2 : y1) - base.top).toFixed(1)); dot.setAttribute("r", "3.5");
+        if (it.res) dot.classList.add("res"); dot.dataset.cmt = it.card.dataset.cmt; lines.appendChild(dot);
+      });
+    });
+  }
+
+  // 悬停联动:正文标记 / 卡片 / 引线 同一序号的同时高亮
+  document.addEventListener("mouseover", function (e) {
+    var t = e.target.closest && e.target.closest(".cmt-mk, .cmt[data-cmt], .cmt-a"); if (!t) return;
+    var id = t.dataset.cmt || (t.closest("[data-cmt]") || {}).dataset.cmt, sc = t.closest(".screen"); if (!id || !sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll('[data-cmt="' + id + '"]'), function (el) { el.classList.add("hot"); });
+  });
+  document.addEventListener("mouseout", function (e) {
+    var t = e.target.closest && e.target.closest(".cmt-mk, .cmt[data-cmt], .cmt-a"); if (!t) return;
+    var id = t.dataset.cmt || (t.closest("[data-cmt]") || {}).dataset.cmt, sc = t.closest(".screen"); if (!id || !sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll('[data-cmt="' + id + '"]'), function (el) { el.classList.remove("hot"); });
+  });
+
+  // 表格行/列手柄菜单:按真实锚点定位(不写死坐标 —— 像素值在不同视口/字号下不可靠)
+  function placeCellMenus(sc) {
+    var el = sc && sc.querySelector('.el[data-el="table"]'); if (!el) return;
+    // 用 rect() 而不是 getBoundingClientRect():画布被缩放显示时,前者返回画布坐标系的尺寸
+    var base = rect(el), br = el.querySelector('.cellmenu.row'), bc = el.querySelector('.cellmenu.col');
+    var clamp = (v) => Math.max(0, Math.round(v));
+    var selRow = el.querySelector(".sel-tbl .sel-row"), selTh = el.querySelector(".sel-tbl .th-sel");
+    if (br && selRow) {
+      var rr = rect(selRow), rh = rect(selRow.querySelector(".rh"));
+      br.style.left = clamp(rh.right - base.x + 2) + "px";
+      br.style.top = clamp(rr.bottom - base.y + 8) + "px";
+    }
+    if (bc && selTh) {
+      var tr = rect(selTh);
+      bc.style.left = clamp(tr.x + tr.width / 2 - base.x - rect(bc).width / 2) + "px";
+      bc.style.top = clamp(tr.y - base.y - rect(bc).height - 10) + "px";
+    }
+  }
+
+  // 目录抽屉(≤1180):操作条「目录」按钮打开,遮罩 / ✕ / Esc 关闭;与评论抽屉互斥
+  function setToc(sc, open) {
+    var toc = sc.querySelector(".toc"), btn = sc.querySelector(".tocbtn"), mask = sc.querySelector(".toc-mask");
+    if (!toc || !btn) return;
+    toc.classList.toggle("is-open", open); btn.classList.toggle("is-on", open);
+    if (mask) mask.classList.toggle("is-on", open);
+    btn.title = open ? "关闭目录" : "目录";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) {
+    var btn = sc.querySelector(".tocbtn"); if (!btn) return;
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var opening = !sc.querySelector(".toc").classList.contains("is-open");
+      if (opening) { var t = document.getElementById("cmt-toggle"); if (t && t.checked && sc.querySelector(".comments") && getComputedStyle(sc.querySelector(".comments")).position === "absolute") { t.checked = false; applyComments(); } }
+      setToc(sc, opening);
+    });
+    var tg = sc.querySelector(".toc .toc-tgl"); if (tg) tg.addEventListener("click", function () { setToc(sc, false); });
+    var mask = sc.querySelector(".toc-mask"); if (mask) mask.addEventListener("click", function () { setToc(sc, false); });
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) { setToc(sc, false); }); });
+  // 评论列表自身滚动时,卡片在主区里的位置变了,引线要重画
+  // 正文滚动 → 评论栏跟着滚 + 引线重画。滚动不改变尺寸,ResizeObserver 不会触发,所以必须单独监听。
+  // 用 rAF 合并:一次滚动会连发很多 scroll 事件。
+  var cmtScrollRaf = 0;
+  Array.prototype.forEach.call(document.querySelectorAll(".doc-scroll"), function (sc) {
+    sc.addEventListener("scroll", function () {
+      if (cmtScrollRaf) return;
+      cmtScrollRaf = requestAnimationFrame(function () { cmtScrollRaf = 0; alignComments(); });
+    }, { passive: true });
+  });
+
+  // 正文宽度三档:每个 .doc-root 独立记忆;所有同屏的宽度控件同步高亮
+  function setWidth(root, w) {
+    root.dataset.w = w;
+    Array.prototype.forEach.call(root.querySelectorAll("[data-wctl] button"), function (b) { b.classList.toggle("active", b.dataset.w === w); });
+    relayout();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".doc-root"), function (root) { setWidth(root, root.dataset.w || "standard"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-wctl]"), function (ctl) {
+    ctl.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-w]"); if (!b) return;
+      setWidth(ctl.closest(".doc-root"), b.dataset.w);
+    });
+  });
+
+  // 浮层定位:不写死坐标,按锚点元素的实际矩形对齐(坐标随视口/字号自适应)
+  function place(overlay, anchor, side, gap) {
+    if (!overlay || !anchor) return;
+    var base = rect(overlay.offsetParent);
+    var a = rect(anchor);
+    var ow = overlay.offsetWidth, oh = overlay.offsetHeight;
+    var left, top;
+    if (side === "above") { left = a.left - base.left; top = a.top - base.top - oh - gap; }
+    else if (side === "below") { left = a.left - base.left; top = a.bottom - base.top + gap; }
+    else { left = a.right - base.left + gap; top = a.top - base.top; }
+    overlay.style.left = Math.max(4, Math.round(left)) + "px";
+    overlay.style.top = Math.round(top) + "px";
+  }
+  function placeOverlays() {
+    var sc = document.querySelector(".screen.active");
+    if (!sc) return;
+    var sel = sc.querySelector(".sel"), bubble = sc.querySelector("#bubble");
+    if (sel && bubble) {
+      place(bubble, sel, "above", 10);
+      // 居中于选区
+      var base = rect(bubble.offsetParent);
+      bubble.style.left = Math.max(4, Math.round(rect(sel).left - base.left + (rect(sel).width - bubble.offsetWidth) / 2)) + "px";
+    }
+    var bh = sc.querySelector("#block-handle"), ba = sc.querySelector("#block-anchor"), bm = sc.querySelector("#blockmenu");
+    if (bh && bm) {
+      // 块菜单:横向贴齐块手柄。纵向默认从标题行下沿展开;
+      // 若滚动区域下沿之外放不下(矮屏),改为从标题行上沿向上展开 —— 避免菜单底部被滚动容器裁切。
+      // 先清掉上一轮的限高,量出菜单的"自然高度"
+      bm.style.maxHeight = "";
+      var scroller = sc.querySelector(".doc-scroll");
+      var sb = rect(scroller), bb = rect(ba);
+      var below = sb.bottom - bb.bottom - 8 - 4, above = bb.top - sb.top - 8 - 4, nat = bm.offsetHeight;
+      var side = below >= Math.min(nat, above) || below >= 220 ? "below" : "above";
+      var room = Math.max(120, Math.floor(side === "below" ? below : above));
+      // 自然高度放得下就不限高;放不下才限高并在内部滚动(保证每一项可达)
+      if (nat > room) bm.style.maxHeight = room + "px";
+      place(bm, ba, side, 8);
+      var base = rect(bm.offsetParent);
+      bm.style.left = Math.max(4, Math.round(rect(bh).left - base.left - 6)) + "px";
+    }
+  }
+
+  // 图表缩放提示:按真实渲染宽度算比例(原图宽取 viewBox),< 50% 才提示
+  function renderFigHints() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-fig]"), function (fig) {
+      var svg = fig.querySelector("svg.dia"), hint = fig.querySelector("[data-fig-hint]");
+      if (!svg || !hint) return;
+      var vb = svg.viewBox.baseVal, w = rect(svg).width;
+      var pct = Math.round(w / vb.width * 100);
+      var low = pct < 50;
+      fig.classList.toggle("small", !low);
+      hint.textContent = "\u539f\u56fe\u5bbd " + Math.round(vb.width * 2.42) + "px\uff0c\u5f53\u524d\u7f29\u81f3 " + pct + "%\uff0c\u6587\u5b57\u9700\u653e\u5927\u9605\u8bfb";
+    });
+  }
+
+  // 行菜单翻转演示:贴近底部时自动向上
+  var rowmenu = document.getElementById("rowmenu");
+  if (rowmenu) {
+    setInterval(function () {
+      var up = rowmenu.classList.toggle("up");
+      rowmenu.classList.toggle("down", !up);
+    }, 2600);
+  }
+
+  setViewport(vpSel.value);
+  applyComments();
+  window.addEventListener("load", fitCanvas);
+  go("home");
+  window.addEventListener("load", renderFigHints);
+})();
+</script>
+</body>
+</html>

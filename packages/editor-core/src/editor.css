@@ -12,12 +12,11 @@
   caret-color: var(--vl-caret);
 }
 
-.velora-editor .ProseMirror {
-  outline: none;
-}
+/* 注意:.velora-editor 与 .ProseMirror 是同一个元素(editorProps.attributes.class)。
+   不要写 ".velora-editor .ProseMirror …"——那要求前者是后者的祖先,永远匹配不到 */
 
 /* 超宽内容在列内横向滚动,而不是撑破或被裁切(tiptap renderWrapper 产出 wrapper) */
-.velora-editor .ProseMirror .tableWrapper {
+.velora-editor .tableWrapper {
   overflow-x: auto;
 }
 
@@ -237,6 +236,9 @@
   color: var(--vl-text-faint);
   font-family: var(--vl-font-mono);
   font-size: 0.85em;
+  /* 外侧态标记会落进 strong/em 里,别继承正文格式 */
+  font-weight: 400;
+  font-style: normal;
   user-select: none;
 }
 

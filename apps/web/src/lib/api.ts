@@ -24,6 +24,22 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export type Folder = { id: number; name: string; parentId: number | null };
+export type KbSummary = {
+  id: number; name: string; description: string; icon: string;
+  visibility: "private" | "discoverable"; role: string | null;
+  docCount: number; memberCount: number; membersPreview: string[]; createdAt: string; updatedAt: string;
+};
+export type KbDetail = KbSummary & { ownerId: number; ownerName: string; canManage: boolean };
+export type KbFolder = { id: number; name: string; parentId: number | null };
+export type KbDoc = {
+  id: number; title: string; version: number; updatedAt: string;
+  kbFolderId: number | null; folderId: null; role: string; starred: boolean;
+  kind?: "doc" | "mindmap";
+};
+export type KbMember = {
+  userId: number; role: string; displayName: string; username: string;
+  email: string; avatarUrl: string | null;
+};
 export type DocSummary = {
   id: number; title: string; version: number; updatedAt: string; role: string; folderId: number | null;
   starred: boolean; kind?: "doc" | "mindmap";
@@ -44,15 +60,25 @@ export const api = {
   listDocs: () => request<{ docs: DocSummary[] }>("/api/docs"),
   listShared: () => request<{ docs: DocSummary[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
-    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean; folderId: number | null }>(`/api/docs/${id}`),
+    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean; folderId: number | null; viaLinkShare: boolean; kbId: number | null; kbFolderId: number | null; kbName: string | null; kbIcon: string | null; kbPath: { id: number; name: string }[] }>(`/api/docs/${id}`),
   starDoc: (id: number) =>
     request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "PUT" }),
   unstarDoc: (id: number) =>
     request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "DELETE" }),
-  createDoc: (contentMd: string, title?: string, folderId?: number | null) =>
-    request<{ id: number; version: number; title: number | string }>(`/api/docs`, {
+  createDoc: (
+    contentMd: string,
+    title?: string,
+    folderId?: number | null,
+    kbId?: number | null,
+    kbFolderId?: number | null,
+  ) =>
+    request<{ id: number; version: number; title: number | string; kbId: number | null }>(`/api/docs`, {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ contentMd, title, folderId: folderId ?? null }),
+      body: JSON.stringify({
+        contentMd, title,
+        folderId: folderId ?? null,
+        ...(kbId != null ? { kbId, kbFolderId: kbFolderId ?? null } : {}),
+      }),
     }),
   /** multipart 建文档(拖拽导入:正文 + 资产一步上云,part 名 = 引用相对路径) */
   createDocMultipart: (form: FormData) =>
@@ -88,6 +114,73 @@ export const api = {
     }),
   deleteFolder: (id: number) =>
     request<{ ok: boolean }>(`/api/folders/${id}`, { method: "DELETE" }),
+  /* ---------------- 知识库 ---------------- */
+  listKbs: () => request<{ kbs: KbSummary[] }>("/api/kbs"),
+  getKb: (id: number) => request<KbDetail>(`/api/kbs/${id}`),
+  createKb: (body: {
+    name: string; description?: string; icon?: string;
+    visibility?: "private" | "discoverable";
+    members?: { userId: number; role: string }[];
+  }) =>
+    request<{ id: number }>("/api/kbs", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+  updateKb: (id: number, patch: { name?: string; description?: string; icon?: string; visibility?: "private" | "discoverable" }) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    }),
+  deleteKb: (id: number) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}`, { method: "DELETE" }),
+  listKbFolders: (id: number) => request<{ folders: KbFolder[] }>(`/api/kbs/${id}/folders`),
+  createKbFolder: (id: number, name: string, parentId?: number | null) =>
+    request<{ id: number; name: string; parentId: number | null }>(`/api/kbs/${id}/folders`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, parentId: parentId ?? null }),
+    }),
+  renameKbFolder: (id: number, folderId: number, name: string) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/folders/${folderId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    }),
+  moveKbFolder: (id: number, folderId: number, parentId: number | null) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/folders/${folderId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ parentId }),
+    }),
+  deleteKbFolder: (id: number, folderId: number) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/folders/${folderId}`, { method: "DELETE" }),
+  listKbDocs: (id: number) => request<{ docs: KbDoc[] }>(`/api/kbs/${id}/docs`),
+  moveKbDoc: (docId: number, folderId: number | null) =>
+    request<{ folderId: number | null }>(`/api/docs/${docId}/kb-folder`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ folderId }),
+    }),
+  moveDocToKb: (docId: number, kbId: number, folderId?: number | null) =>
+    request<{ kbId: number; folderId: number | null }>(`/api/docs/${docId}/move-to-kb`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kbId, folderId: folderId ?? null }),
+    }),
+  moveDocOutOfKb: (docId: number) =>
+    request<{ ok: boolean }>(`/api/docs/${docId}/move-out-kb`, { method: "POST" }),
+  listKbMembers: (id: number) => request<{ members: KbMember[] }>(`/api/kbs/${id}/members`),
+  addKbMember: (id: number, userId: number, role: string) =>
+    request<{ userId: number; role: string }>(`/api/kbs/${id}/members`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, role }),
+    }),
+  updateKbMember: (id: number, userId: number, role: string) =>
+    request<{ userId: number; role: string }>(`/api/kbs/${id}/members/${userId}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    }),
+  removeKbMember: (id: number, userId: number) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/members/${userId}`, { method: "DELETE" }),
+  requestKbAccess: (id: number) =>
+    request<{ ok: boolean; throttled?: boolean; delivered: boolean; already?: boolean; ownerName: string }>(
+      `/api/kbs/${id}/access-request`, { method: "POST" },
+    ),
   listTokens: () => request<{ tokens: ApiToken[] }>("/api/tokens"),
   createToken: (name: string) =>
     request<{ id: number; name: string; token: string }>("/api/tokens", {

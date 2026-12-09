@@ -15,6 +15,7 @@ import { Extension } from "@tiptap/core";
 import type { Node as ProseMirrorNode } from "@tiptap/pm/model";
 import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { Selection, Transaction } from "@tiptap/pm/state";
+import { LOCK_BYPASS_META } from "./collabLock";
 
 export const blockIdPluginKey = new PluginKey("veloraBlockId");
 
@@ -150,6 +151,9 @@ export const BlockIdPlugin = Extension.create({
           const tr = view.state.tr;
           tr.setMeta("addToHistory", false);
           tr.setMeta(BLOCK_ID_FILL_META, true);
+          // 补齐是整篇 replaceWith(只换 attr),视为结构维护而非用户编辑:
+          // 有他人锁时不打旁路会被 CollabLock 整笔丢弃,块 id 永远补不齐
+          tr.setMeta(LOCK_BYPASS_META, true);
           if (fillTopBlockIds(view.state, tr)) {
             view.dispatch(tr);
           }
@@ -161,6 +165,7 @@ export const BlockIdPlugin = Extension.create({
           tr.setMeta("addToHistory", false);
           if (!fillTopBlockIds(newState, tr)) return null;
           tr.setMeta(BLOCK_ID_FILL_META, true);
+          tr.setMeta(LOCK_BYPASS_META, true);
           return tr;
         },
       }),

@@ -32,6 +32,10 @@ tests/compatibility/batch-real.test.ts
 tests/compatibility/batch-sel.test.ts
 tests/compatibility/real-files.test.ts
 
+# 设计过程产物:验证截图与测量数据(体积大/仅本机,勿提交)
+.ai/**/*.png
+.ai/**/shots/
+
 # 本地环境
 .env
 .env.local

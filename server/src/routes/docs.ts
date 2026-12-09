@@ -4,7 +4,7 @@
  */
 import { Hono } from "hono";
 import { ZipArchive } from "archiver";
-import { and, desc, eq, inArray, lte, ne, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, ne, sql } from "drizzle-orm";
 import { db, withDeadlockRetry } from "../lib/db";
 import { mergeThreeWay, type MergeConflict } from "../lib/merge";
 import {
@@ -17,7 +17,7 @@ import {
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
 import { revalidateAnchors } from "../lib/anchor";
-import { atLeast, collaboratorsOfDoc, roleOf, softDeleteDoc } from "../lib/perm";
+import { accessDoc, atLeast, collaboratorsOfDoc, recipientsOfDoc, roleOf, roleOfKb, softDeleteDoc } from "../lib/perm";
 import { broadcast, notifyDocsChanged } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import type { MiddlewareHandler } from "hono";
@@ -31,25 +31,12 @@ const docsAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
   return authMiddleware(c, next);
 };
-import { docAssets, docCollaborators, docRevisions, docStars, documents, folders, users } from "../schema";
+import { docAssets, docCollaborators, docRevisions, docStars, documents, folders, kbFolders, kbMembers, knowledgeBases, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
 function intParam(raw: string): number | null {
   const n = Number(raw);
   return Number.isInteger(n) ? n : null;
-}
-
-/** 文档 + 访问者角色;deleted 视为不存在;linkShare=read 时无协作者角色也给 reader 兜底 */
-async function accessDoc(userId: number, docId: number): Promise<{
-  doc: typeof documents.$inferSelect;
-  role: string;
-} | null> {
-  const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
-  if (!doc || doc.status === "deleted") return null;
-  const role = await roleOf(userId, docId);
-  if (role) return { doc, role };
-  if (doc.linkShare === "read") return { doc, role: "reader" };
-  return null;
 }
 
 const WRITE_ROLES = new Set(["owner", "manager", "editor"]);
@@ -61,15 +48,19 @@ docsRoute.use("/docs", authMiddleware);
 docsRoute.use("/docs/*", docsAuth);
 
 /** POST /api/docs —— 上云创建。
- *  JSON:{title?, contentMd};或 multipart(assets 一步上云):
- *  fields: contentMd / title?,files 的 part 名 = 文档中的原相对路径引用。
- *  原子性:先建文档,资产全部落盘并改写正文;任一失败回滚并清理已写文件,云端不出现半篇。 */
+ *  JSON:{title?, contentMd, folderId?} 个人文档;{kbId, kbFolderId?} 建在知识库内。
+ *  或 multipart(assets 一步上云):
+ *  fields: contentMd / title? / folderId? / kbId? / kbFolderId?,files 的 part 名 = 文档中的原相对路径引用。
+ *  原子性:先建文档,资产全部落盘并改写正文;任一失败回滚并清理已写文件,云端不出现半篇。
+ *  知识库文档不写 doc_collaborators,权限完全由 kb_members 决定。 */
 docsRoute.post("/docs", async (c) => {
   const user = c.get("user");
   const contentType = c.req.header("content-type") ?? "";
   let contentMd: unknown;
   let titleField: unknown;
   let folderField: unknown;
+  let kbField: unknown;
+  let kbFolderField: unknown;
   const uploaded: { srcPath: string; bytes: Uint8Array; mime: string }[] = [];
 
   if (contentType.includes("multipart/form-data")) {
@@ -77,11 +68,13 @@ docsRoute.post("/docs", async (c) => {
     contentMd = form["contentMd"];
     titleField = form["title"];
     folderField = form["folderId"];
+    kbField = form["kbId"];
+    kbFolderField = form["kbFolderId"];
     if (typeof contentMd !== "string") {
       return c.json({ error: { code: "BAD_REQUEST", message: "缺少 contentMd" } }, 400);
     }
     for (const [name, value] of Object.entries(form)) {
-      if (name === "contentMd" || name === "title" || name === "folderId") continue;
+      if (["contentMd", "title", "folderId", "kbId", "kbFolderId"].includes(name)) continue;
       if (value instanceof File) {
         uploaded.push({
           srcPath: name,
@@ -92,7 +85,7 @@ docsRoute.post("/docs", async (c) => {
     }
   } else {
     const body = (await c.req.json().catch(() => null)) as
-      | { title?: unknown; contentMd?: unknown; folderId?: unknown }
+      | { title?: unknown; contentMd?: unknown; folderId?: unknown; kbId?: unknown; kbFolderId?: unknown }
       | null;
     if (!body || typeof body.contentMd !== "string") {
       return c.json({ error: { code: "BAD_REQUEST", message: "缺少 contentMd" } }, 400);
@@ -100,6 +93,8 @@ docsRoute.post("/docs", async (c) => {
     contentMd = body.contentMd;
     titleField = body.title;
     folderField = body.folderId;
+    kbField = body.kbId;
+    kbFolderField = body.kbFolderId;
   }
 
   const validated = validateAndNormalize(contentMd as string);
@@ -110,15 +105,41 @@ docsRoute.post("/docs", async (c) => {
     typeof titleField === "string" && titleField.trim() !== ""
       ? titleField.trim()
       : (validated.titleCandidate ?? "未命名文档");
-  const folderRaw = typeof folderField === "string" ? Number(folderField) : folderField;
-  let folderId: number | null =
-    typeof folderRaw === "number" && Number.isInteger(folderRaw) ? folderRaw : null;
-  if (folderId !== null) {
-    const [folder] = await db
-      .select({ id: folders.id })
-      .from(folders)
-      .where(and(eq(folders.id, folderId), eq(folders.ownerId, user.id)));
-    if (!folder) folderId = null; // 目录不存在/非本人 → 落根目录
+
+  const asId = (v: unknown): number | null => {
+    const n = typeof v === "string" ? Number(v) : v;
+    return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
+  };
+  const kbId = asId(kbField);
+  let kbFolderId: number | null = null;
+  let folderId: number | null = null;
+
+  if (kbId !== null) {
+    const [kb] = await db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
+    if (!kb) return c.json({ error: { code: "BAD_REQUEST", message: "知识库不存在" } }, 400);
+    const kbRole = await roleOfKb(user.id, kbId);
+    if (!atLeast(kbRole, "editor")) {
+      return c.json({ error: { code: "FORBIDDEN", message: "无知识库编辑权限" } }, 403);
+    }
+    const wanted = asId(kbFolderField);
+    if (wanted !== null) {
+      const [folder] = await db
+        .select({ id: kbFolders.id })
+        .from(kbFolders)
+        .where(and(eq(kbFolders.id, wanted), eq(kbFolders.kbId, kbId)));
+      if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "知识库目录不存在" } }, 400);
+      kbFolderId = wanted;
+    }
+  } else {
+    const folderRaw = typeof folderField === "string" ? Number(folderField) : folderField;
+    folderId = typeof folderRaw === "number" && Number.isInteger(folderRaw) ? folderRaw : null;
+    if (folderId !== null) {
+      const [folder] = await db
+        .select({ id: folders.id })
+        .from(folders)
+        .where(and(eq(folders.id, folderId), eq(folders.ownerId, user.id)));
+      if (!folder) folderId = null; // 目录不存在/非本人 → 落根目录
+    }
   }
 
   // 收集正文引用到的本地资产(只处理引用到的;多余上传忽略)
@@ -130,7 +151,7 @@ docsRoute.post("/docs", async (c) => {
     docId = await withDeadlockRetry(async (tx) => {
       const [doc] = await tx
         .insert(documents)
-        .values({ title, ownerId: user.id, contentMd: validated.normalized, folderId });
+        .values({ title, ownerId: user.id, contentMd: validated.normalized, folderId, kbId, kbFolderId });
       for (const f of used) {
         const asset = await saveAssetFile(f.srcPath, f.bytes, f.mime);
         saved.push(asset);
@@ -162,7 +183,10 @@ docsRoute.post("/docs", async (c) => {
           : validated.normalized,
         userId: user.id,
       });
-      await tx.insert(docCollaborators).values({ docId: doc.insertId, userId: user.id, role: "owner" });
+      // 个人文档才建单篇 owner;知识库文档权限由库成员决定
+      if (kbId === null) {
+        await tx.insert(docCollaborators).values({ docId: doc.insertId, userId: user.id, role: "owner" });
+      }
       return doc.insertId;
     });
   } catch (e) {
@@ -170,9 +194,11 @@ docsRoute.post("/docs", async (c) => {
     if (saved.length > 0) await removeAssetFiles(saved);
     throw e;
   }
-  // 文档列表变化通知:同一用户的其它标签页/MCP 上传后立即刷新侧栏
-  notifyDocsChanged([user.id], { kind: "created", docId: docId!, title, by: user.displayName });
-  return c.json({ id: docId, version: 1, title });
+  const affected = kbId !== null
+    ? (await db.select({ userId: kbMembers.userId }).from(kbMembers).where(eq(kbMembers.kbId, kbId))).map((r) => r.userId)
+    : [user.id];
+  notifyDocsChanged(affected, { kind: "created", docId: docId!, title, by: user.displayName });
+  return c.json({ id: docId, version: 1, title, kbId });
 });
 
 /** POST /api/docs/:id/assets —— 向已有文档追加资产(multipart,part 名 = 引用路径) */
@@ -253,10 +279,11 @@ docsRoute.get("/docs", async (c) => {
       and(
         eq(docCollaborators.userId, user.id),
         inArray(docCollaborators.role, ["owner", "manager"]),
+        isNull(documents.kbId),
         ne(documents.status, "deleted"),
       ),
     )
-    .orderBy(desc(documents.updatedAt));
+    .orderBy(desc(documents.updatedAt), desc(documents.id));
   return c.json({ docs: rows });
 });
 
@@ -280,10 +307,11 @@ docsRoute.get("/docs/shared", async (c) => {
       and(
         eq(docCollaborators.userId, user.id),
         inArray(docCollaborators.role, ["editor", "reader"]),
+        isNull(documents.kbId),
         ne(documents.status, "deleted"),
       ),
     )
-    .orderBy(desc(documents.updatedAt));
+    .orderBy(desc(documents.updatedAt), desc(documents.id));
   return c.json({ docs: rows });
 });
 
@@ -292,8 +320,8 @@ docsRoute.put("/docs/:id/star", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!role) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   await db.insert(docStars).values({ userId: user.id, docId }).onDuplicateKeyUpdate({
     set: { docId },
   });
@@ -305,8 +333,8 @@ docsRoute.delete("/docs/:id/star", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!role) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   await db.delete(docStars).where(and(eq(docStars.userId, user.id), eq(docStars.docId, docId)));
   return c.json({ starred: false });
 });
@@ -319,12 +347,38 @@ docsRoute.get("/docs/:id", async (c) => {
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const access = await accessDoc(uid, docId);
   if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
-  const { doc, role } = access;
+  const { doc, role, viaLinkShare } = access;
   const [owner] = await db.select({ displayName: users.displayName }).from(users).where(eq(users.id, doc.ownerId));
   const [star] = await db
     .select({ id: docStars.id })
     .from(docStars)
     .where(and(eq(docStars.userId, uid), eq(docStars.docId, docId)));
+
+  // 知识库文档:带上库与目录链,前端画面包屑 / 切侧栏
+  let kbName: string | null = null;
+  let kbIcon: string | null = null;
+  let kbPath: { id: number; name: string }[] = [];
+  if (doc.kbId != null) {
+    const [kb] = await db
+      .select({ name: knowledgeBases.name, icon: knowledgeBases.icon })
+      .from(knowledgeBases)
+      .where(eq(knowledgeBases.id, doc.kbId));
+    kbName = kb?.name ?? "";
+    kbIcon = kb?.icon ?? "";
+    if (doc.kbFolderId != null) {
+      const all = await db
+        .select({ id: kbFolders.id, name: kbFolders.name, parentId: kbFolders.parentId })
+        .from(kbFolders)
+        .where(eq(kbFolders.kbId, doc.kbId));
+      const byId = new Map(all.map((f) => [f.id, f]));
+      let cur = byId.get(doc.kbFolderId);
+      while (cur) {
+        kbPath.unshift({ id: cur.id, name: cur.name });
+        cur = cur.parentId != null ? byId.get(cur.parentId) : undefined;
+      }
+    }
+  }
+
   return c.json({
     id: doc.id,
     title: doc.title,
@@ -334,10 +388,16 @@ docsRoute.get("/docs/:id", async (c) => {
     linkShare: doc.linkShare,
     updatedAt: doc.updatedAt,
     role,
+    viaLinkShare,
     canEdit: WRITE_ROLES.has(role),
     ownerName: owner?.displayName ?? "",
     starred: star != null,
     folderId: doc.folderId,
+    kbId: doc.kbId,
+    kbFolderId: doc.kbFolderId,
+    kbName,
+    kbIcon,
+    kbPath,
   });
 });
 
@@ -476,9 +536,12 @@ docsRoute.patch("/docs/:id/folder", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!atLeast(role, "manager")) {
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "manager")) {
     return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  if (access.doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档请使用库内目录接口" } }, 400);
   }
   const body = (await c.req.json().catch(() => null)) as { folderId?: unknown } | null;
   const raw = body?.folderId;
@@ -491,9 +554,100 @@ docsRoute.patch("/docs/:id/folder", async (c) => {
     if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "目录不存在" } }, 400);
   }
   await db.update(documents).set({ folderId }).where(eq(documents.id, docId));
-  const affectedMove = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  const affectedMove = await recipientsOfDoc(docId).catch(() => [user.id]);
   notifyDocsChanged(affectedMove, { kind: "moved", docId, by: user.displayName });
   return c.json({ folderId });
+});
+
+/** PATCH /api/docs/:id/kb-folder {folderId|null} —— 知识库内移动目录(editor+) */
+docsRoute.patch("/docs/:id/kb-folder", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "editor")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  const kbId = access.doc.kbId;
+  if (kbId == null) return c.json({ error: { code: "BAD_REQUEST", message: "个人文档请使用个人目录接口" } }, 400);
+  const body = (await c.req.json().catch(() => null)) as { folderId?: unknown } | null;
+  const raw = body?.folderId;
+  const folderId = typeof raw === "number" && Number.isInteger(raw) ? raw : null;
+  if (folderId !== null) {
+    const [folder] = await db
+      .select({ id: kbFolders.id })
+      .from(kbFolders)
+      .where(and(eq(kbFolders.id, folderId), eq(kbFolders.kbId, kbId)));
+    if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "知识库目录不存在" } }, 400);
+  }
+  await db.update(documents).set({ kbFolderId: folderId }).where(eq(documents.id, docId));
+  notifyDocsChanged(await recipientsOfDoc(docId).catch(() => [user.id]), { kind: "moved", docId, by: user.displayName });
+  return c.json({ folderId });
+});
+
+/** POST /api/docs/:id/move-to-kb {kbId, folderId?} —— 个人文档移入知识库(归属转移) */
+docsRoute.post("/docs/:id/move-to-kb", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || access.doc.kbId != null || access.role !== "owner") {
+    return c.json({ error: { code: "FORBIDDEN", message: "只能移动自己拥有的个人文档" } }, 403);
+  }
+  const body = (await c.req.json().catch(() => null)) as { kbId?: unknown; folderId?: unknown } | null;
+  const kbId = typeof body?.kbId === "number" && Number.isInteger(body.kbId) ? body.kbId : null;
+  if (kbId === null) return c.json({ error: { code: "BAD_REQUEST", message: "需要 kbId" } }, 400);
+  const targetRole = await roleOfKb(user.id, kbId);
+  if (!atLeast(targetRole, "editor")) {
+    return c.json({ error: { code: "FORBIDDEN", message: "没有该知识库的编辑权限" } }, 403);
+  }
+  const [kb] = await db.select({ id: knowledgeBases.id }).from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
+  if (!kb) return c.json({ error: { code: "NOT_FOUND", message: "知识库不存在" } }, 404);
+  const folderRaw = body?.folderId;
+  const folderId = typeof folderRaw === "number" && Number.isInteger(folderRaw) ? folderRaw : null;
+  if (folderId !== null) {
+    const [folder] = await db
+      .select({ id: kbFolders.id })
+      .from(kbFolders)
+      .where(and(eq(kbFolders.id, folderId), eq(kbFolders.kbId, kbId)));
+    if (!folder) return c.json({ error: { code: "BAD_REQUEST", message: "知识库目录不存在" } }, 400);
+  }
+  const prevRecipients = await collaboratorsOfDoc(docId).catch(() => [] as number[]);
+  await db.transaction(async (tx) => {
+    await tx.delete(docCollaborators).where(eq(docCollaborators.docId, docId));
+    await tx
+      .update(documents)
+      .set({ kbId, kbFolderId: folderId, folderId: null, linkShare: "none", updatedAt: new Date() })
+      .where(eq(documents.id, docId));
+  });
+  const kbRecipients = (await db.select({ userId: kbMembers.userId }).from(kbMembers).where(eq(kbMembers.kbId, kbId))).map((r) => r.userId);
+  notifyDocsChanged([...new Set([...kbRecipients, ...prevRecipients])], { kind: "moved", docId, by: user.displayName });
+  return c.json({ kbId, folderId });
+});
+
+/** POST /api/docs/:id/move-out-kb —— 移出知识库回到个人根目录(manager+) */
+docsRoute.post("/docs/:id/move-out-kb", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  if (access.doc.kbId == null) return c.json({ error: { code: "BAD_REQUEST", message: "文档不在知识库内" } }, 400);
+  if (!atLeast(access.role, "manager")) {
+    return c.json({ error: { code: "FORBIDDEN", message: "需要知识库管理员权限" } }, 403);
+  }
+  await db.transaction(async (tx) => {
+    await tx
+      .update(documents)
+      .set({ kbId: null, kbFolderId: null, folderId: null, linkShare: "none", updatedAt: new Date() })
+      .where(eq(documents.id, docId));
+    await tx
+      .insert(docCollaborators)
+      .values({ docId, userId: user.id, role: "owner" })
+      .onDuplicateKeyUpdate({ set: { role: "owner" } });
+  });
+  notifyDocsChanged(await recipientsOfDoc(docId).catch(() => [user.id]), { kind: "moved", docId, by: user.displayName });
+  return c.json({ ok: true });
 });
 
 /** GET /api/docs/:id/assets —— 资产清单(reader 及以上;桌面「打开云端文档」
@@ -626,7 +780,7 @@ docsRoute.post("/docs/:id/rollback", async (c) => {
 docsRoute.delete("/docs/:id", async (c) => {
   const user = c.get("user");
   const docId = Number(c.req.param("id"));
-  const affected = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  const affected = await recipientsOfDoc(docId).catch(() => [user.id]);
   const ok = await softDeleteDoc(user.id, docId);
   if (!ok) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   notifyDocsChanged(affected, { kind: "deleted", docId, by: user.displayName });
@@ -637,8 +791,10 @@ docsRoute.delete("/docs/:id", async (c) => {
 docsRoute.patch("/docs/:id/title", async (c) => {
   const user = c.get("user");
   const docId = Number(c.req.param("id"));
-  const role = await roleOf(user.id, docId);
-  if (!atLeast(role, "editor")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "editor")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
   const body = (await c.req.json().catch(() => null)) as { title?: string } | null;
   const title = body?.title?.trim();
   if (!title || title.length > 200) {
@@ -646,7 +802,7 @@ docsRoute.patch("/docs/:id/title", async (c) => {
   }
   await db.update(documents).set({ title, updatedAt: new Date() }).where(eq(documents.id, docId));
   broadcast(docId, { t: "docRenamed", title, by: { userId: user.id, displayName: user.displayName } });
-  const affected = await collaboratorsOfDoc(docId).catch(() => [user.id]);
+  const affected = await recipientsOfDoc(docId).catch(() => [user.id]);
   notifyDocsChanged(affected, { kind: "renamed", docId, title, by: user.displayName });
   return c.json({ title });
 });
@@ -656,8 +812,13 @@ docsRoute.patch("/docs/:id/share", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "manager")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  if (access.doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档不支持单篇链接分享" } }, 400);
+  }
   const body = (await c.req.json().catch(() => null)) as { linkShare?: string } | null;
   if (body?.linkShare !== "none" && body?.linkShare !== "read") {
     return c.json({ error: { code: "BAD_REQUEST", message: "linkShare 仅 none|read" } }, 400);
@@ -671,8 +832,14 @@ docsRoute.post("/docs/:id/collaborators", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "manager")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  if (access.doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档不支持单篇协作,请管理知识库成员" } }, 400);
+  }
+  const role = access.role;
   const body = (await c.req.json().catch(() => null)) as { userId?: number; role?: string } | null;
   const targetRole = body?.role;
   const targetUser = body?.userId;
@@ -715,10 +882,11 @@ docsRoute.get("/docs/:id/collaborators", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  const role = await roleOf(user.id, docId);
-  const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
-  if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
-  if (!role && doc.linkShare !== "read") return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: true });
+  if (!access) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  if (access.doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档请查看知识库成员" } }, 400);
+  }
   const rows = await db
     .select({
       userId: docCollaborators.userId,
@@ -741,8 +909,14 @@ docsRoute.delete("/docs/:id/collaborators/:userId", async (c) => {
   if (docId === null || targetUser === null) {
     return c.json({ error: { code: "NOT_FOUND" } }, 404);
   }
-  const role = await roleOf(user.id, docId);
-  if (!atLeast(role, "manager")) return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: false });
+  if (!access || !atLeast(access.role, "manager")) {
+    return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
+  }
+  if (access.doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档请管理知识库成员" } }, 400);
+  }
+  const role = access.role;
   const [existing] = await db
     .select()
     .from(docCollaborators)
@@ -766,6 +940,9 @@ docsRoute.post("/docs/:id/access-request", async (c) => {
   if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const [doc] = await db.select().from(documents).where(eq(documents.id, docId));
   if (!doc || doc.status === "deleted") return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  if (doc.kbId != null) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "知识库文档请通过知识库申请访问" } }, 400);
+  }
   const role = await roleOf(user.id, docId);
   if (!role && doc.linkShare !== "read") {
     return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);

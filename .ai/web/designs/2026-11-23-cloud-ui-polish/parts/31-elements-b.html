@@ -1,0 +1,167 @@
+
+<!-- ============ ⑥ 元素操作 · 下半:Mermaid / SVG / 任务列表 / 折叠块 / 公式 / [TOC] / HTML 块 ============
+     (拼在 30-elements-a 的 .ed 内部之后、article 闭合之前) -->
+          <h3>4. Mermaid 图</h3>
+          <div class="el" data-el="mermaid">
+            <div class="elbar">
+              <button class="eb" title="编辑源码"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="放大(滚轮缩放 / 拖拽平移)"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb on" title="适应宽度"><svg class="icon"><use href="#i-fit-width"/></svg></button>
+              <button class="eb" title="撑满宽度"><svg class="icon"><use href="#i-align-wide"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制为图片"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="下载 PNG / SVG"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <figure class="fig">
+              <div class="frame">
+                <div class="canvas">
+                  <svg class="dia" viewBox="0 0 640 250" role="img" aria-label="流程图">
+                    <g font-family="-apple-system,PingFang SC,sans-serif" font-size="14" fill="#1d2a43">
+                      <rect x="250" y="14" width="140" height="40" rx="20" fill="#eef2ff" stroke="#4f6ff5"/>
+                      <text x="320" y="39" text-anchor="middle">读请求</text>
+                      <path d="M320 54v26" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <path d="M180 118 250 80h140l70 38-70 38H250z" fill="#fffbeb" stroke="#d97706"/>
+                      <text x="320" y="123" text-anchor="middle">命中缓存?</text>
+                      <path d="M250 156 140 200v22" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <path d="M390 156 500 200v22" stroke="#64748b" fill="none" marker-end="url(#arw)"/>
+                      <rect x="70" y="204" width="140" height="36" rx="8" fill="#ecfdf5" stroke="#16a34a"/>
+                      <text x="140" y="227" text-anchor="middle">返回数据</text>
+                      <rect x="430" y="204" width="140" height="36" rx="8" fill="#fef2f2" stroke="#dc2626"/>
+                      <text x="500" y="227" text-anchor="middle">后端直读</text>
+                      <text x="186" y="184" font-size="12.5" fill="#53627b">是</text>
+                      <text x="444" y="184" font-size="12.5" fill="#53627b">否</text>
+                    </g>
+                  </svg>
+                </div>
+              </div>
+            </figure>
+          </div>
+
+          <h3>5. SVG 图</h3>
+          <div class="el" data-el="svg">
+            <div class="elbar">
+              <button class="eb" title="编辑 SVG 源码"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="放大查看"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制 SVG"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="下载 .svg"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="svgbox">
+              <svg viewBox="0 0 720 190" role="img" aria-label="架构图">
+                <rect x="20" y="18" width="680" height="154" rx="8" fill="#fbfcfe" stroke="#c7d2e3"/>
+                <rect x="44" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="119" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">libbd</text>
+                <rect x="285" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="360" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">OSD</text>
+                <rect x="526" y="44" width="150" height="46" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <text x="601" y="72" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">PrimaryLogPG</text>
+                <rect x="285" y="118" width="391" height="36" rx="6" fill="#fffbeb" stroke="#d97706"/>
+                <text x="480" y="141" text-anchor="middle" font-size="13" font-family="-apple-system,PingFang SC,sans-serif" fill="#1d2a43">BcacheIndex(内存目录)</text>
+                <path d="M194 67h91M435 67h91" stroke="#64748b" stroke-width="1.5" fill="none" marker-end="url(#arw)"/>
+              </svg>
+            </div>
+          </div>
+
+          <h3>6. 任务列表</h3>
+          <div class="el" data-el="task">
+            <div class="elbar">
+              <button class="eb" title="全部标为完成"><svg class="icon"><use href="#i-check"/></svg><span class="ebl">全部完成</span></button>
+              <button class="eb" title="隐藏已完成"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="进度 2/5"><svg class="icon"><use href="#i-task"/></svg><span class="ebl">2 / 5</span></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <ul class="tasks">
+              <li class="done"><span class="tk"><svg class="i16"><use href="#i-check"/></svg></span><span>路由与表查询：命中按 data_index 定位取数</span></li>
+              <li class="done"><span class="tk"><svg class="i16"><use href="#i-check"/></svg></span><span>数据区读：按 off_bcache 读出区段返回</span></li>
+              <li class="cur"><span class="tk"></span><span>热度记账：命中读与写路径累计 chunk 热度</span></li>
+              <li><span class="tk"></span><span>后端直读：未命中转后端,先应答后落盘</span></li>
+              <li><span class="tk"></span><span>异步回填：任意前台未命中读均可触发</span></li>
+            </ul>
+          </div>
+
+          <h3>7. 折叠块</h3>
+          <div class="el" data-el="details">
+            <div class="elbar">
+              <button class="eb" title="默认展开"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="复制内容"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <details class="folds" open>
+              <summary>附录 A · 接口返回码<span class="fsum">12 项</span></summary>
+              <div class="fbody">
+                <table>
+                  <thead><tr><th>返回码</th><th>含义</th><th>处理</th></tr></thead>
+                  <tbody><tr><td>0</td><td>命中</td><td>直接返回</td></tr><tr><td>-ENOENT</td><td>未命中</td><td>转后端直读</td></tr><tr><td>-EBUSY</td><td>在途快照</td><td>等待回刷完成后重试</td></tr></tbody>
+                </table>
+              </div>
+            </details>
+            <details class="folds">
+              <summary>附录 B · 参考文档<span class="fsum">3 项</span></summary>
+            </details>
+          </div>
+
+          <h3>8. 数学公式</h3>
+          <div class="el" data-el="math">
+            <div class="elbar">
+              <button class="eb" title="编辑公式"><svg class="icon"><use href="#i-edit"/></svg></button>
+              <button class="eb" title="复制 LaTeX"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="mathblk">
+              <span class="mrow"><var>hot</var><sub>score</sub> = <var>α</var> · log(1 + <var>n</var><sub>hit</sub>) + <var>β</var> · e<sup>−λΔt</sup></span>
+              <span class="msrc">hot\_score = \alpha \cdot \log(1 + n\_{hit}) + \beta \cdot e^{-\lambda \Delta t}</span>
+            </div>
+          </div>
+
+          <h3>9. 目录占位 <code>[TOC]</code></h3>
+          <div class="el" data-el="tocblk">
+            <div class="elbar">
+              <button class="eb on" title="显示到三级标题"><svg class="icon"><use href="#i-toc"/></svg><span class="ebl">3 级</span></button>
+              <button class="eb" title="折叠子级"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="tocblk">
+              <a class="ti" href="#">1 表格</a>
+              <a class="ti" href="#">2 代码块</a>
+              <a class="ti" href="#">3 图片</a>
+              <a class="ti" href="#">4 Mermaid 图</a>
+              <a class="ti" href="#">5 SVG 图</a>
+              <a class="ti" href="#">6 任务列表</a>
+              <a class="ti" href="#">7 折叠块</a>
+              <a class="ti" href="#">8 数学公式</a>
+              <a class="ti" href="#">9 目录占位</a>
+              <a class="ti" href="#">10 HTML 块</a>
+            </div>
+          </div>
+
+          <h3>10. HTML 块</h3>
+          <div class="el" data-el="html">
+            <div class="elbar">
+              <button class="eb" title="编辑 HTML 源码"><svg class="icon"><use href="#i-code"/></svg></button>
+              <button class="eb" title="在新标签页打开"><svg class="icon"><use href="#i-external"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制 HTML"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="htmlblk">
+              <div class="html-hd"><svg class="icon"><use href="#i-code"/></svg>HTML · 内嵌内容</div>
+              <div class="html-body">
+                <div class="kbd-row"><span class="kbd">⌘</span><span class="kbd">⇧</span><span class="kbd">P</span><span class="kbd-lbl">命令面板</span></div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </article>
+    </div>
+  </div></div>
+</div>
+<div class="status"><span class="green">● 已同步</span><span>可编辑</span><span>字数:3,204</span><span>版本 v7</span></div>
+</main>
+</div>
+</section>
+</div>

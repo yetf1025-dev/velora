@@ -3,6 +3,7 @@
  * 收到 docUpdated 后调用:记录选区所在顶层块 id 与偏移 → setContent → 找回块恢复选区。
  */
 import type { Editor } from "@tiptap/core";
+import { LOCK_BYPASS_META } from "../plugins/collabLock";
 
 export function applyRemoteDocument(editor: Editor, md: string): void {
   const { state } = editor;
@@ -20,7 +21,13 @@ export function applyRemoteDocument(editor: Editor, md: string): void {
     }
   });
 
-  editor.commands.setContent(md, { contentType: "markdown" });
+  // 打上旁路标记:这是整篇替换,不是「某块内的用户编辑」,不能被段落锁拦掉
+  // (否则只要有人持锁,对方的实时更新就永远落不了地)
+  editor
+    .chain()
+    .setMeta(LOCK_BYPASS_META, true)
+    .setContent(md, { contentType: "markdown" })
+    .run();
 
   // 远端文档中找回:优先 blockId,退化按块序号
   const doc = editor.state.doc;

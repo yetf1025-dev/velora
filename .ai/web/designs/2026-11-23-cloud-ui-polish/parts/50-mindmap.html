@@ -1,0 +1,105 @@
+
+<!-- ============ ⑨ 导图页 ============ -->
+<div class="canvas-fit" data-fit="mind">
+<section class="screen" id="s-mind" data-name="mind">
+{{TOPBAR}}
+<div class="app">
+{{SIDEBAR}}
+<main class="main">
+<div class="doc-root mind-root" data-w="full">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-mind"/></svg><span class="tt">IDMV5支持将数据自动分层到标准s3对象存储-测试用例设计</span><span class="kind-tag">思维导图</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span><span class="sep">·</span><span>5,343 个节点</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn" title="查找节点 ⌘F"><svg class="icon"><use href="#i-search"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <!-- 导图工具栏:按 编辑 | 布局 | 视图 | 导入导出 分组,带图标 -->
+  <div class="mm-bar">
+    <div class="mm-grp">
+      <button class="mb" title="插入子主题 (Tab)"><svg class="icon"><use href="#i-plus"/></svg><span>子主题</span><kbd>Tab</kbd></button>
+      <button class="mb" title="插入同级主题 (Enter)"><svg class="icon"><use href="#i-rule"/></svg><span>同级</span><kbd>⏎</kbd></button>
+      <button class="mb" title="删除 (Del)"><svg class="icon"><use href="#i-trash"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="备注"><svg class="icon"><use href="#i-quote"/></svg><span>备注</span></button>
+      <button class="mb" title="链接"><svg class="icon"><use href="#i-link"/></svg><span>链接</span></button>
+      <button class="mb" title="标记"><svg class="icon"><use href="#i-star"/></svg><span>标记</span></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="撤销 (⌘Z)" disabled><svg class="icon"><use href="#i-reset"/></svg></button>
+      <button class="mb" title="重做 (⇧⌘Z)" disabled><svg class="icon"><use href="#i-reset" style="transform:scaleX(-1)"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <label class="mb sel" title="导图布局"><svg class="icon"><use href="#i-mind"/></svg><select><option>思维导图</option><option>逻辑图(右)</option><option>逻辑图(左)</option><option>组织结构</option><option>时间轴</option></select></label>
+    </div>
+    <span class="mm-flex"></span>
+    <div class="mm-grp">
+      <button class="mb before-only" title="全部折叠 (⌘M)"><svg class="icon"><use href="#i-collapse"/></svg><span>折叠 (⌘M)</span></button>
+      <span class="mb before-only">展开 (⇧⌘M)</span><span class="mb before-only">查找</span>
+      <label class="mb sel after-only" title="默认展开到几层(打开文档时生效)"><svg class="icon"><use href="#i-collapse"/></svg><select><option>展开到 1 层</option><option>展开到 2 层</option><option selected>展开到 3 层</option><option>全部展开</option></select></label>
+      <button class="mb" title="适应画布 (⌘0)"><svg class="icon"><use href="#i-fit-width"/></svg><span>适应</span></button>
+      <span class="mm-zoom after-only" title="打开时:先折叠到前 3 层,再适应画布 = 100%(线上实测)">100%</span>
+      <span class="mm-zoom before-only" title="线上实测:打开时全部展开,被压到 9%">9%</span>
+      <button class="mb" title="缩小 (⌘-)"><svg class="icon"><use href="#i-plus" style="transform:rotate(45deg)"/></svg></button>
+      <button class="mb" title="放大 (⌘=)"><svg class="icon"><use href="#i-plus"/></svg></button>
+    </div>
+    <span class="mm-sep"></span>
+    <div class="mm-grp">
+      <button class="mb" title="导入 .xmind(替换当前导图,可撤销)"><svg class="icon"><use href="#i-upload"/></svg><span>导入 XMind</span></button>
+      <button class="mb primary" title="导出"><svg class="icon"><use href="#i-download"/></svg><span>导出</span><svg class="i16"><use href="#i-chev" style="transform:rotate(90deg)"/></svg></button>
+    </div>
+  </div>
+
+  <!-- 画布:导图默认放大到"可读"比例(节点文字看得清),而不是整个塞进画布 -->
+  <div class="mm-stage">
+    <svg class="mm-svg" viewBox="0 0 1280 640" role="img" aria-label="思维导图">
+      <defs><marker id="mmArrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 .6 7.4 4 0 7.4Z" fill="#b9c8e0"/></marker></defs>
+      <!-- 连线 -->
+      <g fill="none" stroke="#b9c8e0" stroke-width="1.8">
+        <path d="M560 318 C 640 318 660 120 740 120"/><path d="M560 318 C 640 318 660 220 740 220"/><path d="M560 318 C 640 318 660 320 740 320"/>
+        <path d="M560 318 C 640 318 660 430 740 430"/><path d="M560 318 C 640 318 660 540 740 540"/>
+        <path d="M980 120 C 1020 120 1040 78 1080 78"/><path d="M980 120 C 1020 120 1040 146 1080 146"/>
+        <path d="M980 220 C 1020 220 1040 234 1080 234"/><path d="M980 220 C 1020 220 1040 302 1080 302"/>
+        <path d="M980 430 C 1020 430 1040 408 1080 408"/><path d="M980 430 C 1020 430 1040 476 1080 476"/>
+      </g>
+      <!-- 中心主题 -->
+      <g class="mmn root"><rect x="400" y="292" width="160" height="52" rx="12" fill="#4f6ff5"/><text x="480" y="324" text-anchor="middle" font-size="15" font-weight="600" fill="#fff">S3 分层测试设计</text></g>
+      <!-- 一级分支 -->
+      <g class="mmn b1"><rect x="740" y="98" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="126" text-anchor="middle" font-size="14" fill="#1d2a43">需求分解与分配</text><circle cx="988" cy="120" r="9" fill="#4f6ff5"/><text x="988" y="124" text-anchor="middle" font-size="10" fill="#fff">12</text></g>
+      <g class="mmn b1 cur"><rect x="740" y="198" width="240" height="44" rx="10" fill="#fff" stroke="#4f6ff5" stroke-width="2"/><text x="860" y="226" text-anchor="middle" font-size="14" font-weight="600" fill="#1d2a43">测试用例设计</text></g>
+      <g class="mmn b1"><rect x="740" y="298" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="326" text-anchor="middle" font-size="14" fill="#1d2a43">测试类型分析</text><circle cx="988" cy="320" r="9" fill="#4f6ff5"/><text x="988" y="324" text-anchor="middle" font-size="10" fill="#fff">9</text></g>
+      <g class="mmn b1"><rect x="740" y="408" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="436" text-anchor="middle" font-size="14" fill="#1d2a43">功能与接口验证</text><circle cx="988" cy="430" r="9" fill="#4f6ff5"/><text x="988" y="434" text-anchor="middle" font-size="10" fill="#fff">7</text></g>
+      <g class="mmn b1 collapsed"><rect x="740" y="518" width="240" height="44" rx="10" fill="#e8eeff" stroke="#9db4f0"/><text x="860" y="546" text-anchor="middle" font-size="14" fill="#1d2a43">异常与回滚</text><circle cx="988" cy="540" r="9" fill="#4f6ff5"/><text x="988" y="544" text-anchor="middle" font-size="10" fill="#fff">6</text></g>
+      <!-- 二级节点 -->
+      <g class="mmn b2"><rect x="1080" y="60" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="83" text-anchor="middle" font-size="12.5" fill="#1d2a43">输出测试需求清单</text></g>
+      <g class="mmn b2"><rect x="1080" y="128" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="151" text-anchor="middle" font-size="12.5" fill="#1d2a43">需求覆盖矩阵</text></g>
+      <g class="mmn b2 sel"><rect x="1080" y="216" width="170" height="36" rx="8" fill="#edf2ff" stroke="#4f6ff5" stroke-width="1.6"/><text x="1165" y="239" text-anchor="middle" font-size="12.5" font-weight="600" fill="#3d5be7">OM 测试点</text></g>
+      <g class="mmn b2"><rect x="1080" y="284" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="307" text-anchor="middle" font-size="12.5" fill="#1d2a43">边界与异常用例</text></g>
+      <g class="mmn b2"><rect x="1080" y="390" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="413" text-anchor="middle" font-size="12.5" fill="#1d2a43">S3 接口兼容</text></g>
+      <g class="mmn b2"><rect x="1080" y="458" width="170" height="36" rx="8" fill="#f5f7fb" stroke="#d5deec"/><text x="1165" y="481" text-anchor="middle" font-size="12.5" fill="#1d2a43">回读一致性</text></g>
+      <!-- 选中节点旁的操作小条 -->
+      <g class="mm-nodebar"><rect x="1080" y="185" width="104" height="26" rx="7" fill="#1d2a43"/>
+        <text x="1102" y="202" text-anchor="middle" font-size="12" fill="#fff">＋</text><text x="1126" y="202" text-anchor="middle" font-size="11" fill="#fff">备</text><text x="1150" y="202" text-anchor="middle" font-size="11" fill="#fff">链</text><text x="1170" y="202" text-anchor="middle" font-size="12" fill="#fff">⋯</text></g>
+    </svg>
+
+    <!-- 小地图:大导图缩放后,用它知道"现在看到的是哪一块" -->
+    <div class="mm-minimap" aria-hidden="true"><svg viewBox="0 0 1280 640"><g fill="#c9d5ea"><rect x="400" y="292" width="160" height="52" rx="12"/><rect x="740" y="98" width="240" height="44" rx="10"/><rect x="740" y="198" width="240" height="44" rx="10"/><rect x="740" y="298" width="240" height="44" rx="10"/><rect x="740" y="408" width="240" height="44" rx="10"/><rect x="740" y="518" width="240" height="44" rx="10"/><rect x="1080" y="66" width="170" height="36" rx="8"/><rect x="1080" y="122" width="170" height="36" rx="8"/><rect x="1080" y="178" width="170" height="36" rx="8"/><rect x="1080" y="232" width="170" height="36" rx="8"/><rect x="1080" y="386" width="170" height="36" rx="8"/><rect x="1080" y="438" width="170" height="36" rx="8"/></g><rect x="360" y="40" width="920" height="560" fill="none" stroke="#4f6ff5" stroke-width="3" rx="6"/></svg></div>
+  </div>
+</div>
+<div class="status"><span class="green">● 已同步</span><span>可编辑</span><span>5,343 个节点</span><span class="after-only">展开 118 个</span><span class="after-only">缩放 100%</span><span class="before-only">缩放 9%</span></div>
+</main>
+</div>
+</section>
+</div>

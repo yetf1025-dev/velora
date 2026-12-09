@@ -1,0 +1,93 @@
+
+<!-- ============ ④ 编辑态 ============ -->
+<div class="canvas-fit" data-fit="edit">
+<section class="screen" id="s-edit" data-name="edit">
+{{TOPBAR}}
+<div class="app">
+{{SIDEBAR}}
+<main class="main">
+<div class="doc-root">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">按对象大小选择存储池 · 方案设计说明</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span><span class="sep">·</span><span>更新于 2026/11/23 11:47</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度"><button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button></div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <div class="toc-mask"></div>
+  <nav class="toc" aria-label="文档目录" style="--drawer-only:1">
+    <div class="toc-h"><span class="tt">目录</span><button class="toc-tgl" title="关闭目录" aria-label="关闭目录"><span class="as-inline">‹</span><span class="as-drawer">✕</span></button></div>
+    <div class="toc-scroll">
+      <button class="toc-i">1. 文档说明</button>
+      <button class="toc-i l2">1.1 目的</button>
+      <button class="toc-i l2 active">1.2 适用范围</button>
+      <button class="toc-i l2">1.3 术语与缩略语</button>
+      <button class="toc-i">2. 背景与现状</button>
+      <button class="toc-i l2">2.1 现状架构</button>
+      <button class="toc-i l2">2.2 存在的问题</button>
+      <button class="toc-i">3. 设计目标与非目标</button>
+      <button class="toc-i">4. 总体设计</button>
+      <button class="toc-i l2">4.1 设计思路</button>
+      <button class="toc-i">5. 详细设计</button>
+    </div>
+  </nav>
+  <div class="doc-scroll"><div class="doc-wrap">
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed" style="position:relative">
+          <h3>1. 文档说明</h3>
+          <h4 style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em">1.1 目的</h4>
+          <p id="sel-p" data-anchor="sel">本文说明"按对象大小选择存储池"方案的背景、设计目标、总体与详细设计、实施步骤及验证方法,作为方案评审与部署实施的依据。<span class="sel">本文说明"按对象大小选择存储池"方案的背景、设计目标、总体与详细设计,作为方</span>案评审与部署实施的依据。</p>
+          <div class="bubble" id="bubble">
+            <button class="c"><svg class="icon"><use href="#i-comment"/></svg>评论</button>
+            <span class="sep"></span>
+            <button class="b"><strong>B</strong></button><button class="b"><em>I</em></button><button class="b"><s>S</s></button><button class="b on">&lt;&gt;</button>
+          </div>
+
+          <div class="blockmenu" id="blockmenu" data-anchor-for="block-anchor">
+            <div class="find"><svg class="icon"><use href="#i-search"/></svg>搜索要插入的内容…</div>
+            <div class="grp">常用</div>
+            <button class="it"><svg class="icon"><use href="#i-table"/></svg>表格<span class="sub">3×3</span></button>
+            <button class="it"><svg class="icon"><use href="#i-flow"/></svg>Mermaid 图<span class="sub">时序图 ›</span></button>
+            <button class="it"><svg class="icon"><use href="#i-code"/></svg>代码块<span class="k">⌘⌥C</span></button>
+            <button class="it"><svg class="icon"><use href="#i-image"/></svg>图片</button>
+            <div class="grp">块</div>
+            <button class="it"><svg class="icon"><use href="#i-mind"/></svg>思维导图</button>
+            <button class="it"><svg class="icon"><use href="#i-quote"/></svg>引用块</button>
+            <button class="it"><svg class="icon"><use href="#i-list"/></svg>无序列表</button>
+            <button class="it"><svg class="icon"><use href="#i-list-ol"/></svg>有序列表</button>
+            <button class="it"><svg class="icon"><use href="#i-task"/></svg>任务列表</button>
+            <button class="it"><svg class="icon"><use href="#i-rule"/></svg>分割线</button>
+            <div class="sep"></div>
+            <button class="it danger"><svg class="icon"><use href="#i-trash"/></svg><span class="em">🗑 </span>删除本块</button>
+          </div>
+
+          <h4 id="block-anchor" style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em;position:relative">
+            <span id="block-handle" style="position:absolute;left:-54px;top:4px;color:#8a98ae;font-size:13px;letter-spacing:2px;user-select:none">⠿ ＋</span>1.2 适用范围</h4>
+          <p>适用于采用 RGW(S3 网关)+ BFS 后端 + TiKV 元数据、并以 NVMe 缓存池 + HDD EC 池构成两级存储的部署环境。</p>
+          <h4 style="font-size:1.1em;font-weight:600;margin:1.2em 0 .3em">1.3 术语与缩略语</h4>
+          <div class="tblwrap"><table>
+            <thead><tr><th>术语</th><th>说明</th></tr></thead>
+            <tbody><tr><td>RGW</td><td>对象存储网关,对外提供 S3 接口</td></tr><tr><td>BFS</td><td>后端文件系统模块,负责对象数据的组织与持久化</td></tr><tr><td>TiKV</td><td>元数据服务,保存对象元数据、bucket index、inode 与分块清单</td></tr></tbody>
+          </table></div>
+        </div>
+      </article>
+    </div>
+  </div></div>
+</div>
+<div class="status"><span class="green">● 已保存</span><span>可编辑</span><span>字数:4944</span><span>版本 v4</span><span class="spacer"></span></div>
+</main>
+</div>
+</section>
+</div>

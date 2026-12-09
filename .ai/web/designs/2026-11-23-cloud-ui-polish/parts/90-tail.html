@@ -1,0 +1,477 @@
+
+</div><!-- /.stage -->
+
+<script>
+(function () {
+  var NOTES = {
+    home: {
+      title: "首页",
+      before: "侧栏 238px 固定;5 个目录折叠但 23 篇无目录文档平铺;「所有者」徽标挤掉标题;欢迎区在 2K 下只占 3% 面积;「下载桌面端」露出浏览器原生按钮边框;导航混用 emoji。",
+      after: "侧栏随视口 248~300px;无目录文档收进默认折叠的「未分类」;「我的文档」下不再显示「所有者」;欢迎区改为「快速开始 + 最近打开」;下载入口改为卡片;导航统一线性图标。",
+      tags: ["P1-1 目录形同虚设", "P1-2 欢迎区空置", "P0-5 标题被挤", "P0-7 原生按钮", "P2-3 emoji 混用"]
+    },
+    login: {
+      title: "登录页",
+      before: "品牌区 flex:1.1 无限拉伸(2K 下宽 2160px),文案仅 330px 贴在左下角;登录卡固定 400px。",
+      after: "品牌区内容限宽居中,文案 + 产品示意两栏;登录卡 400~460px 随视口;字号随视口放大。",
+      tags: ["P1-3 品牌区 84% 纯渐变"]
+    },
+    doc: {
+      title: "文档页(阅读)",
+      before: "正文固定 880px(2K 下占 30%);时序图缩到 18~30% 不可读且无提示;宽表格伸入评论栏被遮挡、无滚动条;目录 176px 三级标题全截断;宽度控件藏在 11px 状态栏;评论固定 296px 并排,窄屏上把正文挤到 370~530px;评论卡片从上往下堆,和它在正文里的位置无关;文内目录 [TOC] 不显示任何内容。",
+      after: "正文自身居中(不是整组居中),宽度分 舒适 / 标准 / 全宽;目录和评论挂在正文两侧,画布 <1800 时都收进抽屉;图表低于 50% 时提示放大;表格在列内横向滚动。评论对齐:正文里被评论的文字高亮并带序号 ①②③,右侧卡片与它同高,中间有引线;滚动正文评论跟着走;「定位不到」「已解决归档」固定在面板底部。文内目录 [TOC] 可见,三列、当前章节高亮。",
+      tags: ["P0-1 正文居中", "P0-2 图表不可读", "P0-3 表格被遮挡", "P0-8 评论对齐", "P1-4 目录截断", "P1-8 目录抽屉"]
+    },
+    edit: {
+      title: "编辑态",
+      before: "气泡工具栏压在上一行正文上;块菜单 12 项纯文字无图标无分组(高 384px);文档行菜单用 emoji。",
+      after: "气泡工具栏浮在选区上方;块菜单带图标、分组、快捷键与筛选框,矮屏时限高并在内部滚动(不压扁行高);行菜单挂到侧栏容器上(不再被滚动区裁切)、统一线性图标;操作条上有宽度三档切换。",
+      tags: ["P1-6 气泡遮挡", "P1-7 块菜单", "P0-4 菜单裁切", "P2-3 emoji 混用"]
+    },
+    elements: {
+      title: "元素操作(Markdown 各种元素)",
+      before: "表格只有「插入/删除行列」,按钮浮在表格旁边、文字很小;代码块的复制/行号在头部;SVG 悬停后只有右上角两个 22px 的小图标;图片没有对齐、没有说明文字;[TOC] 占位在页面上高度为 0、等于不显示;任务列表、折叠块、公式、HTML 块没有任何专门的样式和操作。",
+      after: "每种元素悬停时右上角淡入操作条(不占布局,元素尺寸不变):左侧是这类元素最常用的操作,中间是导出,「⋯」收纳次要和危险操作。表格选中单元格后,行头 / 列头浮出手柄菜单。补齐了任务列表、折叠块、公式、[TOC]、HTML 块的呈现。",
+      tags: ["P1-8 元素操作", "P0-3 表格", "P0-2 图表", "新增: TOC/折叠/公式"]
+    },
+    kblist: {
+      title: "知识库 · 列表",
+      before: "容器固定 1080px、卡片网格写死 3 列。2K 下左右各空约 780px;只有 1 个知识库时,一张卡片孤悬在页面正中,其余全空。",
+      after: "内容区随画布放宽(最大 1560px);卡片按最小宽度自适应排 2~5 列;下面补「知识库里最近更新的文档」,知识库少时页面也不空。卡片上直接标出我的角色(所有者 / 可编辑 / 可发现)。",
+      tags: ["2K 适配", "卡片网格"]
+    },
+    kbhome: {
+      title: "知识库 · 详情",
+      before: "同样的 1080px 固定容器;目录卡片名称被截断(IDM V3/MOS V6…)。结构本身合理,保留。",
+      after: "容器随画布放宽;目录卡片改为自适应网格、名称尽量不截断;头卡里显示文档数与最近更新时间;右侧成员 / 关于栏保持。",
+      tags: ["2K 适配", "目录卡片"]
+    },
+    mind: {
+      title: "导图页",
+      before: "打开文档时 5,343 个节点全部展开,被硬塞进一屏:缩放只有 9%,节点文字实际高度 2.2px,完全看不清(线上实测)。工具栏是纯文字平铺,没有图标也没有分组;放大之后不知道自己看到的是哪一块。",
+      after: "打开时先折叠到前 3 层,再适应画布 = 100%,节点文字 22px 清楚可读(线上实测「全部折叠 + 适应画布」正好是 100%)。需要看细节时逐层展开。工具栏按 编辑 | 布局 | 视图 | 导入导出 分组、带图标;右下角小地图标出当前视口;选中节点旁出现操作小条。",
+      tags: ["打开时 9% 不可读", "工具栏分组", "小地图"]
+    },
+    dialogs: {
+      title: "弹层:分享与协作 / API Token",
+      before: "分享面板标题出现两次(「分享与协作」连着两行);协作者角色直接显示英文 editor / reader;「导出」混在分享面板里,和顶栏的导出按钮重复。Token 面板的「仅此一次展示」只是一行小字,没有用法示例。",
+      after: "标题只出现一次;角色显示为中文徽标,每位协作者可直接移除;邀请框把 搜索 + 角色 + 邀请 放在一行;导出回到顶栏。Token 创建后用醒目的提示条 + 用法代码块。两个弹层用同一个外壳:带遮罩、点遮罩或 Esc 关闭。",
+      tags: ["P2-5 分享面板", "弹层一致性"]
+    },
+    rev: {
+      title: "历史版本",
+      before: "差异直接显示原始 Markdown 源码(表格的竖线裸露)。",
+      after: "差异按渲染后的块展示(表格显示为表格),每块标注作者与时间;标签明确写出「回滚后恢复 / 移除」。",
+      tags: ["P2-4 差异为源码"]
+    }
+  };
+
+  var body = document.body;
+  var screens = Array.prototype.slice.call(document.querySelectorAll(".screen"));
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("#tabs button"));
+  var notes = document.getElementById("notes");
+  var vpInfo = document.getElementById("vp-info");
+  var vpSel = document.getElementById("vp");
+  var cmp = document.getElementById("cmp");
+  var current = "home";
+
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;"); }
+
+  function measure() {
+    var r = document.createRange();
+    var q = function (sel, root) { var el = (root || document).querySelector(sel); return el ? rect(el) : null; };
+    var sc = screens.filter(function (s) { return s.dataset.name === current; })[0];
+    if (!sc) return "";
+    var vw = sc.clientWidth, vh = sc.clientHeight;
+    var parts = [vw + " × " + vh];
+    var dr = sc.querySelector(".doc-root[data-w]"); if (dr && dr.querySelector(".doc-main")) parts.push("宽度·" + ({ comfort: "舒适", standard: "标准", full: "全宽" })[dr.dataset.w]);
+    var ed = q(".doc-main", sc), sb = q(".sidebar", sc), toc = q(".toc", sc);
+    if (sb) parts.push("侧栏 " + Math.round(sb.width) + "px");
+    if (toc && toc.width > 0) parts.push("目录 " + Math.round(toc.width) + "px");
+    // 两个口径都给:"正文列"是含内边距的外框;"正文内容"是去掉内边距后真正排文字的宽度(design.md 里的数字用这个)
+    if (ed) parts.push("正文列 " + Math.round(ed.width) + "px(" + Math.round(ed.width / vw * 100) + "%)");
+    var edBody = q(".ed", sc); if (edBody) parts.push("文字区 " + Math.round(edBody.width) + "px(" + Math.round(edBody.width / vw * 100) + "%)");
+    var brand = q(".login-brand .copy", sc);
+    if (brand) { var b = q(".login-brand", sc); parts.push("品牌区 " + Math.round(b.width) + "px / 文案 " + Math.round(brand.width) + "px"); }
+    var hero = q(".home-hero-old .box", sc), hi = q(".home-inner", sc);
+    if (hero && body.classList.contains("before")) parts.push("欢迎区 " + Math.round(hero.width) + " × " + Math.round(hero.height) + "px(占屏 " + Math.round(hero.width * hero.height / (vw * vh) * 100) + "%)");
+    if (hi && body.classList.contains("after")) parts.push("内容区 " + Math.round(hi.width) + "px");
+    var dia = q(".fig svg.dia", sc);
+    if (dia) parts.push("图示缩放 " + Math.round(dia.width / 1200 * 100) + "%");
+    var kp = q(".kb-page", sc); if (kp) parts.push("内容区 " + Math.round(kp.width) + "px");
+    var kc = sc.querySelector(".kbcard");
+    if (kc) { var kcards = sc.querySelectorAll(".kbcard"), kw = Math.round(q(".kbcard", sc).width), ky = kcards[0].getBoundingClientRect().top, krow = [...kcards].filter((c) => Math.abs(c.getBoundingClientRect().top - ky) < 2).length; parts.push("卡片 " + kcards.length + " 个 · 每个 " + kw + "px · 一行 " + krow + " 个"); }
+    return parts.join(" · ");
+  }
+
+  function renderNotes() {
+    var n = NOTES[current];
+    var mode = body.classList.contains("before") ? "before" : "after";
+    var cls = { P0: "p0", P1: "p1", P2: "p2" };
+    var tags = n.tags.map(function (t) {
+      var k = t.slice(0, 2);
+      return '<span class="tag ' + (cls[k] || "p2") + '">' + esc(t) + "</span>";
+    }).join(" ");
+    notes.innerHTML = "<div><b>" + esc(n.title) + "</b> &nbsp; " + tags + "</div>" +
+      "<div style='margin-top:4px'>" + esc(n[mode]) + "</div>" +
+      '<div class="diff"><b>切换到「现状」时:</b>' + esc(n.before) + "</div>";
+  }
+
+  function renderInfo() { vpInfo.textContent = measure(); }
+
+  // 读数/浮层/图表提示都依赖布局。布局可能在事件之后的好几帧才稳定(例如评论抽屉出现引发的重排),
+  // 只在下一帧读一次会读到旧值 —— 所以除了立即算一次,再用 ResizeObserver 监听当前屏的关键元素,
+  // 布局一变就重算,保证读数始终等于真实布局。
+  function relayout() {
+    // 先同步算一遍:事件处理返回前读数就已经是新值(否则快速切换时用户会看到上一次的旧读数)。
+    // 这里读写的都是布局属性(getComputedStyle / offsetWidth),会强制一次同步排版,保证读到的是当前真实布局。
+    applyLayout();
+    // 再在下一帧补算一次:字体加载、图片、过渡等引起的后续布局变化由它和 ResizeObserver 兜底。
+    requestAnimationFrame(applyLayout);
+  }
+  function applyLayout() { fitCanvas(); placeOverlays(); placeCellMenus(document.querySelector('.screen.active')); alignComments(); renderFigHints(); renderInfo(); }
+  var ro = null, roEls = [];
+  function observeScreen(sc) {
+    if (!ro) ro = new ResizeObserver(function () { relayout(); });
+    roEls.forEach(function (el) { ro.unobserve(el); }); roEls = [];
+    if (!sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll(".doc-scroll, .doc-main, .sidebar, .toc, .comments, .home-inner, .login"), function (el) { ro.observe(el); roEls.push(el); });
+  }
+
+  function go(name) {
+    current = name;
+    screens.forEach(function (s) { s.classList.toggle("active", s.dataset.name === name); });
+    tabs.forEach(function (t) { t.classList.toggle("active", t.dataset.go === name); });
+    renderNotes();
+    observeScreen(screens.filter(function (s) { return s.dataset.name === current; })[0]);
+    relayout();
+  }
+
+  function setViewport(val) {
+    var p = val.split("x");
+    canvasW = +p[0]; canvasH = +p[1];
+    document.documentElement.style.setProperty("--vw", p[0] + "px");
+    document.documentElement.style.setProperty("--vh", p[1] + "px");
+    relayout();
+  }
+
+  // 画布缩放适配:画布始终按所选视口的真实像素排版(容器单位 cqw 也以它为准),
+  // 预览窗口比画布窄时,把整张画布等比缩小显示 —— 用户在小窗口里看到的 2K 就是真实的 2K 排版。
+  var fitScale = 1;
+  // 取元素在"画布坐标系"里的矩形。画布被缩放显示时 getBoundingClientRect 返回的是缩放后的像素,
+  // 量测与浮层定位都必须用它除以缩放比还原,否则数值和定位都会错。
+  function rect(el) {
+    var r = el.getBoundingClientRect();
+    if (fitScale === 1) return r;
+    return { x: r.x / fitScale, y: r.y / fitScale, left: r.left / fitScale, top: r.top / fitScale, right: r.right / fitScale, bottom: r.bottom / fitScale,
+      width: r.width / fitScale, height: r.height / fitScale };
+  }
+  // 当前选中的画布尺寸(真实像素)。用变量保存而不是回读 CSS 自定义属性,避免读到尚未提交的旧值。
+  var canvasW = 0, canvasH = 0;
+  function fitCanvas() {
+    if (!canvasW || !canvasH) return;
+    // 可用宽度必须取"不会被画布撑开"的容器:.stage 是 flex 容器,会被过宽的子元素撑开,
+    // 用它的宽度当可用宽度会自我参照、越算越大。取 body 的内容宽度。
+    var avail = document.documentElement.clientWidth;
+    if (typeof ResizeObserver === "undefined") { /* 无 RO 时退化为只在事件时计算 */ }
+    var scale = Math.min(1, avail / canvasW);
+    fitScale = scale;
+    Array.prototype.forEach.call(document.querySelectorAll(".canvas-fit"), function (fit) {
+      fit.style.setProperty("--fit-scale", String(scale));
+      fit.style.setProperty("--fit-w", Math.round(canvasW * scale) + "px");
+      fit.style.setProperty("--fit-h", Math.round(canvasH * scale) + "px");
+    });
+    var fi = document.getElementById("fit-info");
+    if (fi) fi.textContent = scale < 0.999 ? "预览按 " + Math.round(scale * 100) + "% 缩放显示(画布本身仍是 " + canvasW + " × " + canvasH + ")" : "";
+  }
+
+  tabs.forEach(function (t) { t.addEventListener("click", function () { go(t.dataset.go); }); });
+  cmp.addEventListener("click", function () {
+    body.classList.toggle("before");
+    body.classList.toggle("after");
+    renderNotes();
+    applyComments();
+    relayout();
+  });
+  vpSel.addEventListener("change", function () { setViewport(vpSel.value); });
+  var cmtToggle = document.getElementById("cmt-toggle");
+  function applyComments() {
+    // 现状:评论栏恒展开(与线上一致)。优化后:默认展开,取消勾选才收起。
+    var on = body.classList.contains("before") ? true : cmtToggle.checked;
+    Array.prototype.forEach.call(document.querySelectorAll(".comments"), function (c) { c.classList.toggle("is-closed", !on); });
+    Array.prototype.forEach.call(document.querySelectorAll(".doc-wrap"), function (w) { w.classList.toggle("has-cmt", on); });
+    Array.prototype.forEach.call(document.querySelectorAll(".cmt-mask"), function (m) { m.classList.toggle("is-on", on); });
+    cmtToggle.disabled = body.classList.contains("before");
+    relayout();
+  }
+  cmtToggle.addEventListener("change", applyComments);
+  // 点遮罩收起评论(仅窄屏浮层形态下遮罩可见)
+  Array.prototype.forEach.call(document.querySelectorAll(".cmt-mask"), function (m) {
+    m.addEventListener("click", function () { cmtToggle.checked = false; applyComments(); });
+  });
+  window.addEventListener("resize", function () { fitCanvas(); relayout(); });
+
+  // 弹层屏:左上角切换 分享 / Token;遮罩可点、Esc 关闭(关闭后可再点切换按钮打开)
+  (function () {
+    var sc = document.querySelector("#s-dialogs"); if (!sc) return;
+    var btns = Array.prototype.slice.call(sc.querySelectorAll("[data-dlg]"));
+    function open(name) { Array.prototype.forEach.call(sc.querySelectorAll(".overlay[data-dialog]"), function (o) { o.classList.toggle("is-on", o.dataset.dialog === name); }); btns.forEach(function (b) { b.classList.toggle("active", b.dataset.dlg === name); }); }
+    btns.forEach(function (b) { b.addEventListener("click", function () { open(b.dataset.dlg); }); });
+    Array.prototype.forEach.call(sc.querySelectorAll(".overlay"), function (o) {
+      // 关闭时同时取消切换按钮的选中态,否则按钮仍高亮、让人以为弹层还开着
+      var close = function () { o.classList.remove("is-on"); btns.forEach(function (b) { b.classList.remove("active"); }); };
+      o.addEventListener("click", function (e) { if (e.target === o) close(); });
+      var x = o.querySelector(".dlg-x"); if (x) x.addEventListener("click", close);
+    });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && sc.classList.contains("active")) { Array.prototype.forEach.call(sc.querySelectorAll(".overlay.is-on"), function (o) { o.classList.remove("is-on"); }); btns.forEach(function (b) { b.classList.remove("active"); }); } });
+  })();
+
+  // 评论对齐:① 给正文里的每处锚点挂序号标记 ② 评论卡片钉在对应正文的高度 ③ 画引线
+  //
+  // 模型(一句话):评论列和正文在**同一个滚动容器**里,评论列用 sticky 停在视口;
+  //              卡片钉在评论列内的"轨道"上,轨道的纵向位置 = 锚点在正文里的位置;
+  //              每次滚动把轨道平移 −scrollTop,卡片就和锚点一起动、始终对齐。
+  //
+  // 为什么是单一滚动容器:之前评论栏在滚动容器之外、自己滚,要让两个滚动容器同步 ——
+  //   flex 子项的 min-height 被压、scroll 事件异步到达导致重入、公式用到自身的滚动状态(自指),
+  //   反复六轮都没稳定。改成同一个滚动容器后这些问题都不存在。
+  // 全部经 rect() 取画布坐标,预览缩放时也正确。
+  function clampV(y, box) { return Math.min(Math.max(y, box.top + 10), box.bottom - 10); }   // 把 y 夹在面板可视范围内
+  function alignComments() {
+    var sc = document.querySelector(".screen.active"); if (!sc) return;
+    var anchors = Array.prototype.slice.call(sc.querySelectorAll(".cmt-a[data-cmt]"));
+    var col = sc.querySelector(".cmt-col"), panel = sc.querySelector(".comments"), list = sc.querySelector(".cmt-list"), scroller = sc.querySelector(".doc-scroll"), article = sc.querySelector(".article");
+    if (!anchors.length || !col || !panel || !list || !scroller || !article) return;
+
+    // ① 序号标记:紧贴锚点之后(幂等)
+    anchors.forEach(function (a, i) {
+      var mk = a.nextElementSibling && a.nextElementSibling.classList.contains("cmt-mk") ? a.nextElementSibling : null;
+      if (!mk) { mk = document.createElement("span"); mk.className = "cmt-mk"; a.parentNode.insertBefore(mk, a.nextSibling); }
+      mk.textContent = String(i + 1); mk.dataset.cmt = a.dataset.cmt;
+      mk.classList.toggle("res", a.classList.contains("res"));
+    });
+
+    // 原点:正文卡片顶(内容坐标,不受滚动影响)
+    var scr = rect(scroller), art = rect(article), origin = art.top - scr.top + scroller.scrollTop;
+    var inDoc = function (el) { return rect(el).top - scr.top + scroller.scrollTop - origin; };
+    // 并排 = 评论面板是 sticky 且评论列在流里占位(抽屉形态下面板是 absolute,不算并排)
+    var panelPos = getComputedStyle(panel).position;
+    var inline = !panel.classList.contains("is-closed") && panelPos === "sticky" && col.offsetWidth > 0;
+    var lines = sc.querySelector(".cmt-lines");
+    if (!inline) {
+      // 抽屉形态:不跟随、不画线。把上一形态写在卡片 / 列表上的定位全部清掉,让抽屉里的卡片回到普通的从上往下排。
+      // (内联样式的特指度高于样式表,所以必须在脚本里清,不能只靠容器查询里的 CSS。)
+      Array.prototype.forEach.call(list.children, function (c) { c.style.position = ""; c.style.top = ""; c.style.left = ""; c.style.right = ""; c.style.marginTop = ""; });
+      list.style.position = ""; list.style.transform = ""; list.style.height = ""; list.style.overflow = ""; list.style.minHeight = "";
+      col.style.removeProperty("--doc-h");
+      if (lines) lines.innerHTML = "";
+      return;
+    }
+
+    // ② 卡片:绝对定位钉在列表上(top = 锚点在正文内容坐标里的位置)。不占文档流,互不影响。
+    var items = [];
+    Array.prototype.forEach.call(list.querySelectorAll(".cmt[data-cmt]"), function (card) {
+      var a = sc.querySelector('.cmt-a[data-cmt="' + card.dataset.cmt + '"]'); if (!a) return;
+      card.style.position = "absolute"; card.style.left = "8px"; card.style.right = "8px"; card.style.marginTop = "0"; card.style.top = "0px";
+      items.push({ card: card, anchor: a, want: inDoc(a) - 4, h: rect(card).height, res: a.classList.contains("res") });
+    });
+    // 不重叠:按文档顺序,每张卡不早于上一张的底边 + 8
+    var prevBottom = -Infinity;
+    items.forEach(function (it) { it.top = Math.max(it.want, prevBottom + 8); prevBottom = it.top + it.h; });
+    items.forEach(function (it) { it.card.style.top = Math.round(it.top) + "px"; });
+    // (没有锚点的两组"定位不到 / 已解决归档"已挪到面板底部的固定区 .cmt-foot,不在轨道上,不需要在这里定位。)
+    // 列表(轨道)与正文同高 —— 它在一个固定高、overflow:hidden 的面板里,整块平移
+    list.style.position = "absolute"; list.style.left = "0"; list.style.right = "0"; list.style.top = "0";
+    list.style.bottom = "";   // 高度由下面按正文高度设;不设 bottom
+    list.style.height = Math.round(rect(article).height) + "px";
+    list.style.overflow = "visible";
+
+    // 评论列的高度 = 正文容器高度(含上下内边距),并用等量负 margin 拉回正文容器顶部 —— 两者叠在一起
+    var wrapH = sc.querySelector(".doc-wrap").offsetHeight;
+    col.style.setProperty("--doc-h", wrapH + "px");
+    // 平移轨道。卡片的 top 是"正文内容坐标"(原点 = 正文卡片顶);面板(sticky)的内容区顶在视口里的位置
+    // 随正文滚动而上移。所以轨道平移量 = 面板内容区顶的视口位置 − 正文内容原点的视口位置:
+    //   原点的视口位置 = scr.top − scrollTop + origin
+    //   平移量          = listTop − (scr.top − scrollTop + origin)
+    // 正文滚动时 scrollTop 增大 ⇒ 原点上移 ⇒ 平移量增大,轨道把卡片往上带,与锚点同步。
+    var listTop = rect(list).top - (list.style.transform ? 0 : 0);   // 未平移时的位置:先清掉平移再量
+    list.style.transform = "";
+    listTop = rect(list).top;
+    var originViewport = scr.top - scroller.scrollTop + origin;
+    var shift = listTop - originViewport;
+    list.style.transform = "translateY(" + Math.round(-shift) + "px)";
+
+    // ③ 引线:正文右缘 → 卡片左缘(视口坐标)。只画在面板可视范围内的卡。
+    if (!lines) { lines = document.createElementNS("http://www.w3.org/2000/svg", "svg"); lines.setAttribute("class", "cmt-lines"); sc.querySelector(".doc-root").appendChild(lines); }
+    var base = rect(sc.querySelector(".doc-root")), artR = rect(article), pr = rect(panel);
+    lines.setAttribute("viewBox", "0 0 " + Math.round(base.width) + " " + Math.round(base.height));
+    lines.setAttribute("width", Math.round(base.width)); lines.setAttribute("height", Math.round(base.height));
+    lines.innerHTML = "";
+    items.forEach(function (it) {
+      var ar = rect(it.anchor), cr = rect(it.card);
+      if (cr.bottom < pr.top || cr.top > pr.bottom) return;
+      var x1 = artR.right - base.left + 1, y1 = clampV(ar.top + ar.height / 2, pr), x2 = pr.left - base.left - 1, y2 = clampV(cr.top + 18, pr), mx = (x1 + x2) / 2;
+      var path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", "M" + x1.toFixed(1) + " " + (y1 - base.top).toFixed(1) + " C" + mx.toFixed(1) + " " + (y1 - base.top).toFixed(1) + " " + mx.toFixed(1) + " " + (y2 - base.top).toFixed(1) + " " + x2.toFixed(1) + " " + (y2 - base.top).toFixed(1));
+      if (it.res) path.classList.add("res");
+      if (Math.abs(y2 - y1) > 80) path.classList.add("far");
+      path.dataset.cmt = it.card.dataset.cmt; lines.appendChild(path);
+      // 两端圆点
+      [x1, x2].forEach(function (x, i) {
+        var dot = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+        dot.setAttribute("cx", x.toFixed(1)); dot.setAttribute("cy", ((i ? y2 : y1) - base.top).toFixed(1)); dot.setAttribute("r", "3.5");
+        if (it.res) dot.classList.add("res"); dot.dataset.cmt = it.card.dataset.cmt; lines.appendChild(dot);
+      });
+    });
+  }
+
+  // 悬停联动:正文标记 / 卡片 / 引线 同一序号的同时高亮
+  document.addEventListener("mouseover", function (e) {
+    var t = e.target.closest && e.target.closest(".cmt-mk, .cmt[data-cmt], .cmt-a"); if (!t) return;
+    var id = t.dataset.cmt || (t.closest("[data-cmt]") || {}).dataset.cmt, sc = t.closest(".screen"); if (!id || !sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll('[data-cmt="' + id + '"]'), function (el) { el.classList.add("hot"); });
+  });
+  document.addEventListener("mouseout", function (e) {
+    var t = e.target.closest && e.target.closest(".cmt-mk, .cmt[data-cmt], .cmt-a"); if (!t) return;
+    var id = t.dataset.cmt || (t.closest("[data-cmt]") || {}).dataset.cmt, sc = t.closest(".screen"); if (!id || !sc) return;
+    Array.prototype.forEach.call(sc.querySelectorAll('[data-cmt="' + id + '"]'), function (el) { el.classList.remove("hot"); });
+  });
+
+  // 表格行/列手柄菜单:按真实锚点定位(不写死坐标 —— 像素值在不同视口/字号下不可靠)
+  function placeCellMenus(sc) {
+    var el = sc && sc.querySelector('.el[data-el="table"]'); if (!el) return;
+    // 用 rect() 而不是 getBoundingClientRect():画布被缩放显示时,前者返回画布坐标系的尺寸
+    var base = rect(el), br = el.querySelector('.cellmenu.row'), bc = el.querySelector('.cellmenu.col');
+    var clamp = (v) => Math.max(0, Math.round(v));
+    var selRow = el.querySelector(".sel-tbl .sel-row"), selTh = el.querySelector(".sel-tbl .th-sel");
+    if (br && selRow) {
+      var rr = rect(selRow), rh = rect(selRow.querySelector(".rh"));
+      br.style.left = clamp(rh.right - base.x + 2) + "px";
+      br.style.top = clamp(rr.bottom - base.y + 8) + "px";
+    }
+    if (bc && selTh) {
+      var tr = rect(selTh);
+      bc.style.left = clamp(tr.x + tr.width / 2 - base.x - rect(bc).width / 2) + "px";
+      bc.style.top = clamp(tr.y - base.y - rect(bc).height - 10) + "px";
+    }
+  }
+
+  // 目录抽屉(≤1180):操作条「目录」按钮打开,遮罩 / ✕ / Esc 关闭;与评论抽屉互斥
+  function setToc(sc, open) {
+    var toc = sc.querySelector(".toc"), btn = sc.querySelector(".tocbtn"), mask = sc.querySelector(".toc-mask");
+    if (!toc || !btn) return;
+    toc.classList.toggle("is-open", open); btn.classList.toggle("is-on", open);
+    if (mask) mask.classList.toggle("is-on", open);
+    btn.title = open ? "关闭目录" : "目录";
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) {
+    var btn = sc.querySelector(".tocbtn"); if (!btn) return;
+    btn.setAttribute("aria-expanded", "false");
+    btn.addEventListener("click", function () {
+      var opening = !sc.querySelector(".toc").classList.contains("is-open");
+      if (opening) { var t = document.getElementById("cmt-toggle"); if (t && t.checked && sc.querySelector(".comments") && getComputedStyle(sc.querySelector(".comments")).position === "absolute") { t.checked = false; applyComments(); } }
+      setToc(sc, opening);
+    });
+    var tg = sc.querySelector(".toc .toc-tgl"); if (tg) tg.addEventListener("click", function () { setToc(sc, false); });
+    var mask = sc.querySelector(".toc-mask"); if (mask) mask.addEventListener("click", function () { setToc(sc, false); });
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") Array.prototype.forEach.call(document.querySelectorAll(".screen"), function (sc) { setToc(sc, false); }); });
+  // 评论列表自身滚动时,卡片在主区里的位置变了,引线要重画
+  // 正文滚动 → 评论栏跟着滚 + 引线重画。滚动不改变尺寸,ResizeObserver 不会触发,所以必须单独监听。
+  // 用 rAF 合并:一次滚动会连发很多 scroll 事件。
+  var cmtScrollRaf = 0;
+  Array.prototype.forEach.call(document.querySelectorAll(".doc-scroll"), function (sc) {
+    sc.addEventListener("scroll", function () {
+      if (cmtScrollRaf) return;
+      cmtScrollRaf = requestAnimationFrame(function () { cmtScrollRaf = 0; alignComments(); });
+    }, { passive: true });
+  });
+
+  // 正文宽度三档:每个 .doc-root 独立记忆;所有同屏的宽度控件同步高亮
+  function setWidth(root, w) {
+    root.dataset.w = w;
+    Array.prototype.forEach.call(root.querySelectorAll("[data-wctl] button"), function (b) { b.classList.toggle("active", b.dataset.w === w); });
+    relayout();
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".doc-root"), function (root) { setWidth(root, root.dataset.w || "standard"); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-wctl]"), function (ctl) {
+    ctl.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-w]"); if (!b) return;
+      setWidth(ctl.closest(".doc-root"), b.dataset.w);
+    });
+  });
+
+  // 浮层定位:不写死坐标,按锚点元素的实际矩形对齐(坐标随视口/字号自适应)
+  function place(overlay, anchor, side, gap) {
+    if (!overlay || !anchor) return;
+    var base = rect(overlay.offsetParent);
+    var a = rect(anchor);
+    var ow = overlay.offsetWidth, oh = overlay.offsetHeight;
+    var left, top;
+    if (side === "above") { left = a.left - base.left; top = a.top - base.top - oh - gap; }
+    else if (side === "below") { left = a.left - base.left; top = a.bottom - base.top + gap; }
+    else { left = a.right - base.left + gap; top = a.top - base.top; }
+    overlay.style.left = Math.max(4, Math.round(left)) + "px";
+    overlay.style.top = Math.round(top) + "px";
+  }
+  function placeOverlays() {
+    var sc = document.querySelector(".screen.active");
+    if (!sc) return;
+    var sel = sc.querySelector(".sel"), bubble = sc.querySelector("#bubble");
+    if (sel && bubble) {
+      place(bubble, sel, "above", 10);
+      // 居中于选区
+      var base = rect(bubble.offsetParent);
+      bubble.style.left = Math.max(4, Math.round(rect(sel).left - base.left + (rect(sel).width - bubble.offsetWidth) / 2)) + "px";
+    }
+    var bh = sc.querySelector("#block-handle"), ba = sc.querySelector("#block-anchor"), bm = sc.querySelector("#blockmenu");
+    if (bh && bm) {
+      // 块菜单:横向贴齐块手柄。纵向默认从标题行下沿展开;
+      // 若滚动区域下沿之外放不下(矮屏),改为从标题行上沿向上展开 —— 避免菜单底部被滚动容器裁切。
+      // 先清掉上一轮的限高,量出菜单的"自然高度"
+      bm.style.maxHeight = "";
+      var scroller = sc.querySelector(".doc-scroll");
+      var sb = rect(scroller), bb = rect(ba);
+      var below = sb.bottom - bb.bottom - 8 - 4, above = bb.top - sb.top - 8 - 4, nat = bm.offsetHeight;
+      var side = below >= Math.min(nat, above) || below >= 220 ? "below" : "above";
+      var room = Math.max(120, Math.floor(side === "below" ? below : above));
+      // 自然高度放得下就不限高;放不下才限高并在内部滚动(保证每一项可达)
+      if (nat > room) bm.style.maxHeight = room + "px";
+      place(bm, ba, side, 8);
+      var base = rect(bm.offsetParent);
+      bm.style.left = Math.max(4, Math.round(rect(bh).left - base.left - 6)) + "px";
+    }
+  }
+
+  // 图表缩放提示:按真实渲染宽度算比例(原图宽取 viewBox),< 50% 才提示
+  function renderFigHints() {
+    Array.prototype.forEach.call(document.querySelectorAll("[data-fig]"), function (fig) {
+      var svg = fig.querySelector("svg.dia"), hint = fig.querySelector("[data-fig-hint]");
+      if (!svg || !hint) return;
+      var vb = svg.viewBox.baseVal, w = rect(svg).width;
+      var pct = Math.round(w / vb.width * 100);
+      var low = pct < 50;
+      fig.classList.toggle("small", !low);
+      hint.textContent = "\u539f\u56fe\u5bbd " + Math.round(vb.width * 2.42) + "px\uff0c\u5f53\u524d\u7f29\u81f3 " + pct + "%\uff0c\u6587\u5b57\u9700\u653e\u5927\u9605\u8bfb";
+    });
+  }
+
+  // 行菜单翻转演示:贴近底部时自动向上
+  var rowmenu = document.getElementById("rowmenu");
+  if (rowmenu) {
+    setInterval(function () {
+      var up = rowmenu.classList.toggle("up");
+      rowmenu.classList.toggle("down", !up);
+    }, 2600);
+  }
+
+  setViewport(vpSel.value);
+  applyComments();
+  window.addEventListener("load", fitCanvas);
+  go("home");
+  window.addEventListener("load", renderFigHints);
+})();
+</script>
+</body>
+</html>

@@ -1,24 +1,56 @@
 /**
  * 表格行列编辑工具:悬停表格时,行头/列头出现增删按钮(上/下插行、左/右插列、删行/删列)。
  * 由 DocPage 挂载(编辑态),基于 DOM 事件委托——不侵入 ProseMirror 插件,
- * 通过 data- 属性定位当前行列,命令走 editor 链。
+ * 悬停的单元格决定操作目标,命令走 editor 链。
  */
 import { useEffect } from "react";
 import type { Editor } from "@tiptap/core";
 
 type Btn = { kind: "row" | "col"; action: "before" | "after" | "delete" };
 
+/**
+ * 节点结构的最小接口(避免为一行递归引入 prosemirror 类型依赖)。
+ * 单元格内容是 block+,命令需要一个文本位置,所以向下找第一个 textblock。
+ */
+type BlockNode = {
+  isTextblock: boolean;
+  isAtom: boolean;
+  nodeSize: number;
+  childCount: number;
+  child(index: number): BlockNode;
+};
+
+/**
+ * 在 node 内部找第一个文本位置(绝对文档位置)。
+ * 只在 node 内部递归,找不到返回 null —— 保证选区绝不跨出单元格。
+ */
+function firstTextPos(node: BlockNode, contentStart: number): number | null {
+  let pos = contentStart;
+  for (let i = 0; i < node.childCount; i++) {
+    const child = node.child(i);
+    if (child.isTextblock) return pos + 1;
+    if (!child.isAtom) {
+      const inner = firstTextPos(child, pos + 1);
+      if (inner != null) return inner;
+    }
+    pos += child.nodeSize;
+  }
+  return null;
+}
+
 export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
   useEffect(() => {
     const root = editor.view.dom;
     let bar: HTMLDivElement | null = null;
-    let active: { row?: number; col?: number } = {};
+    // 鼠标悬停的那个单元格:行列命令都按「选区所在单元格」定位,
+    // 所以点击时要把光标放进它,而不是用表格左上角坐标反推行列
+    let active: { cell: HTMLElement | null } = { cell: null };
 
     let hideTimer: ReturnType<typeof setTimeout> | null = null;
     const destroyBarNow = (): void => {
       bar?.remove();
       bar = null;
-      active = {};
+      active = { cell: null };
     };
     const destroyBar = (): void => {
       // 延迟销毁:鼠标从表格滑向工具条的路上有非表格元素(表格边框/padding),
@@ -53,7 +85,7 @@ export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
         el2.onmousedown = (ev) => {
           ev.preventDefault();
           ev.stopPropagation();
-          runCommand(b, table);
+          runCommand(b);
         };
         return el2;
       };
@@ -84,21 +116,43 @@ export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
       }
     };
 
-    const runCommand = (b: Btn, table: HTMLTableElement): void => {
-      // 行列索引 → 文档位置:用 cellSelection 语义不必要,直接对"当前行列"执行
-      // tiptap 的 addRow/addColumn 依赖 selection 所在行列,先把光标移到目标 cell
-      editor.commands.focus();
-      const posInfo = editor.view.posAtCoords({
-        left: table.getBoundingClientRect().left + 1,
-        top: (b.kind === "row" ? table.rows[active.row ?? 0] : table.rows[0])
-          ? (b.kind === "row"
-            ? table.rows[active.row ?? 0].getBoundingClientRect().top + 1
-            : table.rows[0].cells[active.col ?? 0].getBoundingClientRect().top + 1)
-          : table.getBoundingClientRect().top,
-      });
-      if (posInfo) {
-        editor.commands.setTextSelection(posInfo.pos);
+    const runCommand = (b: Btn): void => {
+      // 行列命令(addRow/deleteRow/addColumn/deleteColumn)都看「选区所在单元格」,
+      // 所以先把光标放进鼠标悬停的那个单元格。
+      // 注意不能用表格左上角坐标反推:横坐标永远取 table.left + 1,
+      // 于是停在第一列——这就是「删除列永远删第一列」的根因。
+      // posAtDOM 直接由 DOM 单元格换算文档位置,不依赖布局/命中测试,
+      // 横向滚动的超宽表格里也照样准确。
+      const cell = active.cell && root.contains(active.cell) ? active.cell : null;
+      const finish = (): void => {
+        cancelHide();
+        destroyBarNow();
+      };
+      if (!cell) {
+        finish();
+        return;
       }
+      editor.commands.focus();
+      // 选区必须落在单元格内的文本位置:行列命令读 selection.$from 定位行列,
+      // 停在「单元格内容起点」(非文本位置)会触发 prosemirror 的
+      // "TextSelection endpoint not pointing into a node with inline content" 警告
+      let target: number | null;
+      try {
+        const start = editor.view.posAtDOM(cell, 0);
+        const $start = editor.state.doc.resolve(start);
+        target = $start.parent.inlineContent
+          ? start
+          : firstTextPos($start.node($start.depth), start);
+      } catch {
+        // 单元格已脱离文档(协作端替换了节点等):宁可不动,也不要删错行列
+        finish();
+        return;
+      }
+      if (target == null) {
+        finish();
+        return;
+      }
+      editor.commands.setTextSelection(target);
       if (b.kind === "row") {
         if (b.action === "delete") editor.commands.deleteRow();
         else if (b.action === "before") editor.commands.addRowBefore();
@@ -108,8 +162,7 @@ export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
         else if (b.action === "before") editor.commands.addColumnBefore();
         else editor.commands.addColumnAfter();
       }
-      cancelHide();
-      destroyBarNow();
+      finish();
     };
 
     const onMove = (e: MouseEvent): void => {
@@ -120,7 +173,7 @@ export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
         cancelHide();
         return;
       }
-      const cell = target.closest("td, th");
+      const cell = target.closest<HTMLElement>("td, th");
       const table = cell?.closest("table") as HTMLTableElement | null;
       if (!cell || !table || !root.contains(table)) {
         destroyBar();
@@ -132,13 +185,13 @@ export function TableTools({ editor }: { editor: Editor }): React.ReactNode {
       const nearTop = rowIdx === 0;
       const nearLeft = cellIdx === 0;
       if (nearTop && nearLeft) {
-        active = { row: rowIdx ?? undefined, col: cellIdx };
+        active = { cell };
         renderBar(table, rowIdx, cellIdx);
       } else if (nearTop) {
-        active = { col: cellIdx };
+        active = { cell };
         renderBar(table, null, cellIdx);
       } else if (nearLeft) {
-        active = { row: rowIdx ?? undefined };
+        active = { cell };
         renderBar(table, rowIdx, null);
       } else {
         destroyBar();

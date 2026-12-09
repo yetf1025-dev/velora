@@ -8,7 +8,7 @@ import { WebSocketServer } from "ws";
 import { eq } from "drizzle-orm";
 import { db } from "../lib/db";
 import { verifySession } from "../lib/session";
-import { roleOf } from "../lib/perm";
+import { accessDoc } from "../lib/perm";
 import { handleLockMessage, lockStatePayload, releaseAllOfConn } from "../lib/locks";
 import { handleCursorLeave, handleCursorMessage } from "../lib/cursorRelay";
 import { broadcast, broadcastPresence, colorForUser, joinRoom, joinUserRoom, leaveRoom, leaveUserRoom } from "../lib/wsHub";
@@ -40,21 +40,15 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
     socket.destroy();
     return;
   }
-  const role = await roleOf(uid, docId);
+  const access = await accessDoc(uid, docId, { allowLinkShare: true });
   // 链接分享(read)访问者也可入房:实时收评论/文档更新,但连接标记只读(锁消息被忽略)
   let readOnly = false;
-  if (!role) {
-    const [doc] = await db
-      .select({ linkShare: documents.linkShare })
-      .from(documents)
-      .where(eq(documents.id, docId));
-    if (doc?.linkShare !== "read") {
-      socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
-      socket.destroy();
-      return;
-    }
-    readOnly = true;
+  if (!access) {
+    socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+    socket.destroy();
+    return;
   }
+  readOnly = access.viaLinkShare || access.role === "reader";
   const [user] = await db.select().from(users).where(eq(users.id, uid));
   wss.handleUpgrade(req, socket, head, (ws) => {
     const conn = joinRoom(docId, {
@@ -95,7 +89,7 @@ export async function handleUpgrade(req: IncomingMessage, socket: Duplex, head: 
   });
 }
 
-import { documents, users } from "../schema";
+import { users } from "../schema";
 
 function broadcastLockStateSafe(docId: number): void {
   broadcast(docId, lockStatePayload(docId));

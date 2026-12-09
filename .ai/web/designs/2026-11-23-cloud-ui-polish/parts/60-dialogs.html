@@ -1,0 +1,111 @@
+
+<!-- ============ ⑩ 弹层:分享 / API Token(同一屏,左上角切换) ============ -->
+<div class="canvas-fit" data-fit="dialogs">
+<section class="screen" id="s-dialogs" data-name="dialogs">
+{{TOPBAR}}
+<div class="app">
+{{SIDEBAR}}
+<main class="main">
+<div class="doc-root" data-w="standard">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">按对象大小选择存储池 · 方案设计说明</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>所有者</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+  <div class="doc-scroll"><div class="doc-wrap"><div class="doc-main"><article class="article"><div class="ed">
+    <h3>1. 文档说明</h3><p>本文说明方案的背景、设计目标与实施步骤。</p>
+    <h3>2. 背景与现状</h3><p>当前小对象与大对象混存于同一存储池,元数据与数据路径耦合。</p>
+  </div></article></div></div></div>
+</div>
+
+<!-- 弹层切换(原型用):分享 / Token -->
+<div class="dlg-switch">
+  <div class="seg"><button class="active" data-dlg="share">分享与协作</button><button data-dlg="token">API Token</button></div>
+  <span class="hint">点遮罩或按 Esc 关闭</span>
+</div>
+
+<!-- ── 分享与协作 ── -->
+<div class="overlay is-on" data-dialog="share">
+  <div class="dlg dlg-share" role="dialog" aria-labelledby="dlg-share-t">
+    <div class="dlg-h">
+      <h3 id="dlg-share-t">分享与协作</h3>
+      <span class="dlg-sub">按对象大小选择存储池 · 方案设计说明</span>
+      <button class="ibtn dlg-x" title="关闭" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="dlg-b">
+      <!-- 链接分享 -->
+      <div class="sh-row">
+        <div class="sh-lab"><svg class="icon"><use href="#i-link"/></svg><span><b>链接分享</b><small>拿到链接的人可以访问</small></span></div>
+        <div class="sh-ctl"><div class="seg"><button class="active">关闭</button><button>可阅读</button></div></div>
+      </div>
+      <div class="sh-row">
+        <div class="sh-lab"><svg class="icon"><use href="#i-people"/></svg><span><b>指定的人</b><small>3 位协作者</small></span></div>
+        <div class="sh-ctl"><div class="invbox"><svg class="icon"><use href="#i-search"/></svg><input placeholder="搜索用户名邀请…" /><div class="seg sm"><button class="active">可编辑</button><button>可阅读</button><button>可管理</button></div><button class="btn primary sm">邀请</button></div></div>
+      </div>
+      <div class="sh-list">
+        <div class="sh-p"><span class="avatar av-a">Y</span><span class="t">yetengfei</span><span class="kb-badge owner">所有者</span><span class="m">创建者</span></div>
+        <div class="sh-p"><span class="avatar av-b">P</span><span class="t">panpan</span><span class="kb-badge editor">可编辑</span><button class="ibtn sm" title="移除"><svg class="icon"><use href="#i-x"/></svg></button></div>
+        <div class="sh-p"><span class="avatar av-c">S</span><span class="t">sushangjie</span><span class="kb-badge reader">可阅读</span><button class="ibtn sm" title="移除"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      </div>
+    </div>
+
+    <div class="dlg-f">
+      <span class="dlg-note"><svg class="icon"><use href="#i-info"/></svg>导出请用顶栏的「导出」按钮</span>
+      <div class="urlbox"><code>http://10.10.3.25:8090/#/doc/108/read</code><button class="btn sm"><svg class="icon"><use href="#i-copy"/></svg>复制链接</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── API Token ── -->
+<div class="overlay" data-dialog="token">
+  <div class="dlg dlg-token" role="dialog" aria-labelledby="dlg-token-t">
+    <div class="dlg-h">
+      <h3 id="dlg-token-t">API Token</h3>
+      <span class="dlg-sub">供 AI 工具 / 脚本以你的身份调用接口,权限与你的账号相同</span>
+      <button class="ibtn dlg-x" title="关闭" aria-label="关闭"><svg class="icon"><use href="#i-x"/></svg></button>
+    </div>
+
+    <div class="dlg-b">
+      <!-- 新建后:仅此一次展示 -->
+      <div class="tok-once">
+        <div class="tok-once-h"><svg class="icon"><use href="#i-info"/></svg><b>Token 已创建</b> —— 明文<span>仅此一次展示</span>,请立即复制保存</div>
+        <div class="tok-secret"><code>vlt_3f9a7c21e4b8d605a1c7f2e9b4d83507</code><button class="btn sm primary"><svg class="icon"><use href="#i-copy"/></svg>复制</button></div>
+        <div class="tok-usage">
+          <div class="tok-usage-h">用法</div>
+          <pre><span class="c"># 创建文档</span>
+curl -X POST http://10.10.3.25:8090/api/docs \
+  -H <span class="s">"Authorization: Bearer vlt_…"</span> \
+  -F <span class="s">"title=设计说明"</span> -F <span class="s">"file=@设计说明.md"</span></pre>
+        </div>
+      </div>
+
+      <div class="tok-create"><input placeholder="Token 名称,如「Claude」「同步脚本」" /><button class="btn primary">创建 Token</button></div>
+
+      <div class="tok-list">
+        <div class="tok-list-h">已有的 Token<span class="cnt">2</span></div>
+        <div class="tok-i">
+          <span class="tok-ico"><svg class="icon"><use href="#i-token"/></svg></span>
+          <div class="info"><b>Claude</b><span class="m"><code>vlt_3f9a7c21…</code> · 最近使用 5 分钟前</span></div>
+          <button class="btn sm danger-ghost">撤销</button>
+        </div>
+        <div class="tok-i">
+          <span class="tok-ico"><svg class="icon"><use href="#i-token"/></svg></span>
+          <div class="info"><b>同步脚本</b><span class="m"><code>vlt_a41e09bd…</code> · 创建于 2026/11/20,从未使用</span></div>
+          <button class="btn sm danger-ghost">撤销</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</main>
+</div>
+</section>
+</div>

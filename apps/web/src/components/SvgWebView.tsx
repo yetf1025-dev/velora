@@ -10,6 +10,8 @@ import { NodeViewWrapper } from "@tiptap/react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Code, ZoomIn } from "lucide-react";
 import { SvgZoomOverlay } from "@velora/editor-core";
+import { useDiagramScale } from "../lib/diagramScale";
+import { DiagramHint } from "./DiagramHint";
 
 /**
  * 净化内联 SVG:云端文档的 SVG 可来自任意协作者,渲染前剥除可执行内容。
@@ -107,6 +109,9 @@ export function SvgWebView({
   const lastDownRef = useRef(0);
   const clickTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeRef = useRef<string | null>(null);
+  /** 画布容器:量图在正文里的真实缩放比,缩得读不出来时在下方提示"点击放大" */
+  const canvasRef = useRef<HTMLDivElement | null>(null);
+  const diagramScaleNow = useDiagramScale(canvasRef);
   safeRef.current = safeSource;
   const onCanvasDown = (e: React.MouseEvent): void => {
     if (e.button !== 0) return;
@@ -160,6 +165,7 @@ export function SvgWebView({
       ) : inlineSource ? (
         safeSource ? (
           <div
+            ref={canvasRef}
             className="vl-svg-canvas"
             onMouseDown={onCanvasDown}
             title="单击放大 · 双击编辑源码"
@@ -177,6 +183,9 @@ export function SvgWebView({
           <span>SVG 文件引用({src})需本地文件系统,请在桌面端打开查看</span>
         </div>
       )}
+      {!editing && inlineSource && safeSource ? (
+        <DiagramHint scale={diagramScaleNow} onEnlarge={() => setZoomOpen(true)} />
+      ) : null}
       {!editing && inlineSource ? (
         <>
           <button

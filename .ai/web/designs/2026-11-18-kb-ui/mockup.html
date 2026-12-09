@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<title>Velora 知识库 UI 设计稿</title>
+<link rel="stylesheet" href="mockup.css" />
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="fdBack" x1="0" y1="0" x2="0" y2="16" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6fb2f7" /><stop offset="1" stop-color="#4a90e8" />
+    </linearGradient>
+    <linearGradient id="fdFront" x1="0" y1="6" x2="0" y2="14" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8ec4fb" /><stop offset="1" stop-color="#5ea3ef" />
+    </linearGradient>
+  </defs>
+
+  <symbol id="i-folder" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.5 6h13v6.5c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V6Z" fill="url(#fdFront)"/>
+  </symbol>
+  <symbol id="i-folder-open" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.9 6.2c.1-.6.62-1.05 1.23-1.05h9.74c.79 0 1.38.72 1.22 1.49l-.94 4.5c-.14.66-.72 1.13-1.39 1.13H3.3c-.86 0-1.53-.74-1.44-1.59l.04-4.48Z" fill="url(#fdFront)"/>
+    <path d="M3.2 5.9h9.9c.3 0 .5.28.42.57l-.2.63H2.9l.16-.8c.03-.24.1-.4.14-.4Z" fill="#bcd7ff" opacity=".9"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 16 16">
+    <path d="M3.5 1.75h5.34c.26 0 .5.1.68.29l2.44 2.44c.18.18.29.43.29.68v9.09c0 .53-.43.96-.96.96H3.5c-.53 0-.96-.43-.96-.96V2.71c0-.53.43-.96.96-.96Z" fill="#fdfdfe" stroke="#c7d2e3" stroke-width=".9"/>
+    <path d="M9 1.9v2.4c0 .39.31.7.7.7h2.4L9 1.9Z" fill="#dde7f3" stroke="#c7d2e3" stroke-width=".7" stroke-linejoin="round"/>
+    <rect x="4.6" y="7.1" width="6.8" height="1.05" rx=".5" fill="#9db4d4"/>
+    <rect x="4.6" y="9.3" width="6.8" height="1.05" rx=".5" fill="#b9cae2"/>
+    <rect x="4.6" y="11.5" width="4.4" height="1.05" rx=".5" fill="#cdd9ea"/>
+  </symbol>
+  <symbol id="i-chev" viewBox="0 0 10 10">
+    <path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-star" viewBox="0 0 16 16">
+    <path d="M8 1.6l1.9 3.85 4.25.62-3.07 3 .72 4.23L8 11.3l-3.8 2 .72-4.23-3.07-3 4.25-.62L8 1.6Z" fill="none" stroke="#98a5b8" stroke-width="1.1" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-stack" viewBox="0 0 16 16">
+    <rect x="2" y="4.2" width="9" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M5 4V3.4C5 2.63 5.63 2 6.4 2h6.2c.77 0 1.4.63 1.4 1.4v6.2c0 .77-.63 1.4-1.4 1.4H12" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 4.8V8l2.3 1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-people" viewBox="0 0 16 16">
+    <circle cx="5.6" cy="5.4" r="2.4" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M1.8 13.2c.5-2.3 2-3.5 3.8-3.5s3.3 1.2 3.8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M10.2 3.4a2.4 2.4 0 1 1 .9 4.6M11.6 9.9c1.4.4 2.4 1.5 2.8 3.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-book" viewBox="0 0 16 16">
+    <path d="M2.4 13.6a1.9 1.9 0 0 1 1.9-1.9h9.3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M4.3 2.2h9.3v13H4.3a1.9 1.9 0 0 1-1.9-1.9V4.1c0-1.05.85-1.9 1.9-1.9Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16">
+    <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 16 16">
+    <circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4" fill="none"/>
+    <path d="m10.6 10.6 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-more" viewBox="0 0 16 16">
+    <circle cx="3.4" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.6" cy="8" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16">
+    <rect x="3.2" y="7" width="9.6" height="7" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M5.4 7V5.1a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-settings" viewBox="0 0 16 16">
+    <path d="M2.4 13.6v-4.4M2.4 6.1V2.4M8 13.6V9.2M8 5.9V2.4M13.6 13.6v-2.9M13.6 7.6V2.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M1 8.6h2.8M6.6 4.6h2.8M12.2 9.6H15" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 7.2v3.6M8 5.1v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-arrow-left" viewBox="0 0 16 16">
+    <path d="M13 8H3M7 3.6 2.6 8 7 12.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16">
+    <path d="M13.4 10.4v2.2c0 .77-.63 1.4-1.4 1.4H4c-.77 0-1.4-.63-1.4-1.4v-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M8 10.6V2.4M4.6 5.4 8 2l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-grid" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="9" y="2.4" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="2.4" y="9" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="9" y="9" width="4.6" height="4.6" rx="1.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+  </symbol>
+  <symbol id="i-globe" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2.2 8h11.6M8 2c1.7 1.7 2.6 3.7 2.6 6S9.7 12.3 8 14C6.3 12.3 5.4 10.3 5.4 8S6.3 3.7 8 2Z" stroke="currentColor" stroke-width="1.2" fill="none"/>
+  </symbol>
+  <symbol id="i-link" viewBox="0 0 16 16">
+    <path d="M6.7 9.3a2.9 2.9 0 0 0 4.1 0l1.8-1.8a2.9 2.9 0 0 0-4.1-4.1L7.5 4.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M9.3 6.7a2.9 2.9 0 0 0-4.1 0L3.4 8.5a2.9 2.9 0 0 0 4.1 4.1l.9-.9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 16 16">
+    <path d="m4.4 4.4 7.2 7.2M11.6 4.4l-7.2 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-sparkle" viewBox="0 0 16 16">
+    <path d="M8 1.8 9.3 5.6 13 7 9.3 8.4 8 12.2 6.7 8.4 3 7l3.7-1.4L8 1.8Z" stroke="currentColor" stroke-width="1.2" fill="none" stroke-linejoin="round"/>
+    <path d="M12.6 11.2l.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5 1.4-.5.5-1.4Z" fill="currentColor"/>
+  </symbol>
+</svg>
+
+<!-- ══════════════════════ 屏 1:知识库列表 ══════════════════════ -->
+<section class="screen" id="s1">
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span>Velora</div>
+    <button class="top-icon">«</button>
+    <div class="search"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg><input placeholder="搜索知识库、文档…" /><kbd>⌘K</kbd></div>
+    <div class="top-right">
+      <button class="top-help"><span class="mark">?</span>帮助</button>
+      <button class="avatar">滕</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="sidebar">
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-stack"/></svg></span><span class="lbl">我的文档</span><span class="cnt">12</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-clock"/></svg></span><span class="lbl">最近</span><span class="cnt">4</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-star"/></svg></span><span class="lbl">收藏</span><span class="cnt">3</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-people"/></svg></span><span class="lbl">与我共享</span><span class="cnt">2</span></button>
+      <button class="navitem active"><span class="ico"><svg class="i16"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">5</span></button>
+      <div class="navtitle">我的知识库</div>
+      <div class="side-scroll">
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#eef1ff">📐</span><span class="name">产品与架构</span><span class="cnt">24</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#ecfdf5">🧩</span><span class="name">前端工程手册</span><span class="cnt">37</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#fff7ed">🛠️</span><span class="name">云端服务运维</span><span class="cnt">15</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#fef2f2">🧭</span><span class="name">新人 Onboarding</span><span class="cnt">6</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#f5f3ff">✨</span><span class="name">AI 能力探索</span><span class="cnt">9</span></div>
+      </div>
+      <div class="side-bottom">
+        <div class="side-dl"><span>⬇ 下载桌面端</span><span class="m">macOS</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="scroll">
+        <div class="page">
+          <div class="page-head">
+            <div>
+              <h1>知识库</h1>
+              <p class="sub">把团队的文档、规范与决策收在一起，按需授权给成员。</p>
+            </div>
+            <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建知识库</button>
+          </div>
+
+          <div class="toolbar">
+            <div class="tabs">
+              <button class="active">全部 6</button>
+              <button>我参与的 3</button>
+              <button>我创建的 2</button>
+              <button>可发现 1</button>
+            </div>
+            <div class="grow"></div>
+            <div class="filter"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg>筛选知识库…</div>
+          </div>
+
+          <div class="kb-grid">
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#eef1ff">📐</span>
+                <span class="kb-card-name">产品与架构</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">Velora 产品定义、架构决策与路线图。所有 ADR 都收在这里。</p>
+              <div class="kb-meta"><span>24 篇文档</span><span class="dot"></span><span>8 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a1">张</span><span class="av a2">李</span><span class="av a3">王</span><span class="av more">+5</span>
+                </div>
+                <span class="badge manager">可管理</span>
+                <span class="when">2 小时前</span>
+              </div>
+            </article>
+
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#ecfdf5">🧩</span>
+                <span class="kb-card-name">前端工程手册</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">React / Tiptap / ProseMirror 实践，性能优化与踩坑记录。</p>
+              <div class="kb-meta"><span>37 篇文档</span><span class="dot"></span><span>12 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a4">陈</span><span class="av a5">赵</span><span class="av a6">孙</span><span class="av more">+9</span>
+                </div>
+                <span class="badge editor">可编辑</span>
+                <span class="when">昨天</span>
+              </div>
+            </article>
+
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#fff7ed">🛠️</span>
+                <span class="kb-card-name">云端服务运维</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">服务器部署、飞书集成与故障复盘。线上问题先来这里查。</p>
+              <div class="kb-meta"><span>15 篇文档</span><span class="dot"></span><span>5 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a2">李</span><span class="av a6">孙</span><span class="av a3">王</span>
+                </div>
+                <span class="badge reader">可阅读</span>
+                <span class="when">3 天前</span>
+              </div>
+            </article>
+
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#fef2f2">🧭</span>
+                <span class="kb-card-name">新人 Onboarding</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">入职第一周：环境搭建、代码地图、常用流程与答疑。</p>
+              <div class="kb-meta"><span>6 篇文档</span><span class="dot"></span><span>21 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a5">赵</span><span class="av a1">张</span><span class="av a3">王</span><span class="av more">+18</span>
+                </div>
+                <span class="badge editor">可编辑</span>
+                <span class="when">上周</span>
+              </div>
+            </article>
+
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#f5f3ff">✨</span>
+                <span class="kb-card-name">AI 能力探索</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">Prompt 设计、模型对比、AI 编辑能力的实验与结论。</p>
+              <div class="kb-meta"><span>9 篇文档</span><span class="dot"></span><span>6 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a1">张</span><span class="av a4">陈</span><span class="av a2">李</span>
+                </div>
+                <span class="badge owner">所有者</span>
+                <span class="when">5 小时前</span>
+              </div>
+            </article>
+
+            <article class="kb-card">
+              <div class="kb-card-top">
+                <span class="kb-icon lg" style="--kbc:#e8f7fb">📊</span>
+                <span class="kb-card-name">数据平台手册</span>
+                <button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button>
+              </div>
+              <p class="kb-desc">离线 / 实时数仓规范、表设计与指标口径。可申请加入。</p>
+              <div class="kb-meta"><span>18 篇文档</span><span class="dot"></span><span>6 位成员</span></div>
+              <div class="kb-card-foot">
+                <div class="avatars">
+                  <span class="av a1">张</span><span class="av a4">陈</span><span class="av a6">孙</span>
+                </div>
+                <span class="badge muted">可发现</span>
+                <button class="apply">申请访问</button>
+              </div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ══════════════════════ 屏 2:知识库概览 ══════════════════════ -->
+<section class="screen" id="s2">
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span>Velora</div>
+    <button class="top-icon">«</button>
+    <div class="search"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg><input placeholder="搜索知识库、文档…" /><kbd>⌘K</kbd></div>
+    <div class="top-right">
+      <button class="top-help"><span class="mark">?</span>帮助</button>
+      <button class="avatar">滕</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="sidebar">
+      <button class="back"><svg class="i16" style="width:14px;height:14px"><use href="#i-arrow-left"/></svg>全部知识库</button>
+      <div class="kb-side-head">
+        <span class="kb-icon" style="--kbc:#eef1ff">📐</span>
+        <div>
+          <div class="name">产品与架构</div>
+          <div class="role"><span class="badge manager" style="font-size:10px;line-height:16px">可管理</span></div>
+        </div>
+      </div>
+      <div class="side-actions">
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>文档</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>目录</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-upload"/></svg>导入</button>
+      </div>
+      <div class="side-scroll">
+        <div class="navtitle">目录</div>
+        <div class="tree">
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px;transform:rotate(90deg)"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="fname">架构决策</span><span class="fcnt">12</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-001 文档模型</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-003 三条边界</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-004 AI 修改文档</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">产品规划</span><span class="fcnt">6</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">会议纪要</span><span class="fcnt">4</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">规范</span><span class="fcnt">2</span></div>
+        </div>
+      </div>
+      <div class="kb-foot">
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-people"/></svg>成员<span class="m">8</span></button>
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-settings"/></svg>知识库设置</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="scroll">
+        <div class="page">
+          <div class="crumbs"><a href="#">知识库</a><span class="sep">/</span><span class="cur">产品与架构</span></div>
+
+          <div class="kb-hero">
+            <span class="kb-icon xl" style="--kbc:#eef1ff">📐</span>
+            <div class="kb-hero-main">
+              <div class="kb-hero-title">产品与架构 <span class="badge manager">可管理</span></div>
+              <p class="kb-hero-desc">Velora 产品定义、架构决策与路线图。所有 ADR 都收在这里。</p>
+              <div class="kb-hero-meta">
+                <div class="avatars">
+                  <span class="av a1">张</span><span class="av a2">李</span><span class="av a3">王</span><span class="av a4">陈</span><span class="av more">+4</span>
+                </div>
+                <span>8 位成员</span><span class="dot" style="width:3px;height:3px;border-radius:50%;background:var(--border-strong)"></span>
+                <span>24 篇文档</span><span class="dot" style="width:3px;height:3px;border-radius:50%;background:var(--border-strong)"></span>
+                <span>最近更新 2 小时前</span>
+              </div>
+            </div>
+            <div class="kb-hero-acts">
+              <button class="btn"><svg class="i16" style="width:14px;height:14px"><use href="#i-people"/></svg>邀请成员</button>
+              <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建文档</button>
+            </div>
+          </div>
+
+          <div class="split">
+            <div>
+              <div class="section" style="margin-top:18px">
+                <div class="section-head"><h2>目录</h2><a href="#">管理目录</a></div>
+                <div class="dir-grid">
+                  <div class="dir-card"><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="n">架构决策</span><span class="c">12</span></div>
+                  <div class="dir-card"><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="n">产品规划</span><span class="c">6</span></div>
+                  <div class="dir-card"><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="n">会议纪要</span><span class="c">4</span></div>
+                  <div class="dir-card"><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="n">规范</span><span class="c">2</span></div>
+                </div>
+              </div>
+
+              <div class="section">
+                <div class="section-head"><h2>最近更新</h2><a href="#">查看全部</a></div>
+                <div class="doc-table">
+                  <div class="doc-line">
+                    <span class="fico"><svg class="i16"><use href="#i-file"/></svg></span>
+                    <div><div class="t">ADR-003：三条边界</div><div class="c">架构决策</div></div>
+                    <span class="who"><span class="av a2" style="width:20px;height:20px;border:none;margin:0;font-size:9px">李</span>李四</span>
+                    <span class="time">2 小时前</span>
+                  </div>
+                  <div class="doc-line">
+                    <span class="fico"><svg class="i16"><use href="#i-file"/></svg></span>
+                    <div><div class="t">2026 Q4 产品路线图</div><div class="c">产品规划</div></div>
+                    <span class="who"><span class="av a1" style="width:20px;height:20px;border:none;margin:0;font-size:9px">张</span>张三</span>
+                    <span class="time">昨天</span>
+                  </div>
+                  <div class="doc-line">
+                    <span class="fico"><svg class="i16"><use href="#i-file"/></svg></span>
+                    <div><div class="t">10-30 架构评审纪要</div><div class="c">会议纪要</div></div>
+                    <span class="who"><span class="av a5" style="width:20px;height:20px;border:none;margin:0;font-size:9px">赵</span>赵敏</span>
+                    <span class="time">3 天前</span>
+                  </div>
+                  <div class="doc-line">
+                    <span class="fico"><svg class="i16"><use href="#i-file"/></svg></span>
+                    <div><div class="t">文档命名与目录规范</div><div class="c">规范</div></div>
+                    <span class="who"><span class="av a3" style="width:20px;height:20px;border:none;margin:0;font-size:9px">王</span>王五</span>
+                    <span class="time">上周</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="aside-card" style="margin-top:18px">
+                <h3>成员 · 8</h3>
+                <div class="member-mini"><span class="av a1">张</span><span class="who">张三（我）</span><span class="badge owner" style="font-size:10px">所有者</span></div>
+                <div class="member-mini"><span class="av a2">李</span><span class="who">李四</span><span class="badge manager" style="font-size:10px">可管理</span></div>
+                <div class="member-mini"><span class="av a3">王</span><span class="who">王五</span><span class="badge editor" style="font-size:10px">可编辑</span></div>
+                <div class="member-mini"><span class="av a4">陈</span><span class="who">陈晨</span><span class="badge reader" style="font-size:10px">可阅读</span></div>
+                <div style="margin-top:8px"><a href="#" style="font-size:12px">查看全部成员 →</a></div>
+              </div>
+              <div class="aside-card" style="margin-top:12px">
+                <h3>动态</h3>
+                <div class="activity"><span class="dot"></span><div><b>李四</b> 更新了《ADR-003：三条边界》<span class="when">2 小时前</span></div></div>
+                <div class="activity"><span class="dot"></span><div><b>王五</b> 新建目录「规范」<span class="when">昨天</span></div></div>
+                <div class="activity"><span class="dot"></span><div><b>张三</b> 邀请 <b>陈晨</b> 加入<span class="when">昨天</span></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ══════════════════════ 屏 3:知识库内编辑文档 ══════════════════════ -->
+<section class="screen" id="s3">
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span>Velora</div>
+    <button class="top-icon">«</button>
+    <div class="search"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg><input placeholder="搜索知识库、文档…" /><kbd>⌘K</kbd></div>
+    <div class="top-right">
+      <button class="top-help"><span class="mark">?</span>帮助</button>
+      <button class="avatar">滕</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="sidebar">
+      <button class="back"><svg class="i16" style="width:14px;height:14px"><use href="#i-arrow-left"/></svg>全部知识库</button>
+      <div class="kb-side-head">
+        <span class="kb-icon" style="--kbc:#eef1ff">📐</span>
+        <div>
+          <div class="name">产品与架构</div>
+          <div class="role"><span class="badge manager" style="font-size:10px;line-height:16px">可管理</span></div>
+        </div>
+      </div>
+      <div class="side-actions">
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>文档</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>目录</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-upload"/></svg>导入</button>
+      </div>
+      <div class="side-scroll">
+        <div class="navtitle">目录</div>
+        <div class="tree">
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px;transform:rotate(90deg)"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="fname">架构决策</span><span class="fcnt">12</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-001 文档模型</span></div>
+          <div class="tree-doc active"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-003 三条边界</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-004 AI 修改文档</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">产品规划</span><span class="fcnt">6</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">会议纪要</span><span class="fcnt">4</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">规范</span><span class="fcnt">2</span></div>
+        </div>
+      </div>
+      <div class="kb-foot">
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-people"/></svg>成员<span class="m">8</span></button>
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-settings"/></svg>知识库设置</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="docbar">
+        <span class="docicon"><svg class="i16" style="width:17px;height:17px"><use href="#i-file"/></svg></span>
+        <div class="titles">
+          <div class="doctitle">ADR-003：三条边界
+            <span class="docstar"><svg class="i16"><use href="#i-star"/></svg></span>
+          </div>
+          <div class="docsub">
+            <span class="path">产品与架构</span><span>/</span><span class="path">架构决策</span>
+            <span style="color:#c3cddd">·</span>
+            <span class="lock"><svg class="i16" style="width:11px;height:11px"><use href="#i-lock"/></svg>权限继承自知识库</span>
+          </div>
+        </div>
+        <div class="acts">
+          <div class="online">
+            <div class="avatars"><span class="av a2">李</span><span class="av a4">陈</span></div>
+            <span>2 人在线</span>
+          </div>
+          <span class="save-chip">已保存</span>
+          <button class="pill"><svg class="i16" style="width:13px;height:13px"><use href="#i-link"/></svg>复制链接</button>
+          <button class="pill">⋯</button>
+        </div>
+      </div>
+
+      <div class="doc-scroll">
+        <div class="editor-wrap">
+          <div class="doc-editor">
+            <div class="prose">
+              <h1>ADR-003：三条边界</h1>
+              <div class="meta-line">状态：已接受 · 2026-08-11 · 李四 更新于 2 小时前</div>
+              <h2>决策</h2>
+              <pre>React Application          Rust/Tauri
+(用户看到什么、怎么操作)     (桌面系统能做什么)
+       │                        │
+   Editor  UI  AI           FS  Git  Export
+       │
+     Tiptap
+       │
+  ProseMirror                (文档是什么)
+       │
+Velora Document Model</pre>
+              <ol>
+                <li><b>React ≠ 文档模型</b> —— React 只负责渲染与交互，文档真相在 ProseMirror Document</li>
+                <li><b>Tiptap ≠ Markdown</b> —— Markdown 进出都经过 remark 层，Tiptap 不持有文件格式语义</li>
+                <li><b>Tauri ≠ 业务逻辑</b> —— Rust 侧只做 FS / Git / Export 等系统能力，不含文档业务规则</li>
+              </ol>
+              <h2>执行方式</h2>
+              <p>MVP 阶段单 package，用 ESLint <code>import/no-restricted-paths</code> 强制依赖方向：</p>
+              <blockquote>editor/ 不依赖 React UI 组件；src/ 不反向依赖 Tauri 命令细节，经 src/platform/ 薄适配层调用。</blockquote>
+              <p class="caret-demo">当出现第二个消费者（CLI / 服务端渲染 / AI 批量处理）时，再把 document/ + markdown/ 抽为独立 package。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ══════════════════════ 屏 4:成员与权限设置 ══════════════════════ -->
+<section class="screen" id="s4">
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span>Velora</div>
+    <button class="top-icon">«</button>
+    <div class="search"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg><input placeholder="搜索知识库、文档…" /><kbd>⌘K</kbd></div>
+    <div class="top-right">
+      <button class="top-help"><span class="mark">?</span>帮助</button>
+      <button class="avatar">滕</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="sidebar">
+      <button class="back"><svg class="i16" style="width:14px;height:14px"><use href="#i-arrow-left"/></svg>全部知识库</button>
+      <div class="kb-side-head">
+        <span class="kb-icon" style="--kbc:#eef1ff">📐</span>
+        <div>
+          <div class="name">产品与架构</div>
+          <div class="role"><span class="badge manager" style="font-size:10px;line-height:16px">可管理</span></div>
+        </div>
+      </div>
+      <div class="side-actions">
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>文档</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-plus"/></svg>目录</button>
+        <button class="btn"><svg class="icon" style="width:13px;height:13px"><use href="#i-upload"/></svg>导入</button>
+      </div>
+      <div class="side-scroll">
+        <div class="navtitle">目录</div>
+        <div class="tree">
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px;transform:rotate(90deg)"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="fname">架构决策</span><span class="fcnt">12</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-001 文档模型</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-003 三条边界</span></div>
+          <div class="tree-doc"><span class="fico"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">ADR-004 AI 修改文档</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">产品规划</span><span class="fcnt">6</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">会议纪要</span><span class="fcnt">4</span></div>
+          <div class="tree-folder"><span class="caret"><svg class="i16" style="width:10px;height:10px"><use href="#i-chev"/></svg></span><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="fname">规范</span><span class="fcnt">2</span></div>
+        </div>
+      </div>
+      <div class="kb-foot">
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-people"/></svg>成员<span class="m">8</span></button>
+        <button><svg class="i16" style="width:14px;height:14px"><use href="#i-settings"/></svg>知识库设置</button>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="scroll">
+        <div class="page">
+          <div class="crumbs"><a href="#">知识库</a><span class="sep">/</span><span class="cur">产品与架构</span></div>
+          <div class="kb-hero">
+            <span class="kb-icon xl" style="--kbc:#eef1ff">📐</span>
+            <div class="kb-hero-main">
+              <div class="kb-hero-title">产品与架构 <span class="badge manager">可管理</span></div>
+              <p class="kb-hero-desc">Velora 产品定义、架构决策与路线图。所有 ADR 都收在这里。</p>
+              <div class="kb-hero-meta">
+                <div class="avatars">
+                  <span class="av a1">张</span><span class="av a2">李</span><span class="av a3">王</span><span class="av a4">陈</span><span class="av more">+4</span>
+                </div>
+                <span>8 位成员</span><span>·</span><span>24 篇文档</span>
+              </div>
+            </div>
+            <div class="kb-hero-acts">
+              <button class="btn"><svg class="i16" style="width:14px;height:14px"><use href="#i-people"/></svg>邀请成员</button>
+              <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建文档</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay">
+        <div class="dialog wide">
+          <div class="dlg-head">
+            <div>
+              <h3>知识库设置</h3>
+              <p class="desc">产品与架构 · 24 篇文档 · 8 位成员</p>
+            </div>
+            <button class="dlg-close"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="dlg-tabs">
+            <button>基本信息</button>
+            <button class="on">成员与权限</button>
+            <button>高级</button>
+          </div>
+          <div class="dlg-body">
+            <div class="invite-box">
+              <div class="field" style="margin-bottom:0">
+                <label>邀请成员</label>
+                <div class="row">
+                  <input class="input grow" placeholder="搜索姓名或邮箱，支持多选" value="周" />
+                  <span class="role-select" style="width:96px;height:35px;padding:0 10px;border:1px solid var(--border);border-radius:8px;display:inline-flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-2);background:var(--surface)">可编辑<span style="color:var(--text-3)">▾</span></span>
+                  <button class="btn primary" style="height:35px">邀请</button>
+                </div>
+                <div class="suggest">
+                  <div class="opt on"><span class="av a3" style="border:none;margin:0">周</span>周航<span class="e">zhouhang@velora.dev</span></div>
+                  <div class="opt"><span class="av a6" style="border:none;margin:0">孙</span>孙悦<span class="e">sunyue@velora.dev</span></div>
+                </div>
+                <p class="hint">点选候选即可添加，支持一次邀请多人；受邀成员会收到飞书通知。</p>
+              </div>
+            </div>
+
+            <div class="section-head" style="margin-top:14px">
+              <h2 style="margin:0;font-size:12px;color:var(--text-3);letter-spacing:.03em">成员 · 8</h2>
+              <a href="#" style="font-size:11.5px">按角色筛选</a>
+            </div>
+            <div class="member-list">
+              <div class="member-row">
+                <span class="av a1">张</span>
+                <div class="who"><div class="n">张三（我）<span class="badge owner" style="font-size:10px">所有者</span></div><div class="e">tengfei@velora.dev</div></div>
+                <span class="owner-tag">唯一所有者</span>
+              </div>
+              <div class="member-row">
+                <span class="av a2">李</span>
+                <div class="who"><div class="n">李四</div><div class="e">lisi@velora.dev</div></div>
+                <span class="role-select">可管理 <span style="color:var(--text-3)">▾</span></span>
+                <button class="rm">⋯</button>
+              </div>
+              <div class="member-row">
+                <span class="av a3">王</span>
+                <div class="who"><div class="n">王五</div><div class="e">wangwu@velora.dev</div></div>
+                <span class="role-select">可编辑 <span style="color:var(--text-3)">▾</span></span>
+                <button class="rm">⋯</button>
+              </div>
+              <div class="member-row">
+                <span class="av a4">陈</span>
+                <div class="who"><div class="n">陈晨</div><div class="e">chenchen@velora.dev</div></div>
+                <span class="role-select">可阅读 <span style="color:var(--text-3)">▾</span></span>
+                <button class="rm">⋯</button>
+              </div>
+              <div class="member-row">
+                <span class="av a5">赵</span>
+                <div class="who"><div class="n">赵敏</div><div class="e">zhaomin@velora.dev</div></div>
+                <span class="role-select">可编辑 <span style="color:var(--text-3)">▾</span></span>
+                <button class="rm">⋯</button>
+              </div>
+            </div>
+
+            <div class="info-line">
+              <span class="ico"><svg class="i16" style="width:14px;height:14px"><use href="#i-info"/></svg></span>
+              <span>成员可访问知识库下的全部目录与文档；目录 / 单篇文档的独立权限不在本期范围，一律继承知识库角色。</span>
+            </div>
+          </div>
+          <div class="dlg-foot">
+            <span class="note">变更会通过飞书通知相关成员</span>
+            <span class="grow"></span>
+            <button class="btn">取消</button>
+            <button class="btn primary">完成</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+<!-- ══════════════════════ 屏 5:新建知识库 ══════════════════════ -->
+<section class="screen" id="s5">
+  <header class="topbar">
+    <div class="brand"><span class="logo">V</span>Velora</div>
+    <button class="top-icon">«</button>
+    <div class="search"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg><input placeholder="搜索知识库、文档…" /><kbd>⌘K</kbd></div>
+    <div class="top-right">
+      <button class="top-help"><span class="mark">?</span>帮助</button>
+      <button class="avatar">滕</button>
+    </div>
+  </header>
+  <div class="body">
+    <aside class="sidebar">
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-stack"/></svg></span><span class="lbl">我的文档</span><span class="cnt">12</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-clock"/></svg></span><span class="lbl">最近</span><span class="cnt">4</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-star"/></svg></span><span class="lbl">收藏</span><span class="cnt">3</span></button>
+      <button class="navitem"><span class="ico"><svg class="i16"><use href="#i-people"/></svg></span><span class="lbl">与我共享</span><span class="cnt">2</span></button>
+      <button class="navitem active"><span class="ico"><svg class="i16"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">5</span></button>
+      <div class="navtitle">我的知识库</div>
+      <div class="side-scroll">
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#eef1ff">📐</span><span class="name">产品与架构</span><span class="cnt">24</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#ecfdf5">🧩</span><span class="name">前端工程手册</span><span class="cnt">37</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#fff7ed">🛠️</span><span class="name">云端服务运维</span><span class="cnt">15</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#fef2f2">🧭</span><span class="name">新人 Onboarding</span><span class="cnt">6</span></div>
+        <div class="kb-mini"><span class="kb-icon" style="--kbc:#f5f3ff">✨</span><span class="name">AI 能力探索</span><span class="cnt">9</span></div>
+      </div>
+      <div class="side-bottom">
+        <div class="side-dl"><span>⬇ 下载桌面端</span><span class="m">macOS</span></div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <div class="scroll">
+        <div class="page">
+          <div class="page-head">
+            <div>
+              <h1>知识库</h1>
+              <p class="sub">把团队的文档、规范与决策收在一起，按需授权给成员。</p>
+            </div>
+            <button class="btn primary"><svg class="icon"><use href="#i-plus"/></svg>新建知识库</button>
+          </div>
+          <div class="toolbar">
+            <div class="tabs">
+              <button class="active">全部 6</button>
+              <button>我参与的 3</button>
+              <button>我创建的 2</button>
+              <button>可发现 1</button>
+            </div>
+            <div class="grow"></div>
+            <div class="filter"><svg class="icon" style="width:14px;height:14px"><use href="#i-search"/></svg>筛选知识库…</div>
+          </div>
+          <div class="kb-grid">
+            <article class="kb-card">
+              <div class="kb-card-top"><span class="kb-icon lg" style="--kbc:#eef1ff">📐</span><span class="kb-card-name">产品与架构</span><button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button></div>
+              <p class="kb-desc">Velora 产品定义、架构决策与路线图。所有 ADR 都收在这里。</p>
+              <div class="kb-meta"><span>24 篇文档</span><span class="dot"></span><span>8 位成员</span></div>
+              <div class="kb-card-foot"><div class="avatars"><span class="av a1">张</span><span class="av a2">李</span><span class="av a3">王</span><span class="av more">+5</span></div><span class="badge manager">可管理</span><span class="when">2 小时前</span></div>
+            </article>
+            <article class="kb-card">
+              <div class="kb-card-top"><span class="kb-icon lg" style="--kbc:#ecfdf5">🧩</span><span class="kb-card-name">前端工程手册</span><button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button></div>
+              <p class="kb-desc">React / Tiptap / ProseMirror 实践，性能优化与踩坑记录。</p>
+              <div class="kb-meta"><span>37 篇文档</span><span class="dot"></span><span>12 位成员</span></div>
+              <div class="kb-card-foot"><div class="avatars"><span class="av a4">陈</span><span class="av a5">赵</span><span class="av a6">孙</span><span class="av more">+9</span></div><span class="badge editor">可编辑</span><span class="when">昨天</span></div>
+            </article>
+            <article class="kb-card">
+              <div class="kb-card-top"><span class="kb-icon lg" style="--kbc:#fff7ed">🛠️</span><span class="kb-card-name">云端服务运维</span><button class="kebab"><svg class="icon" style="width:15px;height:15px"><use href="#i-more"/></svg></button></div>
+              <p class="kb-desc">服务器部署、飞书集成与故障复盘。线上问题先来这里查。</p>
+              <div class="kb-meta"><span>15 篇文档</span><span class="dot"></span><span>5 位成员</span></div>
+              <div class="kb-card-foot"><div class="avatars"><span class="av a2">李</span><span class="av a6">孙</span><span class="av a3">王</span></div><span class="badge reader">可阅读</span><span class="when">3 天前</span></div>
+            </article>
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay">
+        <div class="dialog">
+          <div class="dlg-head">
+            <div>
+              <h3>新建知识库</h3>
+              <p class="desc">创建后你是管理员，可以继续邀请成员一起维护。</p>
+            </div>
+            <button class="dlg-close"><svg class="icon"><use href="#i-x"/></svg></button>
+          </div>
+          <div class="dlg-body">
+            <div class="field">
+              <label>图标</label>
+              <div class="icon-row">
+                <span class="icon-opt">📐</span>
+                <span class="icon-opt">🧩</span>
+                <span class="icon-opt on">📊</span>
+                <span class="icon-opt">🛠️</span>
+                <span class="icon-opt">🧭</span>
+                <span class="icon-opt">✨</span>
+                <span class="icon-opt">📚</span>
+              </div>
+            </div>
+            <div class="field">
+              <label>名称</label>
+              <input class="input" value="数据平台手册" />
+            </div>
+            <div class="field">
+              <label>简介</label>
+              <textarea class="textarea" rows="2">离线 / 实时数仓建设规范、表设计与指标口径，新人先看这里。</textarea>
+              <p class="hint">一句话说明这个知识库收什么，成员在列表页就能看懂。</p>
+            </div>
+            <div class="field">
+              <label>可见性</label>
+              <div class="seg">
+                <div class="seg-opt on">
+                  <div class="t"><span class="radio on"></span>仅受邀成员</div>
+                  <div class="d">只有被邀请的人能看到和进入；适合内部草稿与敏感资料。</div>
+                </div>
+                <div class="seg-opt">
+                  <div class="t"><span class="radio"></span><svg class="i16" style="width:13px;height:13px;color:var(--text-3)"><use href="#i-globe"/></svg>全公司可发现</div>
+                  <div class="d">所有人能在知识库列表看到简介，申请通过后才能阅读。</div>
+                </div>
+              </div>
+            </div>
+            <div class="field" style="margin-bottom:4px">
+              <label>邀请成员（可选）</label>
+              <div class="row">
+                <input class="input grow" placeholder="输入姓名或邮箱…" />
+                <span class="role-select" style="width:92px;height:35px;padding:0 10px;border:1px solid var(--border);border-radius:8px;display:inline-flex;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--text-2);background:var(--surface)">可编辑<span style="color:var(--text-3)">▾</span></span>
+              </div>
+              <div class="chips">
+                <span class="chip"><span class="av a2">李</span>李四<span class="x">×</span></span>
+                <span class="chip"><span class="av a3">王</span>王五<span class="x">×</span></span>
+              </div>
+            </div>
+          </div>
+          <div class="dlg-foot">
+            <span class="grow"></span>
+            <button class="btn">取消</button>
+            <button class="btn primary">创建知识库</button>
+          </div>
+        </div>
+      </div>
+    </main>
+  </div>
+</section>
+
+</body>
+</html>

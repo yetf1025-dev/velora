@@ -44,9 +44,10 @@ export function useReadingMode() {
     const root = document.documentElement;
 
     if (state.focusMode) {
-      // 专注模式：隐藏所有辅助元素
+      // 专注模式：隐藏所有辅助元素。正文宽度由 .focus-mode .w-doc-main 的样式规则限制,
+      // 不在这里写内联的 --content-w —— 内联样式在 <html> 上,退出专注模式后清不掉,
+      // 会一直盖住用户选的宽度档位
       root.classList.add("focus-mode");
-      root.style.setProperty("--content-w", "680px");
       root.style.setProperty("--sidebar-w", "0px");
     } else if (state.enabled) {
       // 阅读模式：隐藏编辑工具

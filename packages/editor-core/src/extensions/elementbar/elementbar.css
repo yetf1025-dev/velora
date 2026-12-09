@@ -1,0 +1,121 @@
+/**
+ * 元素操作条(ElementBar)与元素悬停高亮。
+ * 组件:components/ElementBar.tsx。挂在各元素的 NodeViewWrapper 里。
+ *
+ * 不占布局:操作条绝对定位在元素右上角;悬停高亮用 ::before 铺在内容【之下】(z-index: 0),
+ * 不会盖住元素本身。悬停显隐用 opacity —— 用 display 的话,鼠标从元素移向操作条的途中
+ * 会经过"操作条不存在"的瞬间。
+ */
+
+/* 有操作条的元素:给右上角的操作条留出悬停范围(操作条默认贴在元素上沿,不探出去) */
+.vl-el-host {
+  position: relative;
+}
+/* 悬停高亮:极淡的底 + 1px 边,示意"这是一个可操作的整块" */
+.vl-el-host::before {
+  content: "";
+  position: absolute;
+  inset: -5px -9px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  background: transparent;
+  pointer-events: none;
+  z-index: 0;
+  transition: border-color var(--vl-transition), background-color var(--vl-transition);
+}
+.vl-el-host:hover::before {
+  border-color: #dbe3f5;
+  background: rgb(243 246 251 / 0.55);
+}
+/* 元素自己的内容抬到高亮之上(直接子元素;不改变它们原有的定位方式) */
+.vl-el-host > :not(.vl-elbar) {
+  position: relative;
+  z-index: 1;
+}
+
+/* ---- 操作条 ---- */
+.vl-elbar {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 6;
+  transform: translateY(-100%);
+  margin-top: -2px;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px;
+  max-width: 100%;
+  background: var(--vl-text);
+  color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgb(29 42 67 / 0.28);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--vl-transition);
+}
+.vl-elbar[data-align="left"] {
+  right: auto;
+  left: 0;
+}
+/* 元素悬停、或键盘焦点在操作条里 → 显示 */
+.vl-el-host:hover > .vl-elbar,
+.vl-elbar:focus-within {
+  opacity: 1;
+  pointer-events: auto;
+}
+.vl-elbar-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 26px;
+  min-width: 26px;
+  padding: 0 5px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color var(--vl-transition);
+}
+.vl-elbar-btn:hover:not(:disabled) {
+  background: rgb(255 255 255 / 0.18);
+}
+.vl-elbar-btn.on {
+  background: var(--vl-accent);
+}
+.vl-elbar-btn.danger:hover {
+  background: var(--vl-danger);
+}
+.vl-elbar-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.vl-elbar-btn:focus-visible {
+  outline: 2px solid var(--vl-accent);
+  outline-offset: -1px;
+}
+.vl-elbar-btn svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+.vl-elbar-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 3px;
+  background: rgb(255 255 255 / 0.25);
+}
+
+/* 触屏 / 无悬停能力的设备:操作条常显,否则永远点不到 */
+@media (hover: none) {
+  .vl-elbar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* 阅读模式:阅读动作(复制、放大、下载)保留,纯编辑动作由调用方自己不渲染 */

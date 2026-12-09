@@ -1,0 +1,34 @@
+
+<!-- ============ 原型外壳:切屏 / 视口 / 现状对比 ============ -->
+<div class="frame-bar" role="navigation" aria-label="设计稿导航">
+  <span class="title">Velora 云端展示优化</span>
+  <div class="tabs" id="tabs">
+    <button data-go="home" class="active">① 首页</button>
+    <button data-go="login">② 登录页</button>
+    <button data-go="doc">③ 文档页</button>
+    <button data-go="edit">④ 编辑态</button>
+    <button data-go="rev">⑤ 历史版本</button>
+    <button data-go="elements">⑥ 元素操作</button>
+    <button data-go="kblist">⑦ 知识库</button>
+    <button data-go="kbhome">⑧ 知识库详情</button>
+    <button data-go="mind">⑨ 导图</button>
+    <button data-go="dialogs">⑩ 分享 / Token</button>
+  </div>
+  <label class="vp">视口
+    <select id="vp">
+      <option value="1280x800">1280 × 800</option>
+      <option value="1440x900">1440 × 900</option>
+      <option value="1920x1080" selected>1920 × 1080</option>
+      <option value="2560x1440">2K · 2560 × 1440</option>
+    </select>
+  </label>
+  <div class="cmp">
+    <span>现状</span><button class="sw" id="cmp" aria-label="切换现状 / 优化后"></button><span>优化后</span>
+  </div>
+  <label class="vp" title="同一评论状态下对比正文宽度才公平"><input type="checkbox" id="cmt-toggle" checked style="vertical-align:-2px"> 评论栏展开</label>
+  <span class="vp" id="fit-info" style="color:#fbbf24"></span>
+  <span class="vp" id="vp-info"></span>
+</div>
+
+<div class="stage">
+  <div class="notes" id="notes"></div>

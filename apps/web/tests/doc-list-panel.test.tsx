@@ -14,6 +14,17 @@ function button(text: string, scope: ParentNode = container): HTMLButtonElement 
   return result;
 }
 
+/** 弹出菜单里的按钮。「⋯」菜单(SideMenu)portal 到 body,不在 container 里 ——
+ *  以前挂在行里面,被侧栏滚动容器裁掉(滚到底后整张菜单点不到),所以挪了出去 */
+function menuButton(text: string): HTMLButtonElement {
+  return button(text, document);
+}
+
+/** 弹出菜单是否还开着(它 portal 到 body,不能在 container 里查) */
+function openMenus(): HTMLElement[] {
+  return Array.from(document.querySelectorAll<HTMLElement>(".w-side-folder-pop, .w-side-doc-pop"));
+}
+
 function folderRow(name: string): HTMLElement {
   const row = Array.from(container.querySelectorAll<HTMLButtonElement>(".w-side-folder-name"))
     .find((el) => el.title === name)?.closest<HTMLElement>(".w-side-folder");
@@ -57,6 +68,7 @@ beforeEach(async () => {
   ];
   vi.spyOn(api, "listDocs").mockResolvedValue({ docs: [] });
   vi.spyOn(api, "listShared").mockResolvedValue({ docs: [] });
+  vi.spyOn(api, "listKbs").mockResolvedValue({ kbs: [] });
   vi.spyOn(api, "listFolders").mockImplementation(async () => ({ folders: [...folders] }));
   vi.spyOn(api, "createFolder").mockImplementation(async (name, parentId) => {
     const folder = { id: folders.length + 1, name, parentId: parentId ?? null };
@@ -81,15 +93,15 @@ describe("云端子目录创建(行内输入)", () => {
   it("菜单以所在目录为父目录,输入 Enter 提交", async () => {
     await click(folderRow("学习笔记").querySelector<HTMLButtonElement>(".w-side-folder-name")!);
     await openMenu("技术文档");
-    await click(button("新建子目录"));
+    await click(menuButton("新建子目录"));
     // 输入行出现在「技术文档」的子级区(而不是当前选中的学习笔记)
     await submitInline("  架构设计  ");
     expect(api.createFolder).toHaveBeenCalledWith("架构设计", 1);
     expect(folderRow("架构设计").closest(".w-side-children")).not.toBeNull();
-    expect(container.querySelector(".w-side-folder-pop")).toBeNull();
+    expect(openMenus(), "点完菜单项后菜单应关闭").toEqual([]);
 
     await openMenu("架构设计");
-    await click(button("新建子目录"));
+    await click(menuButton("新建子目录"));
     await submitInline("接口定义");
     expect(api.createFolder).toHaveBeenLastCalledWith("接口定义", 3);
     expect(folderRow("接口定义").style.paddingLeft).toBe("36px"); // 4 + depth*16(mac 树缩进)
@@ -112,13 +124,13 @@ describe("云端子目录创建(行内输入)", () => {
 
   it("Esc 取消与空名提交都不发送请求", async () => {
     await openMenu("技术文档");
-    await click(button("新建子目录"));
+    await click(menuButton("新建子目录"));
     const input = container.querySelector<HTMLInputElement>(".w-inline-edit");
     await act(async () => { input?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
     expect(api.createFolder).not.toHaveBeenCalled();
 
     await openMenu("技术文档");
-    await click(button("新建子目录"));
+    await click(menuButton("新建子目录"));
     await submitInline("   ");
     expect(api.createFolder).not.toHaveBeenCalled();
     expect(api.listFolders).toHaveBeenCalledTimes(1);
@@ -127,7 +139,7 @@ describe("云端子目录创建(行内输入)", () => {
   it("失败时侧栏通知错误,不插入虚假目录", async () => {
     vi.mocked(api.createFolder).mockRejectedValue(new Error("创建失败"));
     await openMenu("技术文档");
-    await click(button("新建子目录"));
+    await click(menuButton("新建子目录"));
     await submitInline("新目录");
     await vi.waitFor(() => {
       const el = container.querySelector(".w-side-note");

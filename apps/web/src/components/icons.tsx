@@ -131,3 +131,78 @@ export function PeopleIcon({ size = 15 }: { size?: number }): React.ReactNode {
     </svg>
   );
 }
+
+/** 文档操作条:目录(缩进列表) */
+export function TocIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M2.5 3.5h11M2.5 8h4M2.5 12.5h4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M9 8h4.5M9 12.5h4.5" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" opacity="0.55" />
+    </svg>
+  );
+}
+
+/** 文档操作条:评论(气泡) */
+export function CommentIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M2.5 4.6c0-1.16.94-2.1 2.1-2.1h6.8c1.16 0 2.1.94 2.1 2.1v4.2c0 1.16-.94 2.1-2.1 2.1H7l-3 2.4v-2.5c-.86-.3-1.5-1.1-1.5-2V4.6Z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 文档操作条:历史版本(逆时针箭头) */
+export function HistoryIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M3.1 5.6A5.4 5.4 0 1 1 2.6 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M3 2.8v3h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M8 5.2V8l2 1.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/** 文档操作条:导出 / 下载(向下箭头 + 底线) */
+export function DownloadIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M8 2.5v7.2M5.2 7.2 8 10l2.8-2.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M3 12.9h10" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 文档操作条:分享(向外箭头) */
+export function ShareIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M6.4 3.2h6.4v6.4" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12.8 3.2 7 9" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M11.2 10.4v2.2c0 .55-.45 1-1 1H3.4c-.55 0-1-.45-1-1V5.8c0-.55.45-1 1-1h2.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 文档操作条:链接(链条) */
+export function LinkIcon({ size = 14 }: { size?: number }): React.ReactNode {
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" style={{ flex: "none" }}>
+      <path d="M6.7 9.3a2.6 2.6 0 0 0 3.7 0l2.2-2.2a2.6 2.6 0 1 0-3.7-3.7L7.7 4.6" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M9.3 6.7a2.6 2.6 0 0 0-3.7 0L3.4 8.9a2.6 2.6 0 1 0 3.7 3.7l1.2-1.2" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/** 正文宽度三档:窄 / 中 / 宽。固定宽度的外框,里面的实心条从窄到满 ——
+ *  小尺寸下一眼能分出宽窄(原来画的是"箭头夹线段",三档只差 1.5px,看不出来) */
+export function WidthIcon({ level, size = 14, className }: { level: "comfort" | "standard" | "full"; size?: number; className?: string }): React.ReactNode {
+  // 实心条的宽度随档位变:舒适最窄、全宽占满
+  const barW = level === "comfort" ? 4 : level === "standard" ? 7 : 11.5;
+  const x = 8 - barW / 2;
+  return (
+    <svg width={size} height={size} viewBox="0 0 16 16" fill="none" aria-hidden="true" className={className} style={{ flex: "none" }}>
+      <rect x="1.75" y="3.25" width="12.5" height="9.5" rx="2" stroke="currentColor" strokeWidth="1.2" opacity="0.45" />
+      <rect x={x} y="5.5" width={barW} height="5" rx="1" fill="currentColor" />
+    </svg>
+  );
+}

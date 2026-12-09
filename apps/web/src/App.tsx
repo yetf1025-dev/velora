@@ -5,9 +5,13 @@
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "./lib/api";
+import { applyContentPreset, readContentPreset } from "./lib/contentPreset";
 import { LoginPage } from "./pages/Login";
 import { DocListPanel } from "./pages/DocListPanel";
 import { DocPage } from "./pages/DocPage";
+import { KbListPage } from "./pages/KbList";
+import { KbHomePage } from "./pages/KbHome";
+import { KbSidebar } from "./components/kb/KbSidebar";
 import { ErrorPage } from "./pages/ErrorPage";
 import { HelpPage } from "./pages/Help";
 import { TokenPanel } from "./components/TokenPanel";
@@ -24,6 +28,7 @@ import {
 } from "./lib/guideState";
 import "./components/toast.css";
 import "./web.css";
+import "./kb.css";
 
 type Me = { id: number; displayName: string; feishuBound: boolean };
 
@@ -54,6 +59,14 @@ export function App() {
   const [userOpen, setUserOpen] = useState(false);
   const [tokenOpen, setTokenOpen] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
+  /** 当前打开文档的归属(由 DocPage 加载后上报),用于侧栏切成知识库模式 */
+  const [docCtx, setDocCtx] = useState<{ docId: number; kbId: number | null } | null>(null);
+
+  const kbRouteId = route.startsWith("/kb/") && Number.isInteger(Number(route.split("/")[2]))
+    ? Number(route.split("/")[2])
+    : null;
+  const routeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
+  const activeKbId = kbRouteId ?? (docCtx && docCtx.docId === routeDocId ? docCtx.kbId : null);
 
   /* ── 登录后功能导航:首次引导(Tour)+ 新特性公告(WhatsNew) ──
    * 判定规则见 lib/guideState.ts 与 .ai/web/designs/2026-11-11-login-tour-design.md
@@ -80,13 +93,20 @@ export function App() {
     window.dispatchEvent(new Event("velora:sidebar-collapse"));
   }, [sidebarCollapsed]);
 
+  // 知识库模式没有窄图标条:进入时自动展开侧栏
+  useEffect(() => {
+    if (activeKbId != null && sidebarCollapsed) setSidebarCollapsed(false);
+  }, [activeKbId, sidebarCollapsed]);
+
   useEffect(() => {
     const saved = localStorage.getItem("velora-sidebar-w");
     if (saved && !localStorage.getItem("velora-sidebar-collapsed")) {
       document.documentElement.style.setProperty("--sidebar-w", `${Number(saved)}px`);
     }
-    const savedW = localStorage.getItem("velora-content-w");
-    if (savedW) document.documentElement.style.setProperty("--content-w", `${savedW}px`);
+    // 正文宽度档位:应用一次就好,之后由 DocPage 在切换时更新。
+    // 以前这里是把像素值写成 <html> 的内联样式 —— 内联优先级高于样式表,
+    // 挡住了按档位算出来的宽度,而且视口再宽正文也不会变
+    applyContentPreset(readContentPreset());
   }, []);
 
   useEffect(() => {
@@ -126,6 +146,8 @@ export function App() {
   // 引导只在 /docs 能跑(锚点都在欢迎页);从深链/分享链接进来先回 /docs
   useEffect(() => {
     if (!probed || !me || tourChecked.current) return;
+    // 知识库深链不劫持到 /docs:用户主动去知识库时不启动新手引导
+    if (route.startsWith("/kb")) return;
     tourChecked.current = true;
     if (!shouldShowTour(me.id)) return;
     setTourPending(true);
@@ -194,11 +216,14 @@ export function App() {
     return <LoginPage onLogin={(m) => { setMe(m); navigate("/docs"); }} />;
   }
 
-  const routeDocId = route.startsWith("/doc/") ? Number(route.split("/")[2]) : null;
   const shownSync = routeDocId != null ? sync : DEFAULT_SYNC;
 
-  let page: React.ReactNode;
-  if (routeDocId == null) {
+  let page: React.ReactNode = null;
+  if (kbRouteId != null) {
+    page = <KbHomePage kbId={kbRouteId} navigate={navigate} />;
+  } else if (route === "/kb") {
+    page = <KbListPage navigate={navigate} query={query} />;
+  } else if (routeDocId == null) {
     if (route === "/docs") {
       page = (
         <div className="w-welcome">
@@ -245,7 +270,7 @@ export function App() {
           <span className="icon">⌕</span>
           <input
             ref={searchRef}
-            placeholder="搜索文档、文件夹…"
+            placeholder={route.startsWith("/kb") ? "搜索知识库…" : "搜索文档、文件夹…"}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -313,11 +338,15 @@ export function App() {
       </header>
 
       <div className="w-body">
-        {/* 收起态由 DocListPanel 自渲染窄图标条(点击入口即展开) */}
-        <DocListPanel route={route} query={query} navigate={navigate} />
+        {/* 收起态由 DocListPanel 自渲染窄图标条;知识库上下文换成共享目录树侧栏 */}
+        {activeKbId != null ? (
+          <KbSidebar kbId={activeKbId} currentDocId={routeDocId} navigate={navigate} />
+        ) : (
+          <DocListPanel route={route} query={query} navigate={navigate} kbListMode={route === "/kb"} />
+        )}
         <main className="w-main">
           {routeDocId != null ? (
-            <DocPage docId={routeDocId} navigate={navigate} meId={me.id} onSync={setSync} />
+            <DocPage docId={routeDocId} navigate={navigate} meId={me.id} onSync={setSync} onContext={setDocCtx} />
           ) : (
             <div className="w-scroll">
               <div className="w-main-inner">{page}</div>

@@ -7,7 +7,7 @@ import { Hono } from "hono";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { db } from "../lib/db";
 import { anchorHit, isMindNodeAnchor, type Anchor, type AnyAnchor } from "../lib/anchor";
-import { roleOf, atLeast } from "../lib/perm";
+import { accessDoc, atLeast } from "../lib/perm";
 import { broadcast } from "../lib/wsHub";
 import { notifyComment } from "../lib/notify";
 import type { MiddlewareHandler } from "hono";
@@ -34,12 +34,8 @@ function intParam(raw: string): number | null {
 
 /** 评论权限:协作者任意角色,或链接分享(read)的访问者——「有阅读权限的即可评论」 */
 async function canComment(userId: number, docId: number): Promise<boolean> {
-  if (await roleOf(userId, docId)) return true;
-  const [doc] = await db
-    .select({ linkShare: documents.linkShare })
-    .from(documents)
-    .where(eq(documents.id, docId));
-  return doc?.linkShare === "read";
+  const access = await accessDoc(userId, docId, { allowLinkShare: true });
+  return access != null;
 }
 
 commentsRoute.post("/docs/:id/comments", async (c) => {
@@ -168,7 +164,8 @@ commentsRoute.patch("/docs/:id/comments/:commentId", async (c) => {
     .from(comments)
     .where(and(eq(comments.id, commentId), eq(comments.docId, docId)));
   if (!row) return c.json({ error: { code: "NOT_FOUND", message: "评论不存在" } }, 404);
-  const role = await roleOf(user.id, docId);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: true });
+  const role = access?.role ?? null;
   // 非协作者:先按文档不可见 404(不泄露评论存在性),再看作者/编辑者权限
   if (role == null && row.userId !== user.id) {
     return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
@@ -197,7 +194,8 @@ commentsRoute.delete("/docs/:id/comments/:commentId", async (c) => {
     .from(comments)
     .where(and(eq(comments.id, commentId), eq(comments.docId, docId)));
   if (!row) return c.json({ error: { code: "NOT_FOUND", message: "评论不存在" } }, 404);
-  const role = await roleOf(user.id, docId);
+  const access = await accessDoc(user.id, docId, { allowLinkShare: true });
+  const role = access?.role ?? null;
   if (role == null && row.userId !== user.id) {
     return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   }

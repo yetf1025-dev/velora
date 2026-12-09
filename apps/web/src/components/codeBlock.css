@@ -132,3 +132,72 @@
 .vl-code-pre > * {
   min-width: max-content;
 }
+
+/* ── 自动换行(阅读偏好,见 CodeBlockWebView)──
+   换行打开:代码区不再横向滚动,长行折成多行。
+   行号槽此时是逐行对齐的格子(每个行号一个 .vl-code-ln,top 由 JS 按代码行的实际位置同步),
+   因为一个逻辑行会占多个视觉行,原来那一串 "1\n2\n3" 对不上了。
+   注意 min-width 必须一起改:上面给 .vl-code-pre > * 设了 min-width: max-content(不折行时撑开滚动区),
+   只改 white-space 的话内层仍被撑到内容的自然宽度,长行整行不折、被 pre 裁掉
+   (实测 118 字符的那块溢出 276px 且没有滚动条,比不折行还糟)。 */
+.vl-code.has-wrap .vl-code-pre,
+.vl-code.has-wrap .vl-code-pre > * {
+  white-space: pre-wrap;
+  word-break: break-all;   /* 长 URL / 无空格的长标识符也要能折,否则还是横向溢出 */
+  overflow-wrap: anywhere;
+}
+.vl-code.has-wrap .vl-code-pre > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.vl-code.has-wrap .vl-code-pre {
+  /* 万一还有溢出(极端的不可断字符),仍然能滚动,不能裁掉 */
+  overflow-x: auto;
+}
+.vl-code.has-wrap .vl-code-gutter.is-aligned {
+  position: relative;
+  /* 高度跟着代码区走(flex 拉伸);行号格子绝对定位在各自的 top */
+}
+.ProseMirror .vl-code-gutter.is-aligned {
+  white-space: normal;
+}
+.vl-code-ln {
+  position: absolute;
+  right: 10px;
+  /* top 由 JS 写入;没写到之前先按行高排,避免闪成一团 */
+  line-height: 1.6;
+}
+/* 关闭换行时 gutter 里是纯文本,行号靠相同的 line-height 对齐 —— 保持原样 */
+
+/* ── 全屏编辑层 ── */
+.w-codefs {
+  position: fixed; inset: 0; z-index: 80;
+  display: flex; align-items: center; justify-content: center;
+  background: rgb(24 24 27 / 0.62);
+}
+.w-codefs-box {
+  width: min(1100px, 94vw); height: min(82vh, 900px);
+  display: flex; flex-direction: column;
+  background: var(--surface); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 0.35);
+}
+.w-codefs-bar {
+  flex: none; display: flex; align-items: center; gap: 10px;
+  height: 46px; padding: 0 14px; border-bottom: 1px solid var(--border);
+}
+.w-codefs-bar .spacer { flex: 1; }
+.w-codefs-lang {
+  font: 600 12px/1 var(--vl-font-mono); color: var(--vl-text-muted);
+  background: var(--vl-panel-active); border-radius: 6px; padding: 5px 8px;
+}
+.w-codefs-err { font-size: 12.5px; color: var(--danger); }
+.w-codefs-ta {
+  flex: 1; min-height: 0; resize: none; border: 0; outline: none;
+  padding: 16px 18px; background: var(--surface);
+  font: 13px/1.7 var(--vl-font-mono); color: var(--vl-text);
+  white-space: pre; overflow: auto; tab-size: 4;
+}
+.w-codefs-hint {
+  flex: none; padding: 6px 14px; border-top: 1px solid var(--border);
+  font-size: 11.5px; color: var(--vl-text-faint);
+}

@@ -1,0 +1,86 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- 元素操作条专用图标:与现有图标同一套线性风格(16×16,stroke=currentColor,线宽 1.3~1.4) -->
+  <symbol id="i-align-left" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M10 4.5h4M10 8h4M10 11.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-center" viewBox="0 0 16 16">
+    <rect x="5" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M1.6 11.5h2M12.4 11.5h2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-right" viewBox="0 0 16 16">
+    <rect x="8" y="3" width="6" height="10" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 4.5h4M2 8h4M2 11.5h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".55"/>
+  </symbol>
+  <symbol id="i-align-wide" viewBox="0 0 16 16">
+    <rect x="1.8" y="4.6" width="12.4" height="6.8" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M4 8h8M6 5.8 3.8 8 6 10.2M10 5.8 12.2 8 10 10.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-row-above" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="11.2" height="3.4" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <rect x="2.4" y="8.2" width="11.2" height="5.4" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 6.4V4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-row-below" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="11.2" height="5.4" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="2.4" y="10.2" width="11.2" height="3.4" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <path d="M8 8.4v3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-col-left" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="3.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <rect x="8.2" y="2.4" width="5.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M6.4 8H4.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-col-right" viewBox="0 0 16 16">
+    <rect x="2.4" y="2.4" width="5.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <rect x="10.2" y="2.4" width="3.4" height="11.2" rx="1" stroke="currentColor" stroke-width="1.2" fill="none" opacity=".5"/>
+    <path d="M8.4 8h3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-header-row" viewBox="0 0 16 16">
+    <rect x="2" y="3" width="12" height="10" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 6.4h12" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M2 3.6h12v2.8H2z" fill="currentColor" opacity=".22"/>
+  </symbol>
+  <symbol id="i-formula" viewBox="0 0 16 16">
+    <path d="M3.2 3h10l-6.4 10h-4z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+    <path d="M8.6 5.2h4M3.4 10.8h4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-collapse" viewBox="0 0 16 16">
+    <rect x="2.2" y="2.6" width="11.6" height="11" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2.2 6h11.6" stroke="currentColor" stroke-width="1.3"/>
+    <path d="m6.6 10.2 1.4 1.4 1.4-1.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-replace" viewBox="0 0 16 16">
+    <path d="M13.2 6.6V3.4M13.2 3.4H10M13.2 3.4 9.6 7" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M2.8 9.4v3.2M2.8 12.6H6M2.8 12.6 6.4 9" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-fullscreen" viewBox="0 0 16 16">
+    <path d="M2.4 6V2.4H6M10 2.4h3.6V6M13.6 10v3.6H10M6 13.6H2.4V10" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-fit-width" viewBox="0 0 16 16">
+    <path d="M2.4 2.6v10.8M13.6 2.6v10.8" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+    <path d="M5 8h6M7.4 5.6 5 8l2.4 2.4M8.6 5.6 11 8l-2.4 2.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-wrap-text" viewBox="0 0 16 16">
+    <rect x="1.8" y="3" width="5.2" height="6.6" rx="1.2" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8.8 3.6h4.8M8.8 6.2h4.8M2 11.6h11.6M2 13.8h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-caption" viewBox="0 0 16 16">
+    <rect x="2" y="2.6" width="12" height="7.2" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M4 6.2 6 8.4l2.4-2.8 1.6 1.8 2-2.2" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M4 12.6h8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" opacity=".6"/>
+  </symbol>
+  <symbol id="i-merge-cells" viewBox="0 0 16 16">
+    <rect x="2" y="4.2" width="12" height="7.6" rx="1.5" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M2 8h12M5.6 4.2v7.6M10.4 4.2v7.6" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M6.8 6.4h2.4v3.2H6.8z" fill="currentColor" opacity=".25"/>
+  </symbol>
+  <symbol id="i-sort" viewBox="0 0 16 16">
+    <path d="M5 3.4v9.2M5 12.6 2.8 10.4M5 12.6l2.2-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+    <path d="M11 12.6V3.4M11 3.4 8.8 5.6M11 3.4l2.2 2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-external" viewBox="0 0 16 16">
+    <path d="M6.6 3.4H3.6a1.2 1.2 0 0 0-1.2 1.2v7.8a1.2 1.2 0 0 0 1.2 1.2h7.8a1.2 1.2 0 0 0 1.2-1.2V9.4" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M9.4 2.6h4v4M13.2 2.8 7.6 8.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+</svg>

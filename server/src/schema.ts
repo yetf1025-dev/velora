@@ -11,6 +11,7 @@
 import { relations } from "drizzle-orm";
 import {
   boolean,
+  index,
   int,
   json,
   mediumtext,
@@ -39,6 +40,52 @@ export const users = mysqlTable("users", {
   usersFeishuOpenIdUq: uniqueIndex("users_feishu_open_id_uq").on(t.feishuOpenId),
 }));
 
+/** 知识库:团队级文档空间。visibility=discoverable 时非成员可在列表看到简介并申请。 */
+export const knowledgeBases = mysqlTable("knowledge_bases", {
+  id: int("id").autoincrement().primaryKey(),
+  name: varchar("name", { length: 191 }).notNull(),
+  description: varchar("description", { length: 512 }).notNull().default(""),
+  /** 预设 emoji(前端只允许预设,服务端仅存短字符串) */
+  icon: varchar("icon", { length: 16 }).notNull().default("📚"),
+  ownerId: int("owner_id")
+    .notNull()
+    .references(() => users.id),
+  visibility: mysqlEnum("visibility", ["private", "discoverable"]).notNull().default("private"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+});
+
+/** 知识库成员与角色(四级,与文档角色同构;owner 同时在成员表) */
+export const kbMembers = mysqlTable("kb_members", {
+  id: int("id").autoincrement().primaryKey(),
+  kbId: int("kb_id")
+    .notNull()
+    .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  role: mysqlEnum("role", ["owner", "manager", "editor", "reader"]).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  kbUserUq: uniqueIndex("kb_members_kb_user_uq").on(t.kbId, t.userId),
+}));
+
+/** 知识库目录(树形,库内共享;权限只由知识库成员决定) */
+export const kbFolders = mysqlTable("kb_folders", {
+  id: int("id").autoincrement().primaryKey(),
+  kbId: int("kb_id")
+    .notNull()
+    .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+  name: varchar("name", { length: 191 }).notNull(),
+  parentId: int("parent_id"),
+  createdBy: int("created_by")
+    .notNull()
+    .references(() => users.id),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (t) => ({
+  kbParentIdx: index("kb_folders_kb_parent_idx").on(t.kbId, t.parentId),
+}));
+
 export const documents = mysqlTable("documents", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 512 }).notNull(),
@@ -49,11 +96,17 @@ export const documents = mysqlTable("documents", {
   version: int("version").notNull().default(1),
   status: mysqlEnum("status", ["active", "archived", "deleted"]).notNull().default("active"),
   linkShare: mysqlEnum("link_share", ["none", "read"]).notNull().default("none"),
-  /** 云端目录(null = 根);仅组织用,不参与权限 */
+  /** 云端个人目录(null = 根);仅组织用,不参与权限 */
   folderId: int("folder_id"),
+  /** 归属知识库(null = 个人文档);非空时权限由知识库成员决定,doc_collaborators 不生效 */
+  kbId: int("kb_id").references(() => knowledgeBases.id),
+  /** 知识库内目录(null = 库根) */
+  kbFolderId: int("kb_folder_id").references(() => kbFolders.id),
   createdAt: timestamp("created_at").notNull().defaultNow(),
   updatedAt: timestamp("updated_at").notNull().defaultNow(),
-});
+}, (t) => ({
+  documentsKbIdx: index("documents_kb_idx").on(t.kbId),
+}));
 
 /** 云端目录(树形,属于创建者;仅文档组织,不影响权限/同步) */
 export const folders = mysqlTable("folders", {
@@ -168,6 +221,17 @@ export const docStars = mysqlTable("doc_stars", {
 export const usersRelations = relations(users, ({ many }) => ({
   ownedDocuments: many(documents),
   collaborations: many(docCollaborators),
+}));
+
+export const knowledgeBasesRelations = relations(knowledgeBases, ({ one, many }) => ({
+  owner: one(users, { fields: [knowledgeBases.ownerId], references: [users.id] }),
+  members: many(kbMembers),
+  folders: many(kbFolders),
+}));
+
+export const kbMembersRelations = relations(kbMembers, ({ one }) => ({
+  kb: one(knowledgeBases, { fields: [kbMembers.kbId], references: [knowledgeBases.id] }),
+  user: one(users, { fields: [kbMembers.userId], references: [users.id] }),
 }));
 
 export const documentsRelations = relations(documents, ({ one, many }) => ({

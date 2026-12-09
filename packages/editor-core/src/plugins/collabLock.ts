@@ -1,8 +1,9 @@
 /**
  * CollabLock —— 段落锁编辑集成(Task 24):
- * - 他人锁定块:阻止编辑(filterTransaction 丢弃变更)+ 虚线框(色=持有者)+ 右下角署名(CSS ::after)
+ * - 他人锁定块:阻止编辑(filterTransaction 只丢弃「落在这个块内」的变更)+ 虚线框(色=持有者)+ 右下角署名(CSS ::after)
  * - 自己持有/无主块:正常编辑;取锁由桥接层在选区进入块时发起(onLockRequest 注入)
  * - lockState(服务端全量锁表)经 command 更新;lockOk/lockBusy 经 command 维护自己持有集
+ * - 整篇替换(远端同步 / blockId 补齐)带 LOCK_BYPASS_META 放行,不参与锁判定
  */
 import { Extension } from "@tiptap/core";
 import type { EditorState, Transaction } from "@tiptap/pm/state";
@@ -10,6 +11,15 @@ import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
 export const collabLockKey = new PluginKey<CollabLockState>("veloraCollabLock");
+
+/**
+ * 整篇替换事务的旁路标记。
+ *
+ * 远端同步(applyRemoteDocument)与 blockId 补齐都是「整篇 replaceWith」,
+ * 它们不表示「用户正在某块里打字」,却被锁判定视为碰到所有块 —— 一旦有人持锁,
+ * 对方就收不到远端更新、新块也补不上 id。打上这个标记的事务直接放行。
+ */
+export const LOCK_BYPASS_META = "veloraLockBypass";
 
 export type LockHolder = { userId: number; displayName: string; color: string };
 export type CollabLockState = {
@@ -107,18 +117,39 @@ export const CollabLock = Extension.create<CollabLockConfig>({
           if (!tr.docChanged) return true;
           const st = collabLockKey.getState(state);
           if (!st || st.locks.size === 0) return true;
-          // 变更触碰「他人锁块」(旧 doc 范围)则整笔拒绝
-          let allow = true;
-          tr.steps.forEach((step) => {
-            step.getMap().forEach((_newStart, _newSize, oldStart, oldSize) => {
-              st.locks.forEach((holder, blockId) => {
-                if (holder.userId === config.meUserId) return;
-                const pos = findBlockRange(state, blockId);
-                if (pos && oldStart < pos.to && oldStart + oldSize > pos.from) allow = false;
-              });
-            });
+          if (tr.getMeta(LOCK_BYPASS_META)) return true;
+
+          // 锁块范围:一次遍历文档按 blockId 取范围(旧 doc 坐标),
+          // 不在「每 step × 每锁」里重复全文档扫描
+          const ranges: { from: number; to: number }[] = [];
+          state.doc.forEach((node, offset) => {
+            const blockId = node.attrs.blockId as string | null;
+            if (!blockId) return;
+            const holder = st.locks.get(blockId);
+            if (holder && holder.userId !== config.meUserId) {
+              ranges.push({ from: offset, to: offset + node.nodeSize });
+            }
           });
-          return allow;
+          if (ranges.length === 0) return true;
+
+          // 变更范围与锁块范围是否相交(两边都用旧 doc 坐标)。
+          //
+          // 坑:StepMap.forEach 的回调签名是 (oldStart, oldEnd, newStart, newEnd)。
+          // 之前错当成 (newStart, newSize, oldStart, oldSize) 取值,把「新起点 + 新终点」
+          // 当成旧范围:插入位置 p 的平替判定成了 2p > 锁块起点,于是锁块位置一半
+          // 之后的所有块都被当锁块 —— 现象就是「别人只编辑文末的表格,我却从后半篇
+          // 到文末完全不能编辑」。
+          for (const step of tr.steps) {
+            let blocked = false;
+            step.getMap().forEach((oldStart, oldEnd) => {
+              if (blocked) return;
+              for (const r of ranges) {
+                if (oldStart < r.to && oldEnd > r.from) blocked = true;
+              }
+            });
+            if (blocked) return false;
+          }
+          return true;
         },
         props: {
           decorations(state: EditorState): DecorationSet {
@@ -146,19 +177,6 @@ export const CollabLock = Extension.create<CollabLockConfig>({
     ];
   },
 });
-
-/** 按服务端块标识找旧 doc 中块的范围(锁表不存位置,用 blockId 匹配) */
-function findBlockRange(state: EditorState, _blockId: string): { from: number; to: number } | null {
-  // MVP:锁表以 blockId 键控,但他人锁通常伴随实时 lockState;为避免遍历成本,
-  // 简化为「文档存在任何他人锁时,匹配块 id」。
-  let found: { from: number; to: number } | null = null;
-  state.doc.forEach((node, offset) => {
-    if (!found && (node.attrs.blockId as string | null) === _blockId) {
-      found = { from: offset, to: offset + node.nodeSize };
-    }
-  });
-  return found;
-}
 
 /** 颜色来自服务端,写进 style 前只放行十六进制色值(防注入) */
 function safeLockColor(c: string): string {

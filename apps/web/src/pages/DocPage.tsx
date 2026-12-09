@@ -9,23 +9,31 @@
  *   本地有未推送修改时不被覆盖,冲突条二选一
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Editor } from "@tiptap/core";
+import { PluginKey } from "@tiptap/pm/state";
+import type { Editor, Extensions } from "@tiptap/core";
 import type { EditorView } from "@tiptap/pm/view";
 import { EditorContent, ReactNodeViewRenderer, useEditor } from "@tiptap/react";
 import { BubbleMenu } from "@tiptap/react/menus";
 import {
   veloraBaseExtensions, CollabLock, CloudWsClient, applyRemoteDocument,
   FormattingKeymap, SourceMarkers, MermaidNode, SvgNode, Html, Mindmap, BLOCK_ID_FILL_META,
-  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image, RemoteCursors,
+  MindmapPage, useIsStandaloneMindmap, CodeBlockHighlight, Image, RemoteCursors, Toc,
 } from "@velora/editor-core";
 import type { PresenceUser } from "@velora/editor-core";
 import { api, CloudAuthError } from "../lib/api";
-import { StarIcon } from "../components/icons";
+import { CommentIcon, DownloadIcon, HistoryIcon, LinkIcon, ShareIcon, StarIcon, TocIcon, WidthIcon } from "../components/icons";
 import { touchRecent } from "../lib/recent";
 import { planLockChange } from "../lib/lockTrack";
 import { useReadingMode, estimateReadTime } from "../hooks/useReadingMode";
 import { CommentHighlights, commentHlKey, buildDocTextIndex, findQuoteRange } from "../editor/commentHighlights";
 import { relTime } from "../lib/relTime";
+import { CONTENT_PRESETS, applyContentPreset, readContentPreset, type ContentPreset } from "../lib/contentPreset";
+import { chooseBubbleSide, measureTextCover, type BubbleSide } from "../lib/bubblePlacement";
+
+/** 气泡工具栏与选区的间距(与 tiptap 默认的 offset 一致) */
+const BUBBLE_GAP = 8;
+/** 选中气泡工具栏的插件 key:自己指定,之后才能用公开的事务接口让它重新定位 */
+const SELECTION_BUBBLE_KEY = new PluginKey("veloraSelectionBubble");
 import type { SyncInfo } from "../App";
 import { ErrorPage } from "./ErrorPage";
 import { SharePanel } from "../components/SharePanel";
@@ -54,6 +62,45 @@ type Comment = Awaited<ReturnType<typeof api.listComments>>["comments"][number] 
 
 /** 停止输入后的云端提交防抖:太短会让连续编辑产生大量版本(每次 PUT version+1) */
 const SAVE_DEBOUNCE_MS = 10_000;
+
+/** 两侧面板"并排 / 抽屉"的阈值:主区宽 ≥ 这个值并排,否则抽屉。
+ *  必须和 web.css 里 @container main 的 (min-width: 1600px) / (max-width: 1599px) 一致
+ *  (有测试守着这两个数,见 layout.test.ts)。
+ *  设计文档写的阈值是"画布 <1800"(按视口宽);但主区 = 视口 − 侧栏,1920 视口的主区只有 1682,
+ *  照搬 1800 的话 1920 也会变成抽屉,和"1920 / 2K 并排"的确认结果矛盾。 */
+export const SIDE_BY_SIDE_MIN_MAIN_W = 1600;
+
+/** 当前主区够不够宽,两侧面板能不能并排。点击面板按钮时要据此判断"现在是不是已经打开了" */
+export function isSideBySideMain(mainWidth: number): boolean {
+  return mainWidth >= SIDE_BY_SIDE_MIN_MAIN_W;
+}
+function isSideBySide(): boolean {
+  const main = document.querySelector(".w-main");
+  return !!main && isSideBySideMain(main.clientWidth);
+}
+
+/** 滚动正文,让 ProseMirror 位置 pos 所在的顶层块贴到滚动容器顶部(留 16px)。找不到返回 false。
+ *
+ *  【不要用折叠 Range 算坐标】:折叠 Range 落在元素边界上、且该元素离屏时,
+ *  Chromium 的 getBoundingClientRect() 返回 (0,0)。线上 #33 实测:引文真实位置 y≈66325,
+ *  算出来的滚动目标却是 scrollTop + 0 − 112 − 16 = −128 —— 永远滚不到,点击像没反应。
+ *  顶层块元素自己的 rect 在视口外也是真实布局坐标,所以按"块首元素"定位。 */
+function scrollDocToPos(ed: Editor, main: HTMLElement, pos: number): boolean {
+  let blockPos = -1;
+  ed.state.doc.forEach((node, offset: number) => {
+    if (blockPos >= 0) return;
+    if (offset <= pos && pos < offset + node.nodeSize) blockPos = offset;
+  });
+  if (blockPos < 0) return false;
+  const el = ed.view.nodeDOM(blockPos) as HTMLElement | null;
+  if (!el) return false;
+  const box = el.getBoundingClientRect();
+  main.scrollTo({
+    top: main.scrollTop + box.top - main.getBoundingClientRect().top - 16,
+    behavior: "smooth",
+  });
+  return true;
+}
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "所有者", manager: "可管理", editor: "可编辑", reader: "可阅读",
@@ -87,9 +134,72 @@ const ImageWeb = Image.extend({
   },
 });
 
-/** 选中文本浮动工具栏(格式行,桌面 SelectionAIToolbar 同布局) */
+/** base 集里只给「无视图节点」的那些名字 */
+const BASE_VIEWLESS_NODES = ["mermaid", "svgBlock", "htmlBlock", "mindmap", "codeBlockLowlight", "image", "toc"] as const;
+
+/** 内容节点的扩展集:base 集 + Web 渲染版节点。纯函数、不依赖组件状态,测试直接用它
+ *  (测试里手抄一份配置是没用的——改了这里,抄的那份不会跟着变)。
+ *  [TOC] 说明:base 集里的 TocNode 没有视图(只输出空 div,页面上高度为 0),换成 editor-core
+ *  带视图的 Toc(桌面端同款):从文档标题实时生成、点击跳转。只换渲染,序列化仍是 [TOC],
+ *  不改文档内容、不产生版本。 */
+export function contentExtensions(): Extensions {
+  return [
+    ...veloraBaseExtensions().filter((e) => !(BASE_VIEWLESS_NODES as readonly string[]).includes(e.name)),
+    MermaidWeb,
+    SvgWeb,
+    CodeBlockWeb,
+    ImageWeb,
+    Html,
+    Mindmap,
+    Toc,
+  ];
+}
+
+/** 选中文本浮动工具栏(格式行,桌面 SelectionAIToolbar 同布局)。
+ *
+ *  放上方还是下方:两边比一下哪边盖住的正文少(见 lib/bubblePlacement.ts)。
+ *  tiptap 默认固定放上方(offset 8 + flip):flip 只防越出视口,不防压住文字 ——
+ *  选区上方紧挨着别的块时(正文里块间距只有约 17px,气泡条要 52px),一定盖住它。 */
 function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: () => void }): React.ReactNode {
   const chain = () => editor.chain().focus();
+  const [side, setSide] = useState<BubbleSide>("top");
+  // 气泡条自己的 DOM:tiptap 把它挂在一个绝对定位的容器里;尺寸用来算两边各占多大地方
+  const bubbleRef = useRef<HTMLDivElement | null>(null);
+  const chooseSide = useCallback((): BubbleSide => {
+    const view = editor.view;
+    const el = bubbleRef.current;
+    const { from, to } = view.state.selection;
+    if (!el || to <= from) return "top";
+    try {
+      const a = view.coordsAtPos(from);
+      const b = view.coordsAtPos(to);
+      const bw = el.offsetWidth || 240;
+      const bh = el.offsetHeight || 44;
+      return chooseBubbleSide(
+        { top: Math.min(a.top, b.top), bottom: Math.max(a.bottom, b.bottom), left: Math.min(a.left, b.left), right: Math.max(a.right, b.right) },
+        { width: bw, height: bh },
+        BUBBLE_GAP,
+        (rect) => measureTextCover(rect, view.dom, [el, el.parentElement].filter((x): x is HTMLElement => !!x)),
+      );
+    } catch {
+      return "top"; // 位置量不出来(选区在离屏的节点里等):保持默认
+    }
+  }, [editor]);
+  // 换边之后要主动让 tiptap 重新定位。
+  // 它只在选区变化时算位置;placement 改了(经 <BubbleMenu options> 推给插件)它不会自己重算 ——
+  // 实测:side 已经是 bottom、插件里的 placement 也是 bottom,气泡条却还停在按 top 算的位置上。
+  //
+  // 必须是 passive useEffect,不能是 useLayoutEffect:
+  //   <BubbleMenu> 在它的 passive effect 里派发 updateOptions(把新 placement 推给插件)。
+  //   React 里所有 layout effect 都先于所有 passive effect;BubbleMenu 是子组件,
+  //   它的 passive effect 又先于本组件的。所以这个 effect 跑的时候,placement 一定已经更新。
+  //   (第一版用 useLayoutEffect:先于 updateOptions 跑,拿旧的 top 算了一遍,之后没人再重算。)
+  // 走公开的事务接口(setMeta "updatePosition",tiptap 类型声明里写明的用法),不碰 pluginViews 等私有属性
+  useEffect(() => {
+    const view = editor.view;
+    if (!view || editor.isDestroyed) return;
+    view.dispatch(view.state.tr.setMeta(SELECTION_BUBBLE_KEY, "updatePosition"));
+  }, [editor, side]);
   const Btn = ({ active, onClick, title, children }: { active?: boolean; onClick: () => void; title: string; children: React.ReactNode }) => (
     <button
       type="button"
@@ -104,12 +214,18 @@ function SelectionToolbar({ editor, onComment }: { editor: Editor; onComment: ()
   return (
     <BubbleMenu
       editor={editor}
+      pluginKey={SELECTION_BUBBLE_KEY}
+      // tiptap 3.x:定位参数走 options(传给 floating-ui 的中间件),没有顶层 offset 属性
+      options={{ placement: side, offset: BUBBLE_GAP }}
       shouldShow={({ editor: ed, state }) => {
         const { from, to } = state.selection;
-        return ed.isEditable && ed.isFocused && to > from;
+        const show = ed.isEditable && ed.isFocused && to > from;
+        // 每次选区变化都重新选边。setSide 传同样的值不会触发重渲染
+        if (show) setSide(chooseSide());
+        return show;
       }}
     >
-      <div className="w-bubble" onMouseDown={(e) => e.preventDefault()}>
+      <div className="w-bubble" ref={bubbleRef} onMouseDown={(e) => e.preventDefault()}>
         <button
           type="button"
           className="w-bb-comment"
@@ -304,12 +420,15 @@ export function DocPage({
   navigate,
   meId,
   onSync,
+  onContext,
 }: {
   docId: number;
   navigate: (to: string) => void;
   meId: number;
   /** 向顶栏/侧栏上报保存与连接状态 */
   onSync?: (s: SyncInfo) => void;
+  /** 上报文档归属,App 据此把侧栏切到知识库模式 */
+  onContext?: (ctx: { docId: number; kbId: number | null }) => void;
 }): React.ReactNode {
   const [doc, setDoc] = useState<Doc | null>(null);
   const [titleDraft, setTitleDraft] = useState("");
@@ -335,6 +454,7 @@ export function DocPage({
     { base: string | null; ours: string | null; theirs: string | null }[]
   >([]);
   const [noPerm, setNoPerm] = useState(false);
+  const [docMenuOpen, setDocMenuOpen] = useState(false);
   const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
   const [revOpen, setRevOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
@@ -356,7 +476,8 @@ export function DocPage({
   const [starred, setStarred] = useState(false);
   /** 已解决分组展开态(默认折叠,飞书式) */
   const [resolvedOpen, setResolvedOpen] = useState(false);
-  const [contentW, setContentW] = useState(() => Number(localStorage.getItem("velora-content-w")) || 880);
+  /** 正文宽度档位(舒适 / 标准 / 全宽)。像素值在 CSS 里按档位算,见 lib/contentPreset.ts */
+  const [contentPreset, setContentPreset] = useState<ContentPreset>(readContentPreset);
   const readingMode = useReadingMode();
   const clientRef = useRef<CloudWsClient | null>(null);
   const composerRef = useRef<HTMLDivElement | null>(null);
@@ -415,10 +536,14 @@ export function DocPage({
     return () => cancelAnimationFrame(raf);
   }, [doc, docId]);
 
-  const setW = (w: number): void => {
-    setContentW(w);
-    document.documentElement.style.setProperty("--content-w", `${w}px`);
-    localStorage.setItem("velora-content-w", String(w));
+  // 进文档页时把档位应用到 <html>(刷新后 localStorage 里有记录,但要写上去才生效)
+  useEffect(() => {
+    applyContentPreset(contentPreset);
+  }, [contentPreset]);
+
+  const setPreset = (next: ContentPreset): void => {
+    setContentPreset(next);
+    applyContentPreset(next);
   };
 
   /** 立即提交本地修改(⌘S/卸载时);版本冲突交由 handleConflict */
@@ -456,17 +581,9 @@ export function DocPage({
   }, []);
 
   const editor = useEditor({
-    // base 集中的 mermaid/svgBlock/htmlBlock/mindmap/codeBlock 是无视图版本,换成 Web 渲染版
+    // 内容节点:base 集中的无视图版本换成 Web 渲染版(含 [TOC]);见 contentExtensions
     extensions: [
-      ...veloraBaseExtensions().filter(
-        (e) => !["mermaid", "svgBlock", "htmlBlock", "mindmap", "codeBlockLowlight", "image"].includes(e.name),
-      ),
-      MermaidWeb,
-      SvgWeb,
-      CodeBlockWeb,
-      ImageWeb,
-      Html,
-      Mindmap,
+      ...contentExtensions(),
       CommentHighlights,
       CollabLock.configure({
         meUserId: meId,
@@ -557,8 +674,11 @@ export function DocPage({
       .then((d) => {
         setDoc(d);
         setTitleDraft(d.title);
+        onContext?.({ docId: d.id, kbId: d.kbId });
         // 目录链:根→叶顺序,标题路径与侧栏定位共用(见 focusFolderChain)
-        if (d.folderId == null) {
+        if (d.kbId != null) {
+          setFolderChain(d.kbPath ?? []);
+        } else if (d.folderId == null) {
           setFolderChain([]);
         } else {
           void api.listFolders().then((r) => {
@@ -592,7 +712,7 @@ export function DocPage({
     return () => {
       docLoadedRef.current = false;
     };
-  }, [docId, navigate, editor]);
+  }, [docId, navigate, editor, onContext]);
 
   // TOC 显隐唯一来源在此(⌘⌥\ 快捷键在 Toc 内触发回调;☰ 按钮直改)
   const setTocHiddenState = (next: boolean): void => {
@@ -600,7 +720,91 @@ export function DocPage({
     localStorage.setItem("velora-toc-hidden", next ? "1" : "0");
   };
 
-  // 评论列表(有评论时自动展开右侧评论栏)
+  /* 面板的两种形态(并排 / 抽屉)由 CSS 按主区宽度决定,见 web.css 的 @container main。
+   * 状态分两层,CSS 各取所需:
+   *   · 偏好(持久化):tocHidden / commentsOpen —— 并排形态下面板开不开
+   *   · 抽屉(临时):drawer —— 抽屉形态下当前滑出的是哪个,一次只有一个,默认没有
+   * 抽屉不跟随偏好自动弹出:它是浮层、会盖住正文,要用户点了才滑出。
+   * 所以同一个按钮在两种形态下"当前是否打开"看的不是同一个状态:
+   *   并排 → 看偏好;抽屉 → 看 drawer。点按钮前要问一次当前是哪种形态(isSideBySide)。 */
+  const [drawer, setDrawer] = useState<"toc" | "comments" | null>(null);
+  const openToc = (): void => {
+    setTocHiddenState(false);
+    // 只有抽屉形态才需要抽屉标记;并排形态设了它,窗口变窄时会"自动弹出"
+    if (!isSideBySide()) setDrawer("toc");
+  };
+  const openComments = (): void => {
+    setCommentsOpen(true);
+    if (!isSideBySide()) setDrawer("comments");
+  };
+  /** 收起评论:并排形态改偏好,抽屉形态只收抽屉(不动偏好);顺带把输入卡相关状态清掉。
+   *  【只收评论】:曾经这里调 closePanels(),连目录一起收 —— 点两次「评论」按钮目录就没了 */
+  const closeComments = (): void => {
+    if (isSideBySide()) setCommentsOpen(false);
+    // 抽屉标记始终清掉自己的那份:并排形态虽然不看它,但窗口变窄后它会立刻"弹出",
+    // 违反"抽屉不跟随偏好自动打开"
+    setDrawer((d) => (d === "comments" ? null : d));
+    setCommentOpen(false);
+    setSelPop(null);
+    setSelQuote(null);
+    setCommentBody("");
+    setCommentErr(null);
+    setReplyTo(null);
+  };
+  /** 收起目录:并排形态改偏好,抽屉形态只收抽屉 */
+  const closeTocOnly = (): void => {
+    if (isSideBySide()) setTocHiddenState(true);
+    setDrawer((d) => (d === "toc" ? null : d));
+  };
+  /** 关掉抽屉、保留偏好(点遮罩 / Esc):回到"没弹出任何抽屉"的状态 */
+  const closeDrawer = (): void => setDrawer(null);
+  const isTocOpen = (): boolean => (isSideBySide() ? !tocHidden : drawer === "toc");
+  const isCommentsOpen = (): boolean => (isSideBySide() ? commentsOpen : drawer === "comments");
+  /* 渲染时要不要给按钮高亮,同样取决于形态。渲染阶段不能读布局(上面两个函数是点击时才调的),
+   * 所以用 ResizeObserver 跟踪主区宽度,把"够不够并排"存成 state。
+   * 只在跨过阈值时更新一次,平时 resize 不触发重渲染。
+   * 初始值 null = 还不知道:此时按偏好算(首帧之后 observer 会立刻给出真实值) */
+  const [sideBySide, setSideBySide] = useState<boolean | null>(null);
+  useEffect(() => {
+    const main = document.querySelector(".w-main");
+    if (!main || typeof ResizeObserver === "undefined") return;
+    const update = (): void => setSideBySide(isSideBySideMain(main.clientWidth));
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(main);
+    return () => ro.disconnect();
+  }, [doc]);
+  const tocBtnOn = (sideBySide ?? true) ? !tocHidden : drawer === "toc";
+  const commentsBtnOn = (sideBySide ?? true) ? commentsOpen : drawer === "comments";
+  const toggleToc = (): void => {
+    if (isTocOpen()) closeTocOnly();
+    else openToc();
+  };
+  const toggleComments = (): void => {
+    if (isCommentsOpen()) closeComments();
+    else openComments();
+  };
+
+  // Esc 关闭抽屉。输入框里按 Esc 是"收起输入卡"(输入框自己的 onKeyDown 处理),
+  // 这里不抢 —— 否则在评论框里按 Esc 想关输入卡,会把抽屉一起关掉
+  useEffect(() => {
+    if (drawer === null) return;
+    const onKey = (e: KeyboardEvent): void => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      const a = document.activeElement;
+      const typing =
+        a instanceof HTMLInputElement || a instanceof HTMLTextAreaElement || (a instanceof HTMLElement && a.isContentEditable);
+      if (typing) return;
+      e.preventDefault();
+      closeDrawer();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [drawer]);
+
+  // 评论列表(有评论时默认展开右侧评论栏 —— 已确认的决定)。
+  // 这里只设【偏好】:并排形态下面板随偏好显示;抽屉形态下不自动弹出 ——
+  // 抽屉是浮层、会盖住正文,要由用户点操作条上的评论按钮才滑出
   useEffect(() => {
     api.listComments(docId)
       .then((r) => {
@@ -780,7 +984,7 @@ export function DocPage({
       },
       onCommentAdded: (comment) => {
         setComments((prev) => [...prev, comment as Comment]);
-        setCommentsOpen(true);
+        openComments();
       },
       onCommentResolved: (id, resolved) => {
         setComments((prev) => prev.map((c) => (c.id === id ? { ...c, resolved } : c)));
@@ -901,7 +1105,7 @@ export function DocPage({
       )
       .then(({ newId, list }) => {
         setComments(list);
-        setCommentsOpen(true);
+        openComments();
         setCommentBody("");
         setCommentOpen(false);
         setSelQuote(null);
@@ -976,7 +1180,7 @@ export function DocPage({
   const startComment = (quote: string, at?: { x: number; y: number }): void => {
     if (meId === 0) {
       // 匿名链接读者:可看可选中,评论文案引导登录
-      setCommentsOpen(true);
+      openComments();
       setCommentErr("登录后即可评论与申请编辑权限");
       return;
     }
@@ -984,7 +1188,7 @@ export function DocPage({
     setSelPop(at ?? { x: window.innerWidth / 2, y: window.innerHeight / 3 });
     setCommentErr(null);
     setCommentOpen(true);
-    setCommentsOpen(true);
+    openComments();
   };
 
   /** 输入卡开着时点击卡外任意位置 → 收起(草稿保留,Esc 同效) */
@@ -1038,7 +1242,7 @@ export function DocPage({
         await api.addComment(docId, body, { kind: "mind-node", uid: mmDraft.uid, quote: mmDraft.quote });
         const r2 = await api.listComments(docId);
         setComments(r2.comments);
-        setCommentsOpen(true);
+        openComments();
         setCommentBody("");
         setCommentOpen(false);
         setMmDraft(null);
@@ -1062,27 +1266,14 @@ export function DocPage({
   const jumpToQuote = (quote: string): void => {
     const ed = editorRef.current;
     const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
-    if (!ed || !main) return;
-    const norm = (t: string): string => t.replace(/\s+/g, "");
-    const target = norm(quote);
-    if (!target) return;
-    let found = -1;
-    ed.state.doc.forEach((node, offset: number) => {
-      if (found >= 0 || !node.isTextblock) return;
-      if (norm(node.textContent).includes(target)) found = offset;
-    });
-    if (found < 0) return;
-    try {
-      // DOM Range 布局坐标(视口外文字 coordsAtPos 返回视口顶近似,深文档跳转会跳错)
-      const a = ed.view.domAtPos(found + 1);
-      const rect = document.createRange();
-      rect.setStart(a.node, a.offset);
-      const box = rect.getBoundingClientRect();
-      main.scrollTo({
-        top: main.scrollTop + box.top - main.getBoundingClientRect().top - 16,
-        behavior: "smooth",
-      });
-    } catch { /* 位置失效 */ }
+    if (!ed || !main || !quote.trim()) return;
+    // 与正文高亮同一套定位:块内快路径 / 跨块 / 空白不敏感都由 findQuoteRange 处理。
+    // 这里原先自己按顶层块做精确匹配 —— 跨块引文直接 miss,点击毫无反应
+    const r = findQuoteRange(buildDocTextIndex(ed.state.doc), quote);
+    if (!r) return;
+    if (!scrollDocToPos(ed, main, r.from)) return;
+    // 抽屉形态:评论栏和遮罩盖住正文,滚了也看不见 —— 顺手收起抽屉(只收抽屉,不动偏好)
+    if (drawer === "comments") setDrawer(null);
   };
 
   /** 锚点失效:按原引文前缀做模糊重定位(取前 20 字,空格不敏感) */
@@ -1116,13 +1307,8 @@ export function DocPage({
     if (blockPos == null) return;
     const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
     if (!main) return;
-    try {
-      const a = ed.view.domAtPos(blockPos + 1);
-      const rect = document.createRange();
-      rect.setStart(a.node, a.offset);
-      const box = rect.getBoundingClientRect();
-      main.scrollTo({ top: main.scrollTop + box.top - main.getBoundingClientRect().top - 16, behavior: "smooth" });
-    } catch { /* 位置失效 */ }
+    // 与引文跳转同一套滚动:折叠 Range 在离屏元素边界上量出 (0,0),不能用
+    scrollDocToPos(ed, main, blockPos);
   }, []);
 
   /** 收藏/取消收藏(乐观更新,失败回滚) */
@@ -1216,7 +1402,6 @@ export function DocPage({
     sendComment(body, undefined, parentId);
   };
 
-  const hasComments = comments.length > 0;
   const canEdit = doc.canEdit;
   const statusTone = saveState.includes("冲突") || saveState.includes("待处理")
     ? "warn"
@@ -1228,7 +1413,14 @@ export function DocPage({
     : 0;
 
   return (
-    <div className={`w-doc-root ${mindPage ? "is-mindpage" : ""} ${readingMode.state.focusMode ? "focus-mode" : readingMode.state.enabled ? "reading-mode" : ""}`}>
+    <div
+      className={`w-doc-root ${mindPage ? "is-mindpage" : ""} ${readingMode.state.focusMode ? "focus-mode" : readingMode.state.enabled ? "reading-mode" : ""} ${!mindPage && !tocHidden ? "toc-shown" : ""} ${commentsOpen ? "comments-shown" : ""} ${drawer === "toc" ? "drawer-toc" : ""} ${drawer === "comments" ? "drawer-comments" : ""}`}
+      onClick={(e) => {
+        // 抽屉遮罩是根元素的 ::before 伪元素,点它时事件目标是根元素自己;
+        // 点到里面任何内容时目标是子元素 —— 以此区分
+        if (drawer !== null && e.target === e.currentTarget) closeDrawer();
+      }}
+    >
       {readingMode.state.focusMode ? (
         <div className="focus-mode-hint">
           <button className="w-btn sm" onClick={readingMode.exit}>退出专注模式 (Esc)</button>
@@ -1255,7 +1447,11 @@ export function DocPage({
                       title={`定位到「${f.name}」`}
                       onClick={(e) => {
                         e.preventDefault();
-                        window.dispatchEvent(new CustomEvent("velora:focus-folder", { detail: { folderId: f.id, docId } }));
+                        if (doc.kbId != null) {
+                          window.dispatchEvent(new CustomEvent("velora:kb-focus-folder", { detail: { kbId: doc.kbId, folderId: f.id } }));
+                        } else {
+                          window.dispatchEvent(new CustomEvent("velora:focus-folder", { detail: { folderId: f.id, docId } }));
+                        }
                       }}
                     >
                       {f.name}
@@ -1300,38 +1496,134 @@ export function DocPage({
           </div>
           <div className="w-docsub">
             <span className={statusTone === "warn" ? "warn" : "green"}>● {saveState || "已同步"}</span>
+            {doc.kbId != null ? (
+              <>
+                <span className="w-kb-docpath" style={{ cursor: "default" }}>
+                  {doc.kbName}
+                  {doc.kbPath.length > 0 ? ` / ${doc.kbPath.map((f) => f.name).join(" / ")}` : ""}
+                </span>
+                <span className="w-kb-lock" title="文档权限继承自知识库">🔒 权限继承</span>
+              </>
+            ) : null}
             {` · ${doc.ownerName} · ${ROLE_LABEL[doc.role] ?? doc.role} · 更新于 ${new Date(doc.updatedAt).toLocaleString()}`}
             {` · ${estimateReadTime(editor?.state.doc.textBetween(0, editor.state.doc.content.size, " ") ?? "")}`}
           </div>
         </div>
         <div className="spacer" />
         <div className="acts">
-          {tocHidden && !mindPage ? (
+          {/* 目录、评论:并排形态(主区 ≥1600)下是开关,抽屉形态下是入口。显示形态由 CSS 按主区宽度决定 */}
+          {mindPage ? null : (
             <button
-              className="w-pill"
-              title="展开文档目录(⌘⌥\)"
-              onClick={() => setTocHiddenState(false)}
+              type="button"
+              className={`w-pill w-panel-btn w-toc-btn ${tocBtnOn ? "is-on" : ""}`}
+              title="目录(⌘⌥\)"
+              aria-label="目录"
+              aria-pressed={tocBtnOn}
+              onClick={toggleToc}
             >
-              ☰ 目录
+              <TocIcon /><span className="lbl">目录</span>
             </button>
-          ) : null}
-          <OnlineMembers users={presence} meId={meId} />
-          <button className="w-pill" title="版本历史与回滚" onClick={() => setRevOpen(true)}>⟲ 历史版本</button>
-          <button className="w-pill" title="导出 Markdown 与附件" onClick={openExport}>⬇ 导出</button>
+          )}
+          {/* 评论按钮【不能】按"有没有评论"隐藏:没有评论的文档正是最需要入口的
+              (选中文字后的输入卡挂在评论面板里,面板不渲染就无处显示输入卡) */}
           <button
-            className="w-btn sm primary-soft"
-            title="分享链接 / 邀请协作"
-            onClick={() => setShareOpen(true)}
+            type="button"
+            className={`w-pill w-panel-btn w-comments-btn ${commentsBtnOn ? "is-on" : ""}`}
+            title="评论"
+            aria-label={`评论(${comments.length})`}
+            aria-pressed={commentsBtnOn}
+            onClick={toggleComments}
           >
-            ↗ 分享
+            <CommentIcon /><span className="lbl">评论</span>
+            {comments.length > 0 ? <span className="w-pill-badge">{comments.length}</span> : null}
           </button>
+          <OnlineMembers users={presence} meId={meId} />
+          <span className="w-docbar-divider" />
+          <div className="w-seg" title="正文宽度:舒适(固定 880) / 标准(随屏幕) / 全宽">
+            {CONTENT_PRESETS.map((p) => (
+              <button key={p.id} type="button" title={`${p.label}:${p.title}`}
+                aria-label={`正文宽度:${p.label}`} aria-pressed={contentPreset === p.id} className={contentPreset === p.id ? "active" : ""} onClick={() => setPreset(p.id)}>
+                <WidthIcon level={p.id} className="w-seg-ico" /><span className="lbl">{p.label}</span>
+              </button>
+            ))}
+          </div>
+          <span className="w-docbar-divider" />
+          <button className="w-pill" title="版本历史与回滚" aria-label="历史版本" onClick={() => setRevOpen(true)}><HistoryIcon /><span className="lbl">历史版本</span></button>
+          <button className="w-pill" title="导出 Markdown 与附件" aria-label="导出" onClick={openExport}><DownloadIcon /><span className="lbl">导出</span></button>
+          {doc.kbId != null ? (
+            <>
+              <button
+                className="w-pill"
+                title="复制文档链接(仅知识库成员可打开)"
+                aria-label="复制链接"
+                onClick={() => {
+                  const url = `${location.origin}/#/doc/${docId}`;
+                  void navigator.clipboard.writeText(url)
+                    .then(() => toast("success", "链接已复制"))
+                    .catch(() => toast("error", "复制失败,请手动复制地址栏链接"));
+                }}
+              >
+                <LinkIcon /><span className="lbl">复制链接</span>
+              </button>
+              {doc.role === "owner" || doc.role === "manager" ? (
+                <div className="w-kb-doc-menu">
+                  <button className="w-pill" title="更多" onClick={() => setDocMenuOpen((v) => !v)}>⋯</button>
+                  {docMenuOpen ? (
+                    <div className="w-kb-doc-pop">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDocMenuOpen(false);
+                          if (!window.confirm(`把「${doc.title}」移出知识库?移动后回到「我的文档」,只有移动者可见。`)) return;
+                          api.moveDocOutOfKb(docId)
+                            .then(() => {
+                              toast("success", "已移出知识库", { detail: "文档回到「我的文档」根目录" });
+                              window.dispatchEvent(new Event("velora:docs-changed"));
+                              navigate("/docs");
+                            })
+                            .catch((e) => toast("error", "移出失败", { detail: e instanceof Error ? e.message : String(e) }));
+                        }}
+                      >
+                        ↩ 移出知识库
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <button
+              className="w-btn sm primary-soft"
+              title="分享链接 / 邀请协作"
+              aria-label="分享"
+              onClick={() => setShareOpen(true)}
+            >
+              <ShareIcon /><span className="lbl">分享</span>
+            </button>
+          )}
         </div>
       </div>
 
       <div className="w-doc-scroll">
       <div className="w-main-inner">
       <div className="w-content-wrap">
-        {mindPage ? null : <DocToc editor={editor} hidden={tocHidden} onToggleHidden={setTocHiddenState} />}
+        {/* 定位层:和正文容器等高、不占布局,目录在里面 sticky 跟随滚动。
+            抽屉形态(主区 <1600)下它是 display: contents,目录直接以 .w-doc-root 为基准 */}
+        {mindPage ? null : (
+          <div className="w-side-slot w-side-slot-toc">
+            <DocToc
+              editor={editor}
+              hidden={tocHidden}
+              // 回调语义是"把 hidden 设成 next"(快捷键 ⌘⌥\ 传 !hidden,面板按钮传 true)。
+              // 曾经在这里无视参数、一律设成 true —— 结果抽屉形态下快捷键又只能收不能展
+              // (和线上原来的 bug 同一种结果)。必须按 next 设
+              onToggleHidden={(next) => {
+                setTocHiddenState(next);
+                if (next) setDrawer(null);
+              }}
+            />
+          </div>
+        )}
         <div className="w-doc-main">
 
         {conflict ? (
@@ -1372,7 +1664,12 @@ export function DocPage({
 
         {noPerm && !canEdit ? (
           <div className="w-noperm-bar">
-            {meId === 0 ? (
+            {doc.kbId != null ? (
+              <>
+                <span>🔒 你在知识库「{doc.kbName}」中的角色为{ROLE_LABEL[doc.role] ?? doc.role},编辑需要管理员升级角色</span>
+                <button className="w-noperm-close" title="关闭" onClick={() => setNoPerm(false)}>✕</button>
+              </>
+            ) : meId === 0 ? (
               <>
                 <span>🔗 你在通过分享链接阅读,登录后可评论与申请编辑权限</span>
                 <button className="w-btn sm primary" onClick={() => navigate("/docs")}>去登录</button>
@@ -1400,7 +1697,7 @@ export function DocPage({
             const hit = (e.target as HTMLElement).closest("[data-comment-id]");
             const id = Number(hit?.getAttribute("data-comment-id"));
             if (hit && Number.isInteger(id)) {
-              setCommentsOpen(true);
+              openComments();
               focusCommentCard(id);
             }
           }}
@@ -1437,7 +1734,7 @@ export function DocPage({
                 setMmDraft({ uid: n.uid, quote: n.text });
                 setSelQuote(null);
                 setCommentOpen(true);
-                setCommentsOpen(true);
+                openComments();
                 setCommentBody("");
                 setCommentErr(null);
               }}
@@ -1456,7 +1753,7 @@ export function DocPage({
           </div>
         ) : null}
 
-        {shareOpen ? (
+        {shareOpen && doc.kbId == null ? (
           <div className="w-rev-overlay" onClick={(e) => e.target === e.currentTarget && setShareOpen(false)}>
             <div className="w-share-pop">
               <div className="w-rev-head">
@@ -1479,9 +1776,11 @@ export function DocPage({
         ) : null}
         </div>
 
-        {commentsOpen || hasComments ? (
-          commentsOpen ? (
-          <aside className="w-comments-side" aria-label="评论">
+        {/* 定位层:和正文容器等高、不占布局(同目录)。面板显示与否由根元素上的 comments-shown / drawer-comments 类控制,
+            不用条件渲染 —— 卸载再挂载会丢掉面板的滚动位置,而且 CSS 需要它一直在才能做滑入过渡。
+            【也不要按"有没有评论"条件渲染】:输入卡挂在这里面,零评论的文档会因此完全没法发第一条评论 */}
+        <div className="w-side-slot w-side-slot-comments">
+          <aside className="w-comments-side" aria-label="评论" aria-hidden={!(commentsOpen || drawer === "comments")}>
             <div className="w-comments-head">
               <h3>评论({comments.length})</h3>
               <button
@@ -1490,6 +1789,7 @@ export function DocPage({
                 title="收起评论栏"
                 onClick={() => {
                   setCommentsOpen(false);
+                  setDrawer(null);
                   setCommentOpen(false);
                   setSelPop(null);
                   setSelQuote(null);
@@ -1608,19 +1908,7 @@ export function DocPage({
               ) : null}
             </div>
           </aside>
-        ) : (
-          /* 收起态:FAB 固定在右下角,避免遮挡正文 */
-          hasComments ? (
-            <button
-              type="button"
-              className="w-comments-fab"
-              title="展开评论栏"
-              onClick={() => setCommentsOpen(true)}
-            >
-              💬 {comments.length}
-            </button>
-          ) : null
-        )) : null}
+          </div>
       </div>
       </div>
       </div>
@@ -1670,11 +1958,8 @@ export function DocPage({
         <span className="w-chars">字数:{charCount}</span>
         <span>版本 v{versionRef.current}</span>
         <div className="spacer" />
-        <div className="w-width-ctl" title="正文宽度">
-          {([[720, "窄"], [880, "中"], [1100, "宽"], [1400, "全宽"]] as const).map(([w, label]) => (
-            <button key={w} className={contentW === w ? "active" : ""} onClick={() => setW(w)}>{label}</button>
-          ))}
-        </div>
+        {/* 宽度档位的控件在文档操作条上;这里只显示当前档位 */}
+        {!mindPage ? <span className="w-status-preset">正文宽度:{CONTENT_PRESETS.find((p) => p.id === contentPreset)?.label}</span> : null}
       </div>
     </div>
   );

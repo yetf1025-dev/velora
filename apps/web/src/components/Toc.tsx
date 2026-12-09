@@ -10,9 +10,10 @@ import type { Editor } from "@tiptap/core";
 type Item = { level: number; text: string; pos: number };
 
 const TOC_W_KEY = "velora-toc-w";
-const MIN_W = 140;
-const MAX_W = 320;
-const DEFAULT_W = 176;
+const MIN_W = 160;
+const MAX_W = 360;
+/** 默认 220px:127 项的目录里三级标题(3.5.1 数据组织…)原来在 176px 下全部被截断 */
+const DEFAULT_W = 220;
 const STEP = 24;
 
 const readW = (): number => {
@@ -34,6 +35,13 @@ export function DocToc({
   const [width, setWidth] = useState(readW);
   const widthRef = useRef(width);
   widthRef.current = width;
+  // keydown 监听只注册一次,回调必须读到最新的 hidden / onToggleHidden。
+  // 曾经直接闭包捕获 props:依赖数组是空的,hidden 永远停在首次渲染的 false,
+  // 于是 ⌘⌥\ 每次都传 true —— 只能收起,再也展不开(而隐藏状态还跨文档记住)
+  const hiddenRef = useRef(hidden);
+  hiddenRef.current = hidden;
+  const onToggleHiddenRef = useRef(onToggleHidden);
+  onToggleHiddenRef.current = onToggleHidden;
 
   // 按键调整:⌘⌥←/→(Ctrl+Alt+←/→)收窄/加宽,⌘⌥\ 显隐。
   // preventDefault 拦下浏览器「后退/前进」手势
@@ -52,7 +60,7 @@ export function DocToc({
         apply(widthRef.current + (key === "arrowleft" ? -STEP : STEP));
       } else if (key === "\\") {
         e.preventDefault();
-        onToggleHidden(!hidden);
+        onToggleHiddenRef.current(!hiddenRef.current);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -76,6 +84,12 @@ export function DocToc({
     document.addEventListener("mousemove", onMove);
     document.addEventListener("mouseup", onUp);
   };
+
+  // 把目录宽度同步到 .w-doc-root 的 --toc-user-w 上:并排形态下全宽档要按它算给面板让多少位。
+  // 自定义属性只能从祖先继承给后代,根元素读不到写在 .w-toc 自己身上的值
+  useEffect(() => {
+    document.querySelector<HTMLElement>(".w-doc-root")?.style.setProperty("--toc-user-w", `${width}px`);
+  }, [width]);
 
   // 标题提取:载入即算;编辑后 500ms 防抖重算
   useEffect(() => {
@@ -130,7 +144,10 @@ export function DocToc({
     };
   }, [editor, items]);
 
-  if (items.length === 0 || hidden) return null;
+  // 文档没有标题:目录没有内容,不渲染。
+  // hidden(用户收起):照常渲染,只标 aria-hidden —— 显示与否交给 CSS:
+  // 并排形态下不占位、不显示;抽屉形态下要靠它在 DOM 里才能做滑入过渡
+  if (items.length === 0) return null;
 
   const jump = (pos: number): void => {
     const main = document.querySelector(".w-doc-scroll") as HTMLElement | null;
@@ -148,7 +165,9 @@ export function DocToc({
     <nav
       className="w-toc"
       aria-label="文档目录"
-      style={{ width }}
+      aria-hidden={hidden}
+      // 用户拖拽/按键调的宽度写成变量,由 CSS 决定用不用:并排时用它,抽屉时用固定宽度
+      style={{ "--toc-user-w": `${width}px` } as React.CSSProperties}
       title="拖拽右缘调整宽度;⌘⌥←/→ 收窄加宽,⌘⌥\ 隐藏"
     >
       <div className="w-toc-scroll">
@@ -160,7 +179,9 @@ export function DocToc({
             title="收起目录(⌘⌥\ 再按展开)"
             onClick={() => onToggleHidden(true)}
           >
-            ⟨
+            {/* 并排:收起 ⟨;抽屉:关闭 ✕(哪个显示由 CSS 按形态决定) */}
+            <span className="as-inline">⟨</span>
+            <span className="as-drawer">✕</span>
           </button>
         </div>
         {items.map((it) => (

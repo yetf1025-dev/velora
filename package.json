@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "create-node": "tsx scripts/create-node.ts",
+    "agent-dialog": "server/node_modules/.bin/tsx scripts/agent-dialog/driver.ts",
     "dev": "vite",
     "build": "tsc && vite build",
     "test": "vitest run",

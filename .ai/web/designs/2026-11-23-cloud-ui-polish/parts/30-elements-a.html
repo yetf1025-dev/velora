@@ -1,0 +1,126 @@
+
+<!-- ============ ⑥ 元素操作 · 上半:表格 / 代码块 / 图片 / Mermaid / SVG ============ -->
+<div class="canvas-fit" data-fit="elements">
+<section class="screen" id="s-elements" data-name="elements">
+{{TOPBAR}}
+<div class="app">
+{{SIDEBAR}}
+<main class="main">
+<div class="doc-root" data-w="standard">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">设计文档排版规范 · 元素操作一览</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>yetengfei</span><span class="sep">·</span><span>可编辑</span><span class="sep">·</span><span>鼠标移到任一元素上查看操作</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence"><span class="avatar av-a">Y</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度"><button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button></div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+  <div class="toc-mask"></div>
+  <div class="doc-scroll"><div class="doc-wrap">
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed">
+
+          <h3>1. 表格</h3>
+          <p>选中单元格后,行头 / 列头出现手柄;表格右上角是整表操作。</p>
+
+          <div class="el is-hover" data-el="table">
+            <div class="elbar">
+              <button class="eb on" title="表头行(开)"><svg class="icon"><use href="#i-header-row"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="上方插入行"><svg class="icon"><use href="#i-row-above"/></svg></button>
+              <button class="eb" title="下方插入行"><svg class="icon"><use href="#i-row-below"/></svg></button>
+              <button class="eb" title="左侧插入列"><svg class="icon"><use href="#i-col-left"/></svg></button>
+              <button class="eb" title="右侧插入列"><svg class="icon"><use href="#i-col-right"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="适应宽度"><svg class="icon"><use href="#i-fit-width"/></svg></button>
+              <button class="eb" title="复制为 Markdown"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="导出 CSV"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="tblwrap">
+              <table class="sel-tbl">
+                <thead><tr><th class="rh"></th><th class="th-sel">模块</th><th>负责人</th><th>状态</th><th>备注</th></tr></thead>
+                <tbody>
+                  <tr><td class="rh"></td><td>路由与表查询</td><td>周磊</td><td>已完成</td><td>含 chunkmap 一次转换</td></tr>
+                  <tr class="sel-row"><td class="rh on"></td><td class="cell-sel">热度记账</td><td>邓杰</td><td>进行中</td><td>公式见 §4.1.16</td></tr>
+                  <tr><td class="rh"></td><td>后端回写</td><td>韩秋</td><td>待开始</td><td>先应答后落盘</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <!-- 行手柄菜单:贴着选中行的行头右侧、向下展开(盖在表格之上,不伸进侧栏) -->
+            <div class="cellmenu row" data-anchor="row">
+              <button><svg class="icon"><use href="#i-row-above"/></svg>上方插入行</button>
+              <button><svg class="icon"><use href="#i-row-below"/></svg>下方插入行</button>
+              <button><svg class="icon"><use href="#i-align-center"/></svg>行内容居中</button>
+              <div class="sep"></div>
+              <button class="danger"><svg class="icon"><use href="#i-trash"/></svg>删除行</button>
+            </div>
+            <!-- 列手柄菜单:从选中列的列头上方向上展开,箭头指向列头 -->
+            <div class="cellmenu col" data-anchor="col">
+              <button><svg class="icon"><use href="#i-col-left"/></svg>左侧插入列</button>
+              <button><svg class="icon"><use href="#i-col-right"/></svg>右侧插入列</button>
+              <button><svg class="icon"><use href="#i-sort"/></svg>按此列排序</button>
+              <button><svg class="icon"><use href="#i-align-left"/></svg>列左对齐</button>
+              <div class="sep"></div>
+              <button class="danger"><svg class="icon"><use href="#i-trash"/></svg>删除列</button>
+            </div>
+          </div>
+
+          <h3>2. 代码块</h3>
+          <div class="el" data-el="code">
+            <div class="elbar">
+              <button class="eb on" title="显示行号(开)"><svg class="icon"><use href="#i-list-ol"/></svg></button>
+              <button class="eb" title="自动换行"><svg class="icon"><use href="#i-wrap-text"/></svg></button>
+              <button class="eb" title="全屏编辑"><svg class="icon"><use href="#i-fullscreen"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="复制代码"><svg class="icon"><use href="#i-copy"/></svg><span class="ebl">复制</span></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <div class="codeblk">
+              <div class="code-hd"><span class="lang">C++<svg class="i16"><use href="#i-chev"/></svg></span></div>
+              <pre class="code-pre"><span class="ln">1</span><span class="k">struct</span> DataIndexValue {
+<span class="ln">2</span>  uint64_t off_bcache;      <span class="c">// 缓存对象内偏移</span>
+<span class="ln">3</span>  uint8_t  stat;            <span class="c">// DIRTY / FLUSHING / CLEAN</span>
+<span class="ln">4</span>};</pre>
+            </div>
+          </div>
+
+          <h3>3. 图片</h3>
+          <div class="el el-img" data-el="image">
+            <div class="elbar">
+              <button class="eb" title="左对齐"><svg class="icon"><use href="#i-align-left"/></svg></button>
+              <button class="eb on" title="居中"><svg class="icon"><use href="#i-align-center"/></svg></button>
+              <button class="eb" title="右对齐"><svg class="icon"><use href="#i-align-right"/></svg></button>
+              <button class="eb" title="撑满宽度"><svg class="icon"><use href="#i-align-wide"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="添加说明文字"><svg class="icon"><use href="#i-caption"/></svg></button>
+              <button class="eb" title="替换图片"><svg class="icon"><use href="#i-replace"/></svg></button>
+              <button class="eb" title="放大查看"><svg class="icon"><use href="#i-expand"/></svg></button>
+              <span class="esep"></span>
+              <button class="eb" title="下载"><svg class="icon"><use href="#i-download"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <figure class="imgfig">
+              <div class="imgbox"><svg viewBox="0 0 480 220" role="img" aria-label="示意图">
+                <rect width="480" height="220" fill="#f3f6fb"/>
+                <rect x="34" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <rect x="182" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <rect x="330" y="44" width="118" height="58" rx="6" fill="#e3ecff" stroke="#9db4f0"/>
+                <path d="M152 73h30M300 73h30" stroke="#7f97d8" stroke-width="1.6" marker-end="url(#arw)"/>
+                <rect x="34" y="138" width="414" height="40" rx="6" fill="#fff" stroke="#c7d2e3"/>
+                <text x="241" y="163" text-anchor="middle" font-size="13" fill="#53627b" font-family="-apple-system,PingFang SC,sans-serif">数据区 128M = WAL ≤ 2M + 数据区 126M</text>
+              </svg><span class="img-handle" title="拖拽调整大小"></span></div>
+              <figcaption>图 10 · 缓存对象物理布局</figcaption>
+            </figure>
+          </div>
+
+<!--SPLIT-->

@@ -1,0 +1,75 @@
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="fdBack" x1="0" y1="0" x2="0" y2="16" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#6fb2f7" /><stop offset="1" stop-color="#4a90e8" />
+    </linearGradient>
+    <linearGradient id="fdFront" x1="0" y1="6" x2="0" y2="14" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#8ec4fb" /><stop offset="1" stop-color="#5ea3ef" />
+    </linearGradient>
+  </defs>
+
+  <symbol id="i-folder" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.5 6h13v6.5c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V6Z" fill="url(#fdFront)"/>
+  </symbol>
+  <symbol id="i-folder-open" viewBox="0 0 16 16">
+    <path d="M1.5 3.5c0-.83.67-1.5 1.5-1.5h3.1c.4 0 .78.16 1.06.44l.9.9c.28.28.66.44 1.06.44H13c.83 0 1.5.67 1.5 1.5v7.72c0 .83-.67 1.5-1.5 1.5H3c-.83 0-1.5-.67-1.5-1.5V3.5Z" fill="url(#fdBack)"/>
+    <path d="M1.9 6.2c.1-.6.62-1.05 1.23-1.05h9.74c.79 0 1.38.72 1.22 1.49l-.94 4.5c-.14.66-.72 1.13-1.39 1.13H3.3c-.86 0-1.53-.74-1.44-1.59l.04-4.48Z" fill="url(#fdFront)"/>
+    <path d="M3.2 5.9h9.9c.3 0 .5.28.42.57l-.2.63H2.9l.16-.8c.03-.24.1-.4.14-.4Z" fill="#bcd7ff" opacity=".9"/>
+  </symbol>
+  <symbol id="i-file" viewBox="0 0 16 16">
+    <path d="M3.5 1.75h5.34c.26 0 .5.1.68.29l2.44 2.44c.18.18.29.43.29.68v9.09c0 .53-.43.96-.96.96H3.5c-.53 0-.96-.43-.96-.96V2.71c0-.53.43-.96.96-.96Z" fill="#fdfdfe" stroke="#c7d2e3" stroke-width=".9"/>
+    <path d="M9 1.9v2.4c0 .39.31.7.7.7h2.4L9 1.9Z" fill="#dde7f3" stroke="#c7d2e3" stroke-width=".7" stroke-linejoin="round"/>
+    <rect x="4.6" y="7.1" width="6.8" height="1.05" rx=".5" fill="#9db4d4"/>
+    <rect x="4.6" y="9.3" width="6.8" height="1.05" rx=".5" fill="#b9cae2"/>
+    <rect x="4.6" y="11.5" width="4.4" height="1.05" rx=".5" fill="#cdd9ea"/>
+  </symbol>
+  <symbol id="i-chev" viewBox="0 0 10 10">
+    <path d="M3 1.5 7 5 3 8.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-star" viewBox="0 0 16 16">
+    <path d="M8 1.6l1.9 3.85 4.25.62-3.07 3 .72 4.23L8 11.3l-3.8 2 .72-4.23-3.07-3 4.25-.62L8 1.6Z" fill="none" stroke="#98a5b8" stroke-width="1.1" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-stack" viewBox="0 0 16 16">
+    <rect x="2" y="4.2" width="9" height="9" rx="1.6" fill="none" stroke="currentColor" stroke-width="1.3"/>
+    <path d="M5 4V3.4C5 2.63 5.63 2 6.4 2h6.2c.77 0 1.4.63 1.4 1.4v6.2c0 .77-.63 1.4-1.4 1.4H12" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6.1" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 4.8V8l2.3 1.6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-people" viewBox="0 0 16 16">
+    <circle cx="5.6" cy="5.4" r="2.4" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M1.8 13.2c.5-2.3 2-3.5 3.8-3.5s3.3 1.2 3.8 3.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M10.2 3.4a2.4 2.4 0 1 1 .9 4.6M11.6 9.9c1.4.4 2.4 1.5 2.8 3.3" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+  </symbol>
+  <symbol id="i-book" viewBox="0 0 16 16">
+    <path d="M2.4 13.6a1.9 1.9 0 0 1 1.9-1.9h9.3" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+    <path d="M4.3 2.2h9.3v13H4.3a1.9 1.9 0 0 1-1.9-1.9V4.1c0-1.05.85-1.9 1.9-1.9Z" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16">
+    <path d="M8 3.2v9.6M3.2 8h9.6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-search" viewBox="0 0 16 16">
+    <circle cx="7" cy="7" r="4.6" stroke="currentColor" stroke-width="1.4" fill="none"/>
+    <path d="m10.6 10.6 3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-more" viewBox="0 0 16 16">
+    <circle cx="3.4" cy="8" r="1.2" fill="currentColor"/><circle cx="8" cy="8" r="1.2" fill="currentColor"/><circle cx="12.6" cy="8" r="1.2" fill="currentColor"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 16 16">
+    <rect x="3.2" y="7" width="9.6" height="7" rx="1.8" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M5.4 7V5.1a2.6 2.6 0 0 1 5.2 0V7" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 16 16">
+    <circle cx="8" cy="8" r="6" stroke="currentColor" stroke-width="1.3" fill="none"/>
+    <path d="M8 7.2v3.6M8 5.1v.1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+  </symbol>
+  <symbol id="i-upload" viewBox="0 0 16 16">
+    <path d="M13.4 10.4v2.2c0 .77-.63 1.4-1.4 1.4H4c-.77 0-1.4-.63-1.4-1.4v-2.2" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" fill="none"/>
+    <path d="M8 10.6V2.4M4.6 5.4 8 2l3.4 3.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  </symbol>
+  <symbol id="i-x" viewBox="0 0 16 16">
+    <path d="m4.4 4.4 7.2 7.2M11.6 4.4l-7.2 7.2" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+  </symbol>
+</svg>

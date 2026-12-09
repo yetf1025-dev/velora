@@ -8,13 +8,16 @@
  * - 搜索:顶栏输入关键字 → 只列命中(标题或所属目录名)的文档
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { api, type DocSummary, type Folder } from "../lib/api";
+import { api, type DocSummary, type Folder, type KbSummary } from "../lib/api";
 import { copyText } from "../lib/clipboard";
 import { defaultMindDoc, importXmind, standaloneMindMarkdown } from "@velora/editor-core";
 import { buildDocForm, importSummary, planImports, readDroppedFiles, type DroppedFile } from "../lib/dropImport";
 import { relTime } from "../lib/relTime";
 import { ChevronIcon, ClockIcon, FileIcon, FolderIcon, MindmapIcon, PeopleIcon, StackIcon, StarIcon } from "../components/icons";
 import { readRecent } from "../lib/recent";
+import { MoveToKbDialog } from "../components/kb/MoveToKbDialog";
+import { KbIcon } from "../components/kb/KbBits";
+import { SideMenu } from "../components/SideMenu";
 
 const ROLE_LABEL: Record<string, string> = {
   owner: "所有者", manager: "可管理", editor: "可编辑", reader: "可阅读",
@@ -62,7 +65,7 @@ function InlineNameInput({
         value={value}
         placeholder={placeholder}
         autoFocus
-        ref={(el) => el?.select()}
+        onFocus={(e) => e.currentTarget.select()}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === "Enter" && !e.nativeEvent.isComposing) onCommit();
@@ -79,14 +82,19 @@ export function DocListPanel({
   route,
   query,
   navigate,
+  kbListMode = false,
 }: {
   route: string;
   query: string;
   navigate: (to: string) => void;
+  /** /kb 路由:侧栏只展示知识库列表(不渲染个人目录树) */
+  kbListMode?: boolean;
 }): React.ReactNode {
   const [mine, setMine] = useState<DocSummary[]>([]);
   const [shared, setShared] = useState<DocSummary[]>([]);
   const [folders, setFolders] = useState<Folder[]>([]);
+  const [kbs, setKbs] = useState<KbSummary[]>([]);
+  const [moveDoc, setMoveDoc] = useState<{ id: number; title: string } | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
   const [activeFolder, setActiveFolder] = useState<number | null>(null);
   const [tab, setTab] = useState<Tab>("mine");
@@ -108,6 +116,10 @@ export function DocListPanel({
   const [fileOver, setFileOver] = useState(false);
   const [importing, setImporting] = useState(false);
   const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 「⋯」触发按钮的元素,按 id 存:弹出菜单按它的屏幕坐标定位(见 SideMenu)。
+   *  用 Map 而不是每行一个 useRef —— 行数会变,hook 数量不能跟着变 */
+  const docMoreRefs = useRef(new Map<number, HTMLButtonElement>());
+  const folderMenuRefs = useRef(new Map<number, HTMLButtonElement>());
   const showNote = (text: string, tone: "ok" | "err" = "ok"): void => {
     setNote({ text, tone });
     if (noteTimer.current) clearTimeout(noteTimer.current);
@@ -123,6 +135,16 @@ export function DocListPanel({
   const reload = (): void => {
     setReloadTick((tick) => tick + 1);
   };
+
+  // 知识库侧栏切回个人视图时,由事件指定 tab(最近/收藏/与我共享)
+  useEffect(() => {
+    const onTab = (e: Event): void => {
+      const t = (e as CustomEvent<{ tab: Tab }>).detail?.tab;
+      if (t) setTab(t);
+    };
+    window.addEventListener("velora:docs-tab", onTab);
+    return () => window.removeEventListener("velora:docs-tab", onTab);
+  }, []);
 
   // 文档变更(改名/新建/删除等)全局事件 → 刷新列表
   // 文档列表变化(本地操作 / WS 广播的 MCP 上传、他端操作)→ 立即重拉
@@ -160,10 +182,11 @@ export function DocListPanel({
   useEffect(() => {
     void (async () => {
       try {
-        const [a, b, f] = await Promise.all([api.listDocs(), api.listShared(), api.listFolders()]);
+        const [a, b, f, k] = await Promise.all([api.listDocs(), api.listShared(), api.listFolders(), api.listKbs()]);
         setMine(a.docs);
         setShared(b.docs);
         setFolders(f.folders);
+        setKbs(k.kbs);
         setOffline(false);
       } catch {
         setOffline(true); // 网络失败保持旧列表,底部标红提示
@@ -475,7 +498,7 @@ export function DocListPanel({
               className="w-inline-edit in-row"
               value={editing.value}
               autoFocus
-              ref={(el) => el?.select()}
+              onFocus={(e) => e.currentTarget.select()}
               onChange={(e) => setEditing({ kind: "renameFolder", id: f.id, value: e.target.value })}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.nativeEvent.isComposing) commitEdit();
@@ -502,12 +525,20 @@ export function DocListPanel({
             type="button"
             className={`w-side-folder-menu ${menuFolder === f.id ? "open" : ""}`}
             title="新建子目录 / 重命名 / 删除"
+            ref={(el) => {
+              if (el) folderMenuRefs.current.set(f.id, el);
+              else folderMenuRefs.current.delete(f.id);
+            }}
             onClick={() => setMenuFolder(menuFolder === f.id ? null : f.id)}
           >
             ⋯
           </button>
           {menuFolder === f.id ? (
-            <span className="w-side-folder-pop">
+            <SideMenu
+              getAnchor={() => folderMenuRefs.current.get(f.id) ?? null}
+              side="folder"
+              onClose={() => setMenuFolder(null)}
+            >
               <button type="button" onClick={() => {
                 setMenuFolder(null);
                 setExpanded((st) => new Set(st).add(f.id));
@@ -528,7 +559,7 @@ export function DocListPanel({
                   window.alert(e instanceof Error ? e.message : String(e));
                 }
               }}>删除</button>
-            </span>
+            </SideMenu>
           ) : null}
         </div>
         {isOpen ? (
@@ -604,7 +635,7 @@ export function DocListPanel({
             className="w-inline-edit in-row"
             value={editing.value}
             autoFocus
-            ref={(el) => el?.select()}
+            onFocus={(e) => e.currentTarget.select()}
             onClick={(ev) => ev.preventDefault()}
             onChange={(e) => setEditing({ kind: "renameDoc", id: d.id, value: e.target.value })}
             onKeyDown={(e) => {
@@ -617,8 +648,16 @@ export function DocListPanel({
         ) : (
           <span className="t">{d.kind === "mindmap" ? <MindmapIcon /> : <FileIcon />}{d.title}</span>
         )}
-        <span className="m">{meta ?? ROLE_LABEL[d.role] ?? d.role}</span>
+        {/* 行尾区(不占布局,绝对定位在行尾;整块共用一层渐变底,从最左边的元素起盖住标题尾部):
+            · 徽标 —— 角色(所有者/可编辑…)悬停才显示:「我的文档」里全是自己的文档,"所有者"是零信息量,
+              却占掉 33px 让深层目录下的标题只剩两个字。「最近」标签这里显示的是打开时间
+              (有信息量),所以常显。
+            · 收藏星标(已收藏的常显)、⋯(悬停才显示)。
+            徽标必须放在这一块【里面】:各自绝对定位再手动对齐的话,徽标与按钮之间会露出一截标题 */}
         <span className="w-side-doc-ops">
+          <span className={`m ${meta != null ? "m-time" : "m-role"}`} title={meta != null ? "上次打开" : ROLE_LABEL[d.role] ?? d.role}>
+            {meta ?? ROLE_LABEL[d.role] ?? d.role}
+          </span>
           <button
             type="button"
             className={`w-side-doc-star ${d.starred ? "on" : ""}`}
@@ -635,6 +674,10 @@ export function DocListPanel({
             type="button"
             className="w-side-doc-more"
             title="重命名 / 移动 / 导出 / 删除"
+            ref={(el) => {
+              if (el) docMoreRefs.current.set(d.id, el);
+              else docMoreRefs.current.delete(d.id);
+            }}
             onClick={(ev) => {
               ev.preventDefault();
               ev.stopPropagation();
@@ -646,7 +689,7 @@ export function DocListPanel({
         </span>
       </a>
       {docMenu?.id === d.id ? (
-        <div className="w-side-doc-pop">
+        <SideMenu getAnchor={() => docMoreRefs.current.get(d.id) ?? null} side="doc" onClose={() => setDocMenu(null)}>
           <button type="button" onClick={() => doRename(d)}>✎ 重命名</button>
           <button type="button" onClick={() => setDocMenu({ id: d.id, move: !docMenu.move })}>
             📁 移动到{docMenu.move ? " ▴" : " ▸"}
@@ -661,9 +704,20 @@ export function DocListPanel({
               ))}
             </div>
           ) : null}
+          {d.role === "owner" ? (
+            <button
+              type="button"
+              onClick={() => {
+                setDocMenu(null);
+                setMoveDoc({ id: d.id, title: d.title });
+              }}
+            >
+              📚 移入知识库
+            </button>
+          ) : null}
           <a href={api.exportUrl(d.id)} onClick={() => setDocMenu(null)}>⬇ 导出</a>
           <button type="button" className="danger" onClick={() => doDelete(d)}>🗑 删除</button>
-        </div>
+        </SideMenu>
       ) : null}
     </div>
   );
@@ -686,6 +740,54 @@ export function DocListPanel({
 
   const showTree = tab === "mine" && !searching;
 
+  /* ── 知识库列表模式:侧栏只列「我的知识库」 ── */
+  if (kbListMode && !collapsed) {
+    const joinedKbs = kbs.filter((k) => k.role != null);
+    const navRow = (active: boolean, icon: React.ReactNode, label: string, count: number, onClick: () => void): React.ReactNode => (
+      <button type="button" className={`w-navitem ${active ? "active" : ""}`} onClick={onClick}>
+        <span className="ico">{icon}</span>
+        <span className="lbl">{label}</span>
+        <span className="cnt">{count}</span>
+      </button>
+    );
+    return (
+      <aside className={`w-sidebar ${fileOver ? "file-over" : ""}`} data-tour="sidebar">
+        {navRow(false, <StackIcon />, "我的文档", mine.length, () => navigate("/docs"))}
+        {navRow(false, <ClockIcon />, "最近", recentDocs.length, () => {
+          navigate("/docs");
+          setTimeout(() => window.dispatchEvent(new CustomEvent("velora:docs-tab", { detail: { tab: "recent" } })), 30);
+        })}
+        {navRow(false, <StarIcon filled={starredDocs.length > 0} />, "收藏", starredDocs.length, () => {
+          navigate("/docs");
+          setTimeout(() => window.dispatchEvent(new CustomEvent("velora:docs-tab", { detail: { tab: "starred" } })), 30);
+        })}
+        {navRow(false, <PeopleIcon />, "与我共享", shared.length, () => {
+          navigate("/docs");
+          setTimeout(() => window.dispatchEvent(new CustomEvent("velora:docs-tab", { detail: { tab: "shared" } })), 30);
+        })}
+        {navRow(true, <span style={{ fontSize: 13 }}>📚</span>, "知识库", joinedKbs.length, () => navigate("/kb"))}
+
+        <div className="w-navtitle">我的知识库</div>
+        <div className="w-kb-side-scroll w-kb-side-kblist">
+          {joinedKbs.map((k) => (
+            <button key={k.id} type="button" className="w-kb-side-kb" onClick={() => navigate(`/kb/${k.id}`)} title={k.name}>
+              <KbIcon icon={k.icon} size={22} />
+              <span className="name">{k.name}</span>
+              <span className="cnt">{k.docCount}</span>
+            </button>
+          ))}
+          {joinedKbs.length === 0 ? <div className="w-kb-side-empty">还没有知识库 —— 把团队文档收进来试试。</div> : null}
+        </div>
+        <div className="w-kb-side-foot">
+          <button onClick={() => { navigate("/kb"); setTimeout(() => window.dispatchEvent(new Event("velora:new-kb")), 50); }}>
+            <span>＋</span>新建知识库
+          </button>
+        </div>
+        <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
+      </aside>
+    );
+  }
+
   /* ── 收起态:窄图标条(logo + 常用入口;点击展开) ── */
   if (collapsed) {
     return (
@@ -696,6 +798,7 @@ export function DocListPanel({
           <button type="button" title="最近打开" onClick={() => { setTab("recent"); expandSidebar(); }}><ClockIcon /></button>
           <button type="button" title="收藏" onClick={() => { setTab("starred"); expandSidebar(); }}><StarIcon filled={false} /></button>
           <button type="button" title="与我共享" onClick={() => { setTab("shared"); expandSidebar(); }}><PeopleIcon /></button>
+          <button type="button" title="知识库" onClick={() => { expandSidebar(); navigate("/kb"); }}><span style={{ fontSize: 14 }}>📚</span></button>
         </div>
         <div className="w-mini-actions">
           <button type="button" title="新建文档" onClick={() => void newDoc()}><span className="plus">＋</span></button>
@@ -781,6 +884,15 @@ export function DocListPanel({
         <span className="ico"><PeopleIcon /></span>
         <span className="lbl">与我共享</span>
         <span className="cnt">{shared.length}</span>
+      </button>
+      <button
+        type="button"
+        className={`w-navitem ${kbListMode ? "active" : ""}`}
+        onClick={() => navigate("/kb")}
+      >
+        <span className="ico"><span style={{ fontSize: 13 }}>📚</span></span>
+        <span className="lbl">知识库</span>
+        <span className="cnt">{kbs.filter((k) => k.role != null).length}</span>
       </button>
 
       {note ? <div className={`w-side-note ${note.tone}`}>{note.text}</div> : null}
@@ -941,6 +1053,17 @@ export function DocListPanel({
         </div>
       ) : null}
       <div className="w-side-resizer" onMouseDown={startResize} title="拖拽调整宽度" />
+
+      {moveDoc ? (
+        <MoveToKbDialog
+          doc={moveDoc}
+          onClose={() => setMoveDoc(null)}
+          onMoved={() => {
+            setMoveDoc(null);
+            reload();
+          }}
+        />
+      ) : null}
     </aside>
   );
 }

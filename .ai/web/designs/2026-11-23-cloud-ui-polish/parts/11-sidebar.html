@@ -1,0 +1,79 @@
+<aside class="sidebar" style="position:relative">
+  <button class="navitem active"><svg class="icon"><use href="#i-stack"/></svg><span class="lbl">我的文档</span><span class="cnt">59</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-clock"/></svg><span class="lbl">最近</span><span class="cnt">2</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-star"/></svg><span class="lbl">收藏</span><span class="cnt">0</span></button>
+  <button class="navitem"><svg class="icon"><use href="#i-people"/></svg><span class="lbl">与我共享</span><span class="cnt">3</span></button>
+  <button class="navitem"><span class="emoji">📚</span><span class="kbico"><svg class="icon"><use href="#i-book"/></svg></span><span class="lbl">知识库</span><span class="cnt">1</span></button>
+
+  <div class="side-actions">
+    <button class="btn"><svg class="icon"><use href="#i-plus"/></svg>文档</button>
+    <button class="btn"><svg class="icon"><use href="#i-mind"/></svg>导图</button>
+    <button class="btn"><svg class="icon"><use href="#i-folder"/></svg>目录</button>
+  </div>
+
+  <div class="sidetitle">云端空间</div>
+  <!-- ROWMENU-START -->
+  <div class="rowmenu down" id="rowmenu" style="left:14px;top:394px">
+    <span class="arrow" style="left:150px"></span>
+    <button><svg class="icon"><use href="#i-edit"/></svg><span class="em">✎ </span>重命名</button>
+    <button><svg class="icon"><use href="#i-folder"/></svg><span class="em">📁 </span>移动到<span class="sub">▸</span></button>
+    <button><svg class="icon"><use href="#i-book"/></svg><span class="em">📚 </span>移入知识库</button>
+    <div class="sep"></div>
+    <button><svg class="icon"><use href="#i-download"/></svg><span class="em">⬇ </span>导出</button>
+    <button class="danger"><svg class="icon"><use href="#i-trash"/></svg><span class="em">🗑 </span>删除</button>
+  </div>
+  <div style="position:absolute;left:12px;top:392px;width:236px;height:30px;border-radius:7px;background:var(--primary-soft);z-index:55;pointer-events:none"></div>
+  <!-- ROWMENU-END -->
+  <div class="side-scroll">
+    <div class="tree-row active"><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">全部文档</span><span class="cnt">59</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">缺陷处理</span><span class="cnt">11</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">缺陷分析</span><span class="cnt">9</span></div>
+
+    <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">设计文档</span><span class="cnt">14</span></div>
+    <div class="tree-children">
+      <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">Matrix265</span><span class="cnt">14</span></div>
+      <div class="tree-children">
+        <div class="tree-row"><button class="caret open"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder-open"/></svg></span><span class="t">按对象大小选池</span><span class="cnt">3</span></div>
+        <div class="tree-children">
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">S3 按对象大小选择存储池（方案B·实现设计 v2）</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+          <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">特性设计文档：按对象大小选择存储池</span><span class="role always">所有者</span>
+            <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+          </div>
+        </div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">数据分层到S3</span><span class="cnt">8</span></div>
+        <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">LC RGW 删除转移</span><span class="cnt">1</span></div>
+      </div>
+    </div>
+
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">深度压缩</span><span class="cnt">1</span></div>
+    <div class="tree-row"><button class="caret closed"><svg class="i16"><use href="#i-chev"/></svg></button><span class="fico"><svg class="i16"><use href="#i-folder"/></svg></span><span class="t">WORM API验证</span><span class="cnt">1</span></div>
+
+    <div class="sidetitle grp-uncat is-open" data-uncat>未分类 <span style="font-weight:400;color:var(--text-3)">23</span></div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">WORM 相关 S3 接口使用说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">rclone S3 接口调用分析与 Ceph RGW 实测报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">RGW 条件请求 / 预签名 URL 兼容性验证报告</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM V5 部署方案 · 详细流程说明</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+    <div class="tree-row doc"><span class="ficon"><svg class="i16"><use href="#i-file"/></svg></span><span class="t">IDM 环境初始化流程分析</span><span class="role always">所有者</span>
+      <span class="ops"><button class="mini" title="收藏"><svg class="i16"><use href="#i-star"/></svg></button><button class="mini" title="更多"><svg class="i16"><use href="#i-more"/></svg></button></span>
+    </div>
+  </div>
+
+  <div class="side-bottom">
+    <div class="conn"><span class="dot">●</span>已连接 · 实时同步</div>
+    <button class="dl-card">
+      <svg class="icon"><use href="#i-desktop"/></svg>
+      <span class="tt"><strong>下载桌面端</strong><span>macOS · 安装必读</span></span>
+    </button>
+  </div>
+</aside>

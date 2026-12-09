@@ -1,0 +1,237 @@
+
+<!-- ============ ③ 文档页(阅读) ============ -->
+<div class="canvas-fit" data-fit="doc">
+<section class="screen" id="s-doc" data-name="doc">
+{{TOPBAR}}
+<div class="app">
+{{SIDEBAR}}
+<main class="main">
+<div class="doc-root">
+  <div class="docbar">
+    <div class="path">
+      <div class="l1"><svg class="icon"><use href="#i-file"/></svg><span class="tt">块存储分布式缓存特性设计文档 V2.35</span></div>
+      <div class="l2"><span class="green">● 已同步</span><span class="sep">·</span><span>zhoulei</span><span class="sep">·</span><span>可编辑</span><span class="sep">·</span><span>更新于 2026/11/23 15:47</span></div>
+    </div>
+    <div class="acts">
+      <div class="presence" title="在线成员"><span class="avatar av-e">Z</span><span class="avatar av-b">D</span><span class="avatar av-c">H</span><span class="more">+0</span></div>
+      <button class="ibtn tocbtn" title="目录"><svg class="icon"><use href="#i-toc"/></svg></button>
+      <button class="btn" title="评论"><svg class="icon"><use href="#i-comment"/></svg><span class="badge">1</span></button>
+      <span class="divider"></span>
+      <div class="seg wctl" data-wctl title="正文宽度:舒适(固定 880) / 标准(随屏幕) / 全宽">
+        <button data-w="comfort">舒适</button><button data-w="standard" class="active">标准</button><button data-w="full">全宽</button>
+      </div>
+      <span class="divider"></span>
+      <button class="btn"><svg class="icon"><use href="#i-history"/></svg>历史版本</button>
+      <button class="btn"><svg class="icon"><use href="#i-download"/></svg>导出</button>
+      <button class="btn primary"><svg class="icon"><use href="#i-share"/></svg>分享</button>
+    </div>
+  </div>
+
+  <div class="cmt-mask"></div>
+  <div class="toc-mask"></div>
+  <div class="doc-scroll"><div class="doc-wrap has-cmt">
+    <nav class="toc" aria-label="文档目录">
+      <div class="toc-h"><span class="tt">目录</span><button class="toc-tgl" title="收起目录" aria-label="收起目录"><span class="as-inline">‹</span><span class="as-drawer">✕</span></button></div>
+      <div class="toc-scroll">
+        <button class="toc-i">特性设计文档:块存储分布式缓存</button>
+        <button class="toc-i">1 需求简介</button>
+        <button class="toc-i l2">1.1 需求背景</button>
+        <button class="toc-i l2">1.2 技术说明</button>
+        <button class="toc-i">2 需求分析</button>
+        <button class="toc-i l2">2.1 友商分析</button>
+        <button class="toc-i l2">2.2 可行性分析</button>
+        <button class="toc-i l2">2.3 需求详细描述</button>
+        <button class="toc-i l2">2.4 低保真</button>
+        <button class="toc-i l2">2.5 方案选型</button>
+        <button class="toc-i l3">2.5.1 数据组织</button>
+        <button class="toc-i l3">2.5.2 元数据布局</button>
+        <button class="toc-i">3 概要设计</button>
+        <button class="toc-i l2">3.1 Use Case梳理</button>
+        <button class="toc-i l2">3.2 非目标</button>
+        <button class="toc-i l2">3.3 系统架构设计</button>
+        <button class="toc-i l2">3.4 核心数据结构</button>
+        <button class="toc-i l3">3.4.1 数据结构</button>
+        <button class="toc-i l3 active">3.4.2 读路径</button>
+        <button class="toc-i l3">3.4.3 写路径</button>
+        <button class="toc-i l3">3.4.4 后端回写</button>
+        <button class="toc-i l3">3.4.5 GC 与回收</button>
+        <button class="toc-i l2">3.5 特性与限制</button>
+        <button class="toc-i l3">3.5.1 特性规格</button>
+        <button class="toc-i l3">3.5.2 设计限制</button>
+        <button class="toc-i l2">3.6 顶层设计</button>
+        <button class="toc-i l3">3.6.1 顶层数据</button>
+        <button class="toc-i">4 详细设计</button>
+        <button class="toc-i l2">4.1 设计思路</button>
+        <button class="toc-i l3">4.1.1 设计目标</button>
+        <button class="toc-i l3">4.1.2 选池规则</button>
+      </div>
+      <span class="toc-grip" title="拖拽调整宽度"></span>
+    </nav>
+    <div class="doc-main">
+      <article class="article">
+        <div class="ed">
+          <!-- 文内目录 [TOC]:线上渲染成 <div data-type="toc"></div>,高度 0,页面上不显示任何内容(Web 端没给 toc 节点注册 NodeView)。
+               优化后:从文档标题实时生成,带层级缩进;点击定位;显示到三级标题。 -->
+          <div class="el is-hover" data-el="tocblk" data-toc-block>
+            <div class="elbar">
+              <button class="eb on" title="显示到三级标题"><svg class="icon"><use href="#i-toc"/></svg><span class="ebl">3 级</span></button>
+              <button class="eb" title="收起子级"><svg class="icon"><use href="#i-collapse"/></svg></button>
+              <button class="eb" title="复制为 Markdown 目录"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="eb" title="更多"><svg class="icon"><use href="#i-more"/></svg></button>
+            </div>
+            <nav class="tocblk in-doc" aria-label="本页目录">
+              <a class="ti" href="#">1 需求简介</a>
+              <a class="ti l2" href="#">1.1 需求背景</a>
+              <a class="ti l2" href="#">1.2 技术说明</a>
+              <a class="ti" href="#">2 需求分析</a>
+              <a class="ti l2" href="#">2.1 友商分析</a>
+              <a class="ti" href="#">3 概要设计</a>
+              <a class="ti l2" href="#">3.4 核心数据结构</a>
+              <a class="ti l3 cur" href="#">3.4.2 读路径</a>
+              <a class="ti l2" href="#">3.5 特性与限制</a>
+              <a class="ti" href="#">4 详细设计</a>
+              <a class="ti l2" href="#">4.1 设计思路</a>
+              <a class="ti l3" href="#">4.1.3 热度公式</a>
+            </nav>
+            <!-- 现状:线上这个块高度为 0,什么都不显示。用一个说明框把这个"看不见"标出来。 -->
+            <div class="toc-empty-note"><svg class="icon"><use href="#i-info"/></svg><code>[TOC]</code> 在页面上不显示任何内容(渲染高度为 0)。此处应有目录。</div>
+          </div>
+
+          <h3>3.4.2 读路径</h3>
+          <p>读请求全流程时序如下图,涉及 libbd、OSD、PrimaryLogPG、ObjectMapper、BcacheIndex 五个模块。<span class="cmt-a" data-cmt="1">命中后按 data_index 定位取数,未命中转本节环节 4 后端直读。</span>建议放大查看细节。</p>
+
+          <figure class="fig" data-fig>
+            <span class="bar"><svg class="icon"><use href="#i-expand"/></svg>放大查看</span>
+            <div class="hoverbar"><button>放大</button><button>复制图片</button><button>查看源码</button></div>
+            <div class="frame">
+            <div class="canvas" title="点击放大">
+              <svg class="dia" viewBox="0 0 1200 330" role="img" aria-label="读路径时序图">
+                <g font-family="-apple-system,PingFang SC,sans-serif" font-size="15" fill="#1d2a43">
+                  <rect x="60" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="135" y="31" text-anchor="middle">libbd(块客户端)</text>
+                  <rect x="320" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="395" y="31" text-anchor="middle">OSD(init_op_flags)</text>
+                  <rect x="580" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="655" y="31" text-anchor="middle">PrimaryLogPG</text>
+                  <rect x="840" y="10" width="150" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="915" y="31" text-anchor="middle">ObjectMapper</text>
+                  <rect x="1040" y="10" width="130" height="32" rx="4" fill="#f1f5f9" stroke="#cbd5e1"/><text x="1105" y="31" text-anchor="middle">BcacheIndex</text>
+                  <g stroke="#94a3b8" stroke-dasharray="4 5"><path d="M135 42v280M395 42v280M655 42v280M915 42v280M1105 42v280"/></g>
+                  <g stroke="#64748b" fill="none" marker-end="url(#arw)">
+                    <path d="M135 82h255"/><path d="M395 122h255"/><path d="M655 162h255"/><path d="M915 202h185"/>
+                    <path d="M1105 242h-185" stroke-dasharray="6 4"/><path d="M915 282h-255" stroke-dasharray="6 4"/>
+                  </g>
+                  <g font-size="13.5" fill="#334155">
+                    <text x="140" y="76">读请求(4M 切分)</text><text x="400" y="116">进入块缓存分叉</text><text x="660" y="156">查 Bcache_Key_Bucket</text>
+                    <text x="920" y="196">查索引(off, len)</text><text x="1095" y="236" text-anchor="end">命中:缓存位置</text><text x="910" y="276" text-anchor="end">返回数据</text>
+                  </g>
+                  <rect x="600" y="215" width="560" height="44" fill="#fff" stroke="#e2e8f0"/>
+                  <text x="880" y="241" text-anchor="middle" font-size="13.5" fill="#1d2a43" font-weight="600">FLUSHING:在途快照等待回刷完成后才可写</text>
+                </g>
+              </svg>
+            </div>
+            <div class="hint"><svg class="icon"><use href="#i-info"/></svg><span data-fig-hint></span></div>
+            </div>
+          </figure>
+          <div class="cap">图11: 写路径全流程时序图</div>
+
+          <h3>4.1.2 读路径</h3>
+          <div class="tblwrap scroll can-r">
+            <table>
+              <thead><tr><th>环节</th><th>机制</th><th>说明</th></tr></thead>
+              <tbody>
+                <tr><td>1</td><td>路由与表查询</td><td>同 §4.1.1 环节 2~3 后查内存目录(权威、装载即全量);命中按 data_index(off_logic→off_bcache,经 chunkmap 一次转换)定位取数,未命中转本节环节 4 后端直读</td></tr>
+                <tr><td>2</td><td>数据区误</td><td>从数据区按 data_index 的 off_bcache 读出区段返回</td></tr>
+                <tr><td>3</td><td>热度记账</td><td>命中读与写路径(双得分)、回填写入均走 Chunk.update_score() 累计 chunk 热度(hot_score,公式见 §4.1.16.(2c)),运行态命中需观测(当前选块以净空闲收益与待淘汰有效字节为准,§4.16)</td></tr>
+                <tr><td>4</td><td>后端直读</td><td>按后端原各对象+当前上下文读读大容量池返回前台(先应答)</td></tr>
+              </tbody>
+            </table>
+            <span class="fade-l"></span><span class="fade-r"></span><span class="tblhint">横向滚动 →</span>
+          </div>
+
+          <h3>4.1.3 热度公式</h3>
+          <p>热度分由访问频次与最近访问时间衰减共同决定,详见下方公式与 <code>hot_score</code> 的计算示例。<span class="cmt-a" data-cmt="2">当前选块以净空闲收益与待淘汰有效字节为准</span>,这一点与早期版本不同。</p>
+          <p><span class="cmt-a res" data-cmt="3">回刷需要拼装满条带后按条带下发,较方案 B 多一道拼装</span>。元数据、崩溃恢复与缓存池快照设计均需原创。</p>
+          <p>回刷零拼装:数据原样搬移,回刷路径最简单;全链路单一数据组织,无「两套格式」转换成本。</p>
+
+          <h3>4.1.4 热度衰减</h3>
+          <p>热度分随时间衰减:每个 chunk 维护 last_access,超过窗口未被访问则按指数衰减。衰减只影响选块顺序,不改变已驻留数据的物理位置。</p>
+          <p>扫描时按 pool 内 chunk 逐一计算,与回刷、淘汰共用同一把锁;单次扫描的 chunk 数量有上限,避免长时间占用。</p>
+          <h3>4.1.5 淘汰策略</h3>
+          <p>池参数可配:16 个单元 = 64M 档;多版本驻留由该条量与水位回收。GC 反压共同承接空闲回收。</p>
+          <p><span class="cmt-a" data-cmt="4">GC 反压共同承接空闲回收</span>,驻留量到达高水位时触发同步回收,低水位时只做异步回刷。</p>
+          <h3>4.1.6 元数据持久化</h3>
+          <p>元数据以快照 + 增量日志的方式持久化:每 64M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 128M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 192M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 256M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 320M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 384M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 448M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 512M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 576M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 640M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 704M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+          <p>元数据以快照 + 增量日志的方式持久化:每 768M 数据对应一个检查点,检查点之间只记录脏块位图与驻留对象的变化。崩溃恢复时先加载最近的检查点,再回放其后的日志条目;回放过程按 chunk 粒度校验,校验失败的 chunk 直接置为未驻留,由后端直读兜底,不会把错误数据返回给前端。</p>
+        </div>
+      </article>
+    </div>
+  </div>
+  <div class="cmt-col"><aside class="comments" aria-label="评论">
+      <div class="cmt-h"><span class="tt">评论</span><span class="n">5</span><span class="cmt-legend">卡片与正文同高</span><button class="ibtn x" title="收起评论"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="cmt-tabs"><button class="active">未解决 3</button><button>已解决 1</button><button>定位不到 1</button></div>
+      <div class="cmt-list">
+        <!-- 卡片贴在对应正文的高度(脚本按锚点位置定位),序号与正文标记一致 -->
+        <div class="cmt" data-cmt="1">
+          <span class="cmt-no">1</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/17</time></div>
+          <div class="q">命中后按 data_index 定位取数,未命中转本节环节 4 后端直读。</div>
+          <div class="body">表格宽度超宽</div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+        <div class="cmt" data-cmt="2">
+          <span class="cmt-no">2</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>15:25</time></div>
+          <div class="q">当前选块以净空闲收益与待淘汰有效字节为准</div>
+          <div class="body">已修复:§4.5.1 五张接口表宽度治理——后台层表行为列压缩(最长 449→145 字符)。</div>
+          <div class="cmt reply"><div class="cmt-hd"><span class="avatar av-a">Y</span><strong>yetengfei</strong><time>15:40</time></div><div class="body">收到,我再核对一下 §4.5.1 的引用是否都还在。</div></div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+        <div class="cmt res" data-cmt="3">
+          <span class="cmt-no">3</span>
+          <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/13</time><span class="st">✓ 已解决</span></div>
+          <div class="q">回刷需要拼装满条带后按条带下发,较方案 B 多一道拼装</div>
+          <div class="body">这一条不要</div>
+        </div>
+        <div class="cmt" data-cmt="4">
+          <span class="cmt-no">4</span>
+          <div class="cmt-hd"><span class="avatar av-b">P</span><strong>panpan</strong><time>11/21</time></div>
+          <div class="q">GC 反压共同承接空闲回收</div>
+          <div class="body">这里的高水位默认值是多少?和后端 GC 的触发阈值是什么关系?</div>
+          <div class="cmt-ops"><button>回复</button><button>✓ 解决</button><button>⋯</button></div>
+        </div>
+      </div>
+      <!-- 没有锚点的内容:固定在面板底部(不跟随正文、不依赖滚动),点开才展开。
+           "跟随正文的轨道上只放带锚点的卡片" —— 这样面板不用自己滚,也不存在两个滚动条打架。 -->
+      <div class="cmt-foot">
+        <details class="cmt-fold-grp">
+          <summary><svg class="icon"><use href="#i-info"/></svg>定位不到原文<span class="cnt">1</span><svg class="i16 chev"><use href="#i-chev"/></svg></summary>
+          <div class="cmt">
+            <div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/13</time><span class="st lost">原文已改动</span></div>
+            <div class="q lost">「时序以」</div>
+            <div class="body">移除全文的锚点,没有啥实际作用</div>
+            <div class="cmt-lost-f">原文中已找不到这段文字。<a href="#">按章节重新定位</a></div>
+          </div>
+        </details>
+        <details class="cmt-fold-grp">
+          <summary><svg class="icon"><use href="#i-check"/></svg>已解决归档<span class="cnt">199</span><svg class="i16 chev"><use href="#i-chev"/></svg></summary>
+          <div class="cmt res"><div class="cmt-hd"><span class="avatar av-c">Z</span><strong>zhoulei</strong><time>11/17</time><span class="st">✓ 已解决</span></div><div class="body">表格宽度超宽</div></div>
+        </details>
+      </div>
+    </aside></div>
+  </div></div>
+<div class="status">
+  <span class="green">● 已同步</span><span>可编辑</span><span>字数:77844</span><span>版本 v152</span>
+  <span class="spacer"></span>
+  
+</div>
+</main>
+</div>
+</section>
+</div>

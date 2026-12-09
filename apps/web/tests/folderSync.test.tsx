@@ -50,6 +50,7 @@ beforeEach(async () => {
     docs: [{ id: 33, title: "深处的文档", folderId: 3, role: "owner", starred: false, kind: "doc", version: 1, updatedAt: "2026-11-11T00:00:00Z" }],
   });
   vi.spyOn(api, "listShared").mockResolvedValue({ docs: [] });
+  vi.spyOn(api, "listKbs").mockResolvedValue({ kbs: [] });
   vi.spyOn(api, "listFolders").mockResolvedValue({ folders });
   container = document.createElement("div");
   document.body.appendChild(container);

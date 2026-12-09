@@ -12,6 +12,8 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { diagramScale, scalePercent, useDiagramScale, zoomFitWidth } from "../lib/diagramScale";
+import { DiagramHint } from "./DiagramHint";
 import type { NodeViewProps } from "@tiptap/react";
 import { NodeViewWrapper } from "@tiptap/react";
 
@@ -103,7 +105,8 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
   // 字符串级剥掉 mermaid 内联 max-width(如 max-width: 800px):
   // 大屏下初始适配宽常超过它,保留会被钳制 —— 放大无效果
   const svg = useMemo(() => rawSvg.replace(/max-width:[^;"]+;?/g, ""), [rawSvg]);
-  const [fittedW, setFittedW] = useState(0); // 初始适配宽(100% 基准)
+  const [fittedW, setFittedW] = useState(0); // 初始适配宽
+  const [intrinsicW, setIntrinsicW] = useState(0); // 图的原始宽度(viewBox):百分比的真实基准
   const [zoomW, setZoomW] = useState(0);
   const [tx, setTx] = useState(0);
   const [ty, setTy] = useState(0);
@@ -117,9 +120,8 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
     if (!el) return;
     const vb = (el.getAttribute("viewBox") ?? "").split(/[\s,]+/).map(Number);
     if (vb.length !== 4 || !(vb[2] > 0) || !(vb[3] > 0)) return;
-    const fit = Math.round(
-      Math.max(160, Math.min(window.innerWidth * 0.86, window.innerHeight * 0.8 * (vb[2] / vb[3]))),
-    );
+    setIntrinsicW(vb[2]);
+    const fit = zoomFitWidth(vb[2], vb[3], window.innerWidth, window.innerHeight);
     setFittedW(fit);
     setZoomW(fit);
     setTx(0);
@@ -175,15 +177,22 @@ function DiagramZoom({ svg: rawSvg, onClose }: { svg: string; onClose: () => voi
     window.addEventListener("mouseup", onUp, { once: true });
   };
 
-  const pct = fittedW > 0 ? Math.round((zoomW / fittedW) * 100) : 100;
+  // 百分比是【相对原图】的真实缩放比。以前相对"适配窗口的宽度":一张 2900px 的图
+  // 适配到 1400px 时显示 100%,实际是原图的 48%(线上实测放大层的百分比普遍虚高)
+  const realScale = diagramScale(zoomW, intrinsicW || null);
+  const pct = scalePercent(realScale) ?? 100;
+  const fitScale = scalePercent(diagramScale(fittedW, intrinsicW || null));
 
   return createPortal(
     <div className="w-zoom-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="w-zoom-toolbar">
         <button type="button" title="放大" onClick={() => zoomBy(1.25)}>＋</button>
         <button type="button" title="缩小" onClick={() => zoomBy(1 / 1.25)}>－</button>
-        <button type="button" title="重置" onClick={reset}>适应</button>
-        <span className="w-zoom-pct">{pct}%</span>
+        <button type="button" title="缩放到适合窗口" onClick={reset}>适应{fitScale != null ? ` ${fitScale}%` : ""}</button>
+        <button type="button" title="按原图的像素尺寸显示(100%)" disabled={!intrinsicW} onClick={() => { setZoomW(intrinsicW); setTx(0); setTy(0); }}>
+          原始大小
+        </button>
+        <span className="w-zoom-pct" title="相对原图的缩放比例">{pct}%</span>
         <button type="button" title="关闭 (Esc)" onClick={onClose}>✕</button>
       </div>
       <div ref={stageRef} className="w-zoom-stage" onMouseDown={startPan}>
@@ -214,6 +223,9 @@ export function MermaidWebView({ node, updateAttributes, editor }: NodeViewProps
   // svg 的 ref 镜像:原生监听器闭包里读最新值
   const svgRef = useRef<string | null>(null);
   svgRef.current = svg;
+
+  /** 图在正文里的真实缩放比:缩得读不出来时在下方提示"点击放大" */
+  const diagramScaleNow = useDiagramScale(diagramRef);
 
   // 原生 mousedown 打开放大(不依赖 React 冒泡):
   // PM 对 atom 节点的选中/拖拽手势会在 mousedown 上做文章(首次点击拦截
@@ -306,6 +318,10 @@ export function MermaidWebView({ node, updateAttributes, editor }: NodeViewProps
           {busy && !svg ? <DiagramPlaceholder source={source} /> : null}
         </div>
       )}
+
+      {!editing && !error ? (
+        <DiagramHint scale={diagramScaleNow} onEnlarge={() => svgRef.current && setZoomOpen(true)} />
+      ) : null}
 
       {/* 可编辑态才显示角标编辑按钮(hover 出现,与桌面端一致) */}
       {editor.isEditable ? (

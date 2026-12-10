@@ -1,8 +1,8 @@
 {
   "version": "5",
   "dialect": "mysql",
-  "id": "3042c0f4-0454-4e39-99d7-c05316da9ad8",
-  "prevId": "4856864b-4404-40da-8679-d261052c1ddd",
+  "id": "fd7de79c-e6fd-43eb-a786-05232899e80c",
+  "prevId": "3042c0f4-0454-4e39-99d7-c05316da9ad8",
   "tables": {
     "api_tokens": {
       "name": "api_tokens",
@@ -789,6 +789,139 @@
       "compositePrimaryKeys": {
         "folders_id": {
           "name": "folders_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {}
+    },
+    "kb_access_requests": {
+      "name": "kb_access_requests",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "kb_id": {
+          "name": "kb_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('pending','approved','rejected')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'pending'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "(now())"
+        },
+        "handled_by": {
+          "name": "handled_by",
+          "type": "int",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "handled_at": {
+          "name": "handled_at",
+          "type": "timestamp",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "kb_access_requests_kb_user_uq": {
+          "name": "kb_access_requests_kb_user_uq",
+          "columns": [
+            "kb_id",
+            "user_id"
+          ],
+          "isUnique": true
+        },
+        "kb_access_requests_kb_status_idx": {
+          "name": "kb_access_requests_kb_status_idx",
+          "columns": [
+            "kb_id",
+            "status"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "kb_access_requests_kb_id_knowledge_bases_id_fk": {
+          "name": "kb_access_requests_kb_id_knowledge_bases_id_fk",
+          "tableFrom": "kb_access_requests",
+          "tableTo": "knowledge_bases",
+          "columnsFrom": [
+            "kb_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "kb_access_requests_user_id_users_id_fk": {
+          "name": "kb_access_requests_user_id_users_id_fk",
+          "tableFrom": "kb_access_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "kb_access_requests_handled_by_users_id_fk": {
+          "name": "kb_access_requests_handled_by_users_id_fk",
+          "tableFrom": "kb_access_requests",
+          "tableTo": "users",
+          "columnsFrom": [
+            "handled_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "kb_access_requests_id": {
+          "name": "kb_access_requests_id",
           "columns": [
             "id"
           ]

@@ -252,7 +252,7 @@ module: web
 
 | 层 | 文件 |
 |---|---|
-| 表/迁移 | `server/src/schema.ts`、`server/drizzle/0007_sudden_azazel.sql` |
+| 表/迁移 | `server/src/schema.ts`、`server/drizzle/0006_sudden_azazel.sql`(2026-12-10 由 `0007_sudden_azazel.sql` 改号) |
 | 权限 | `server/src/lib/perm.ts`(`accessDoc` / `roleOfKb` / `recipientsOfDoc`) |
 | 知识库接口 | `server/src/routes/kbs.ts`(列表/建库/设置/成员/目录/申请访问) |
 | 文档接口 | `server/src/routes/docs.ts`(按归属分流、移入移出、库内目录、返回 kb 元信息) |
@@ -280,7 +280,7 @@ module: web
 ## 十四、上线记录(2026-11-18)
 
 - 生产地址:`http://10.10.3.25:8090`(nginx 静态 + `/api` 反代)
-- 迁移:`0007_sudden_azazel` 已应用;`knowledge_bases` / `kb_members` / `kb_folders` 与 `documents.kb_id/kb_folder_id` 已落库
+- 迁移:`0006_sudden_azazel`(原 `0007_sudden_azazel`,2026-12-10 改回连续编号)已应用;`knowledge_bases` / `kb_members` / `kb_folders` 与 `documents.kb_id/kb_folder_id` 已落库
 - 发布产物:Web `apps/web/dist` → `/opt/velora/web-dist`;API esbuild bundle → `/opt/velora/deploy/runtime/server-dist`
 - 回滚点:
   - Web:`/opt/velora/web-dist.bak-20261118T134854Z`

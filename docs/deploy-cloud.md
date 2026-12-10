@@ -132,6 +132,25 @@ SERVER_TAG=<new> WEB_TAG=<new> docker compose -f docker-compose.prod.yml up -d
   - 重启 api 约 2 秒,在线 WebSocket 断开后自动重连(日志可见各连接重新 join)。重启以来唯一的 5xx 是重启瞬间我自己的健康探测(502),不是用户请求。
   - 12-09 那次申请没有被存下来,需要同事重新点一次「申请访问」(或由 owner 手动加进成员)。
 
+### 2026-12-10(下午)API + Web 发布(个人文档「申请编辑权限」改为站内处理;迁移文件改回连续编号)
+
+- 内容:**API + Web,含 schema 变更与迁移文件改名**。
+  - 起因:与上午的知识库申请是同一个问题 —— 只读协作者 / 链接读者点「申请编辑权限」后只给所有者发一条飞书私信、申请不落库;线上飞书通知是空操作,所有者完全不知情。
+  - 改动:新表 `doc_access_requests`(同一文档同一人一行);申请落库;owner / manager 在「分享」面板看到待处理申请,同意 = 申请人升为可编辑 / 拒绝;侧栏「我的文档」入口角标、文档行徽标、文档页「分享」按钮角标;申请人刷新后仍是「已提交」,被同意后不刷新即可编辑,被拒绝当场被告知。实时提醒复用文档列表变更通道(用户级房间)。详见 `docs/features.md` 六点六。
+- 迁移文件改回连续编号(提交 `4cb4727`):`0006_majestic_prism → 0005`、`0007_sudden_azazel → 0006`、`0008_kb_access_requests → 0007`、新的 `0009_doc_access_requests → 0008`。**本文件此前记录里的编号对应关系:旧 0006 = 现 0005,旧 0007 = 现 0006,上午那条的 0008(kb_access_requests)= 现 0007。** 原因:drizzle-kit 用 journal 条目数当编号,仓库缺 0005,导致每次生成都撞号并覆盖旧快照;迁移器判定"已应用"只看 journal 的 `when`,改名对已应用的库没有影响。
+- 产物:
+  - API:`main.js` sha256 `959a9c163575a2cc2bf574f7450e0dd2004f4effe36180d14de2093357e4b52c`(上一版 `f267095e…`)
+  - Web:入口 `index.html` sha256 前 16 位 `4b03fba75d3a742e`;`assets/index-CB9mdKHW.js`、`assets/index-DLSH7-u1.css`
+- 迁移:**已执行 `0008_doc_access_requests`**(`__drizzle_migrations` 8 → 9 条,只新增这一条)。迁移前的库备份:`/opt/velora/backups/velora-pre-0008-doc-20261210T092532Z.sql.gz`
+- 回滚点:Web `/opt/velora/web-dist.bak-20261210T092532Z`;API `/opt/velora/deploy/runtime/server-dist.bak-20261210T092532Z`(里面有改名前的迁移文件)。回滚不需要回滚数据库(新表留着无害)。
+- 部署方式:同上午。另外删掉了线上迁移目录里改名前的 3 个旧文件(`0006_majestic_prism.sql`、`0007_sudden_azazel.sql`、`0008_kb_access_requests.sql`;备份目录里有原件),目录现为 9 个 sql。`web-dist` 现为 501 个文件。
+- 冒烟:`/api/health` 200、`/` 200、线上 `index.html` 哈希 = 本地构建、入口 js/css MIME 正确、未登录 `/api/docs` 401;以 uid=1 的**只读**会话确认 `/api/docs` 带 `pendingRequests`、`/api/docs/shared` 带 `applied`、`/api/docs/:id/access-requests` 返回 `{requests:[]}`;个人文档页 / 文档页 / 分享面板 / 帮助页均无控制台报错。
+- 备注:
+  - 发布前在一次性临时库上验证了改号后的迁移链:空库全量 9 条;模拟线上状态(已有 8 条、无新表)再迁移只补 1 条;重复执行不变。
+  - 发布前用生产构建在本地跑了两条端到端(`kb-e2e.mjs`,以及新增的 `doc-access-e2e.mjs`:两个浏览器上下文,申请 → 所有者当场收到提醒 → 同意 → 申请人不刷新即可编辑并保存 → 拒绝路径)。
+  - 重启 api 约 2 秒,在线 WebSocket 断开后自动重连;重启瞬间有几条 MCP 请求(`/mcp`)返回 502,随后恢复正常。
+  - **安全问题(待处理,不是这次引入的)**:MCP 客户端用 `?token=vlt_…` 查询串鉴权,nginx 访问日志会把完整 Token 明文记下来(`docker logs velora-nginx` 可见)。建议改成请求头鉴权、或在 nginx 日志里去掉查询串,并轮换现有 Token。
+
 ## 验收附录(T32)
 
 - [ ] 权限矩阵:owner/manager 邀请与软删除;editor 编辑;reader 只读+评论;无关用户 404/403 提示明确

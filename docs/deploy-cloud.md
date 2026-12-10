@@ -111,6 +111,27 @@ SERVER_TAG=<new> WEB_TAG=<new> docker compose -f docker-compose.prod.yml up -d
 - 冒烟:`/api/health` 200;以 uid=1 会话连打 `/api/docs` 15 次,15/15 顺序完全一致(同秒组 184,183,180,171 / 170,169,168 均为 id 倒序;修复前 40 次查询出现 5 种顺序);`/api/docs/shared` 15/15 一致;`/api/docs/172`、`/api/docs/172/comments`、`/api/kbs` 均 200
 - 备注:重启 api 时在线 WebSocket 会短暂断开并自动重连;已打开的标签页在下一次点开文档(触发重拉)后即为新顺序
 
+### 2026-12-10 API + Web 发布(知识库加入申请改为站内处理,含迁移 0008)
+
+- 内容:**API + Web,含 schema 变更**。
+  - 起因:同事申请加入可发现的知识库,owner 没收到任何提醒。原实现只给 owner 发一条飞书私信、申请不落库;而线上飞书应用未配置(`.env.prod` 没有 `FEISHU_APP_ID/SECRET`)、18 个用户 0 个绑定 openId,`notifyUser` 对未绑定用户直接 return —— 通知实际是空操作。
+  - 改动:新表 `kb_access_requests`(同一库同一人一行);申请落库;owner / manager 在站内看「待处理的加入申请」并同意(选角色)/ 拒绝;侧栏「知识库」入口有待处理角标;申请人一侧刷新后仍是「已申请」。飞书通知降为附加渠道。决策与原因见 `docs/adr/005-knowledge-base.md` §5。
+- 产物:
+  - API:`deploy/build-server.sh` esbuild bundle,`main.js` sha256 `f267095e8026a2866013ae58cf893acadb338d45184dc1519eadb3a7689f856d`(上一版 `b2d074e6…`)
+  - Web:入口 `index.html` sha256 前 16 位 `6d8dff6a79801d0a`;`assets/index-RzOWy0cR.js`、`assets/index-BJTbnor9.css`
+- 迁移:**已执行 0008**(`kb_access_requests`;`__drizzle_migrations` 7 → 8 条)。迁移前另做了一份库备份:`/opt/velora/backups/velora-pre-0008-20261210T074413Z.sql.gz`(单独命名,不覆盖当日定时备份)
+- 回滚点:
+  - Web:`/opt/velora/web-dist.bak-20261210T074413Z`
+  - API:`/opt/velora/deploy/runtime/server-dist.bak-20261210T074413Z`
+  - 回滚 Web / API 不需要回滚数据库(新表留着无害;要彻底撤销:`DROP TABLE kb_access_requests`,并删掉 `__drizzle_migrations` 里 `created_at = 1796885185691` 的那一行)
+- 部署方式:服务端 `rsync -a` → `--profile migrate run --rm migrate` → `restart api` → Web `rsync -a`(**未加 `--delete`**);`web-dist` 现为 440 个文件
+- 冒烟:`/api/health` 200、`/` 200、线上 `index.html` 哈希与本地构建一致、入口 js/css MIME 正确、未登录 `/api/kbs` 401;以 uid=1 的**只读**会话确认 `/api/kbs` 带 `pendingRequests` / `applied`、`/api/kbs/1/access-requests` 返回 `{requests:[]}`;知识库列表 / 概览 / 个人文档页均无控制台报错
+- 备注:
+  - 发布前核实线上服务端 = `fddf0dd`:把 `fddf0dd` 构建出来与线上 `main.js` 比对。**在仓库以外的目录构建时,esbuild 会把依赖路径写成 `../../../../Volumes/BIGBANG/projects/velora/…` 前缀**,直接比 sha256 会不一致;把该前缀去掉后与线上逐字节一致。服务端 bundle 还依赖 `apps/mcp-server/dist`(构建产物),单独抽出 `server/` 目录构建会缺它。
+  - 发布前用生产构建在本地跑了一遍知识库端到端(静态托管 `apps/web/dist`,`/api` 代理到本地起的 `node deploy/runtime/server-dist/main.js`),含三条布局守卫。
+  - 重启 api 约 2 秒,在线 WebSocket 断开后自动重连(日志可见各连接重新 join)。重启以来唯一的 5xx 是重启瞬间我自己的健康探测(502),不是用户请求。
+  - 12-09 那次申请没有被存下来,需要同事重新点一次「申请访问」(或由 owner 手动加进成员)。
+
 ## 验收附录(T32)
 
 - [ ] 权限矩阵:owner/manager 邀请与软删除;editor 编辑;reader 只读+评论;无关用户 404/403 提示明确

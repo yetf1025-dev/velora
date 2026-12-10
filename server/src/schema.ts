@@ -188,6 +188,27 @@ export const docCollaborators = mysqlTable("doc_collaborators", {
   docUserUq: uniqueIndex("doc_collaborators_doc_user_uq").on(t.docId, t.userId),
 }));
 
+/** 个人文档的「申请编辑权限」:只读协作者 / 链接读者申请升为可编辑;owner/manager 在站内处理(飞书通知只是附加渠道)。
+ *  同一 (文档, 人) 只保留一行:pending → approved(已是可编辑)/ rejected;被拒后可重新申请。 */
+export const docAccessRequests = mysqlTable("doc_access_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  docId: int("doc_id")
+    .notNull()
+    .references(() => documents.id, { onDelete: "cascade" }),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  /** 处理人与处理时间(未处理为 null;处理人账号被删则置空) */
+  handledBy: int("handled_by").references(() => users.id, { onDelete: "set null" }),
+  handledAt: timestamp("handled_at"),
+}, (t) => ({
+  docUserUq: uniqueIndex("doc_access_requests_doc_user_uq").on(t.docId, t.userId),
+  docStatusIdx: index("doc_access_requests_doc_status_idx").on(t.docId, t.status),
+}));
+
 export const docAssets = mysqlTable("doc_assets", {
   id: int("id").autoincrement().primaryKey(),
   docId: int("doc_id")

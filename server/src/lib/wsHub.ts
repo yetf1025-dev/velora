@@ -71,6 +71,19 @@ export function broadcast(docId: number, payload: unknown, excludeConnId?: strin
 
 const userRooms = new Map<number, Set<ConnMeta>>();
 
+/** 文档列表变更事件的种类。accessRequest / accessApproved / accessRejected:
+ *  个人文档的「申请编辑权限」有变化(有人申请 / 申请被同意 / 申请被拒绝) */
+export type DocsChangedKind = "created" | "deleted" | "moved" | "renamed" | "accessRequest" | "accessApproved" | "accessRejected";
+export type DocsChangedPayload = {
+  kind: DocsChangedKind;
+  docId: number;
+  title?: string;
+  /** 操作人(创建者 / 处理申请的人) */
+  by?: string;
+  /** 申请人(accessApproved / accessRejected):收到的人据此分辨"是我的申请被处理了"还是"我管理的文档有申请被处理了" */
+  userId?: number;
+};
+
 export function joinUserRoom(userId: number, meta: ConnMeta): void {
   let set = userRooms.get(userId);
   if (!set) {
@@ -90,7 +103,7 @@ export function leaveUserRoom(userId: number, meta: ConnMeta): void {
 /** 通知某用户的全部连接:文档列表变了(前端据此刷新侧栏 + 弹提示) */
 export function notifyUserDocsChanged(
   userId: number,
-  payload: { kind: "created" | "deleted" | "moved" | "renamed"; docId: number; title?: string; by?: string },
+  payload: DocsChangedPayload,
 ): void {
   const set = userRooms.get(userId);
   if (!set) return;
@@ -103,7 +116,7 @@ export function notifyUserDocsChanged(
 /** 文档所有者 + 全部协作者都要收到列表变化 */
 export function notifyDocsChanged(
   userIds: number[],
-  payload: { kind: "created" | "deleted" | "moved" | "renamed"; docId: number; title?: string; by?: string },
+  payload: DocsChangedPayload,
 ): void {
   for (const id of new Set(userIds)) notifyUserDocsChanged(id, payload);
 }

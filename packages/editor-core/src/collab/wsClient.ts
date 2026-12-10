@@ -9,10 +9,14 @@
 export type LockHolder = { userId: number; displayName: string; color: string };
 export type PresenceUser = { userId: number; displayName: string; color: string; readOnly: boolean };
 export type DocsChangedEvent = {
-  kind: "created" | "deleted" | "moved" | "renamed";
+  /** accessRequest / accessApproved / accessRejected:个人文档的「申请编辑权限」有变化
+   *  (有人申请 / 申请被同意 / 申请被拒绝) */
+  kind: "created" | "deleted" | "moved" | "renamed" | "accessRequest" | "accessApproved" | "accessRejected";
   docId: number;
   title?: string;
   by?: string;
+  /** 申请人(仅申请被同意 / 拒绝时带) */
+  userId?: number;
 };
 export type LockInfo = { blockId: string; userId: number; displayName: string; color: string };
 
@@ -130,6 +134,7 @@ export class CloudWsClient {
             docId: Number(msg.docId),
             title: typeof msg.title === "string" ? msg.title : undefined,
             by: typeof msg.by === "string" ? msg.by : undefined,
+            userId: typeof msg.userId === "number" ? msg.userId : undefined,
           });
           break;
         default:

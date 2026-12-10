@@ -18,6 +18,7 @@ import { readRecent } from "../lib/recent";
 import { MoveToKbDialog } from "../components/kb/MoveToKbDialog";
 import { KbIcon } from "../components/kb/KbBits";
 import { pendingKbRequests } from "../lib/kbAccess";
+import { pendingDocRequests } from "../lib/docAccess";
 import { SideMenu } from "../components/SideMenu";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -672,9 +673,15 @@ export function DocListPanel({
             · 收藏星标(已收藏的常显)、⋯(悬停才显示)。
             徽标必须放在这一块【里面】:各自绝对定位再手动对齐的话,徽标与按钮之间会露出一截标题 */}
         <span className="w-side-doc-ops">
-          <span className={`m ${meta != null ? "m-time" : "m-role"}`} title={meta != null ? "上次打开" : ROLE_LABEL[d.role] ?? d.role}>
-            {meta ?? ROLE_LABEL[d.role] ?? d.role}
-          </span>
+          {(d.pendingRequests ?? 0) > 0 ? (
+            // 有编辑权限申请待处理:行尾常显的徽标(机制同「最近」的打开时间)。
+            // 它比悬停才出的角色徽标、比打开时间都更该被看到,所以占了它们的位置
+            <span className="m m-req" title={`${d.pendingRequests} 条编辑权限申请待处理`}>🙋 {d.pendingRequests}</span>
+          ) : (
+            <span className={`m ${meta != null ? "m-time" : "m-role"}`} title={meta != null ? "上次打开" : ROLE_LABEL[d.role] ?? d.role}>
+              {meta ?? ROLE_LABEL[d.role] ?? d.role}
+            </span>
+          )}
           <button
             type="button"
             className={`w-side-doc-star ${d.starred ? "on" : ""}`}
@@ -758,6 +765,8 @@ export function DocListPanel({
   const showTree = tab === "mine" && !searching;
   /** 我管理的知识库里,还在等处理的加入申请总数:「知识库」入口的角标 */
   const pendingReq = pendingKbRequests(kbs);
+  /** 我 owner / manager 的文档里,还在等处理的编辑申请总数:「我的文档」入口的角标 */
+  const pendingDocReq = pendingDocRequests(mine);
 
   /* ── 知识库列表模式:侧栏只列「我的知识库」 ── */
   if (kbListMode && !collapsed) {
@@ -772,7 +781,7 @@ export function DocListPanel({
     );
     return (
       <aside className={`w-sidebar ${fileOver ? "file-over" : ""}`} data-tour="sidebar">
-        {navRow(false, <StackIcon />, "我的文档", mine.length, () => navigate("/docs"))}
+        {navRow(false, <StackIcon />, "我的文档", mine.length, () => navigate("/docs"), pendingDocReq)}
         {navRow(false, <ClockIcon />, "最近", recentDocs.length, () => {
           navigate("/docs");
           setTimeout(() => window.dispatchEvent(new CustomEvent("velora:docs-tab", { detail: { tab: "recent" } })), 30);
@@ -814,7 +823,14 @@ export function DocListPanel({
       <aside className="w-sidebar w-sidebar-mini" data-tour="sidebar">
         <div className="w-mini-brand" title="Velora"><span className="logo">V</span></div>
         <div className="w-mini-nav">
-          <button type="button" title="我的文档" onClick={() => { setTab("mine"); expandSidebar(); }}><StackIcon /></button>
+          <button
+            type="button"
+            title={pendingDocReq > 0 ? `我的文档(${pendingDocReq} 条编辑权限申请待处理)` : "我的文档"}
+            onClick={() => { setTab("mine"); expandSidebar(); }}
+          >
+            <StackIcon />
+            {pendingDocReq > 0 ? <i className="w-mini-dot" /> : null}
+          </button>
           <button type="button" title="最近打开" onClick={() => { setTab("recent"); expandSidebar(); }}><ClockIcon /></button>
           <button type="button" title="收藏" onClick={() => { setTab("starred"); expandSidebar(); }}><StarIcon filled={false} /></button>
           <button type="button" title="与我共享" onClick={() => { setTab("shared"); expandSidebar(); }}><PeopleIcon /></button>
@@ -874,6 +890,7 @@ export function DocListPanel({
       >
         <span className="ico"><StackIcon /></span>
         <span className="lbl">我的文档</span>
+        {pendingDocReq > 0 ? <span className="w-nav-alert" title={`${pendingDocReq} 条编辑权限申请待处理`}>{pendingDocReq}</span> : null}
         <span className="cnt">{mine.length}</span>
       </button>
       <button

@@ -4,7 +4,7 @@
  *   Mermaid/SVG/KaTeX 渲染走同一编辑器(velora-editor 主题),阅读/编辑一套管线
  * - 快捷键:⌘1~6 标题 / ⌘0 正文 / ⌘B·I 加粗斜体 / ⌘⌥C 代码块 / ⌘⌥Q 引用 /
  *   ⌘⌥U·O·T 列表 / ⌘⌥M Mermaid;⌘S 立即保存
- * - 只读用户尝试编辑 → 提示「无权限,可申请」→ 飞书通知所有者
+ * - 只读用户尝试编辑 → 提示「无权限,可申请」→ 申请落库,所有者在站内处理(分享面板;飞书通知只是附加渠道)
  * - 同步:1.5s 防抖推送;远端更新按版本闸过滤自己回声(同账号双端互通);
  *   本地有未推送修改时不被覆盖,冲突条二选一
  */
@@ -29,6 +29,7 @@ import { CommentHighlights, commentHlKey, buildDocTextIndex, findQuoteRange } fr
 import { relTime } from "../lib/relTime";
 import { CONTENT_PRESETS, applyContentPreset, readContentPreset, type ContentPreset } from "../lib/contentPreset";
 import { chooseBubbleSide, measureTextCover, type BubbleSide } from "../lib/bubblePlacement";
+import { docsChangeNotice, isAccessChange } from "../lib/docAccess";
 
 /** 气泡工具栏与选区的间距(与 tiptap 默认的 offset 一致) */
 const BUBBLE_GAP = 8;
@@ -455,7 +456,8 @@ export function DocPage({
   >([]);
   const [noPerm, setNoPerm] = useState(false);
   const [docMenuOpen, setDocMenuOpen] = useState(false);
-  const [reqState, setReqState] = useState<"idle" | "sending" | "sent" | "offline">("idle");
+  /** 申请编辑权限:idle 可申请 / sending 提交中 / sent 已申请、等待处理(以服务端为准,刷新后还在) */
+  const [reqState, setReqState] = useState<"idle" | "sending" | "sent">("idle");
   const [revOpen, setRevOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -569,13 +571,13 @@ export function DocPage({
     });
   }, []);
 
-  /** 只读用户尝试编辑 → 出提示(8s 冷却,6s 自动收起) */
+  /** 只读用户尝试编辑 → 出提示(8s 冷却,6s 自动收起)。
+   *  不动 reqState:它以服务端的"我是否已申请"为准(载入 / 申请 / 实时事件维护),已申请的人再试编辑仍应看到"已提交" */
   const maybeNoPerm = useCallback((view: EditorView): void => {
     if (!docLoadedRef.current || view.editable) return;
     if (Date.now() - noPermAtRef.current < 8000) return;
     noPermAtRef.current = Date.now();
     setNoPerm(true);
-    setReqState("idle");
     if (noPermTimerRef.current) clearTimeout(noPermTimerRef.current);
     noPermTimerRef.current = setTimeout(() => setNoPerm(false), 6000);
   }, []);
@@ -674,6 +676,7 @@ export function DocPage({
       .then((d) => {
         setDoc(d);
         setTitleDraft(d.title);
+        setReqState(d.applied ? "sent" : "idle");
         onContext?.({ docId: d.id, kbId: d.kbId });
         // 目录链:根→叶顺序,标题路径与侧栏定位共用(见 focusFolderChain)
         if (d.kbId != null) {
@@ -963,12 +966,12 @@ export function DocPage({
       onDocsChanged: (e) => {
         // 列表变化(可能来自 MCP 上传、他端操作):刷新侧栏并提示
         window.dispatchEvent(new Event("velora:docs-changed"));
-        const label =
-          e.kind === "created" ? "新增文档"
-          : e.kind === "deleted" ? "文档已删除"
-          : e.kind === "renamed" ? "文档已重命名"
-          : "文档已移动";
-        toast("info", label, { detail: e.title ?? `#${e.docId}` });
+        // 权限申请有变化:这篇文档的页面要刷新权限相关的字段(见下方 velora:doc-access-changed)
+        if (isAccessChange(e.kind)) {
+          window.dispatchEvent(new CustomEvent("velora:doc-access-changed", { detail: { docId: e.docId } }));
+        }
+        const notice = docsChangeNotice(e, meId);
+        toast("info", notice.title, { detail: notice.detail });
       },
       onLockState: (locks) => editor.commands.setCollabLockState(locks),
       onLockResult: (blockId, ok) => {
@@ -1378,15 +1381,38 @@ export function DocPage({
     setRevOpen(false);
   };
 
-  /** 申请编辑权限:飞书通知所有者 */
+  /** 申请编辑权限:申请落库,所有者在站内处理(分享面板);飞书通知只是附加渠道 */
   const requestAccess = (): void => {
     setReqState("sending");
     api.requestAccess(docId)
       .then((r) => {
-        setReqState(r.delivered || r.throttled ? "sent" : "offline");
+        setReqState(r.already ? "idle" : "sent");
+        // 已经有权限(申请前被升级过):按服务端现状刷新
+        if (r.already) window.dispatchEvent(new CustomEvent("velora:doc-access-changed", { detail: { docId } }));
       })
-      .catch(() => setReqState("offline"));
+      .catch((e) => {
+        setReqState("idle");
+        toast("error", "申请失败", { detail: e instanceof Error ? e.message : String(e) });
+      });
   };
+
+  // 权限申请有变化(有人申请 / 我的申请被处理):只刷新权限相关的字段,不动正文
+  useEffect(() => {
+    const onAccess = (e: Event): void => {
+      if ((e as CustomEvent<{ docId?: number }>).detail?.docId !== docId) return;
+      api.getDoc(docId)
+        .then((d) => {
+          setDoc((prev) => (prev ? { ...prev, role: d.role, canEdit: d.canEdit, applied: d.applied, pendingRequests: d.pendingRequests } : prev));
+          setReqState(d.canEdit ? "idle" : d.applied ? "sent" : "idle");
+          if (d.canEdit) setNoPerm(false);
+          const ed = editorRef.current;
+          if (ed && ed.isEditable !== d.canEdit) ed.setEditable(d.canEdit);
+        })
+        .catch(() => {});
+    };
+    window.addEventListener("velora:doc-access-changed", onAccess);
+    return () => window.removeEventListener("velora:doc-access-changed", onAccess);
+  }, [docId]);
 
   if (err) return <div className="w-scroll"><ErrorPage code={err.code} message={err.message} navigate={navigate} /></div>;
   if (!doc) return <div className="w-scroll"><div className="w-empty" style={{ paddingTop: 120 }}>加载中…</div></div>;
@@ -1594,11 +1620,18 @@ export function DocPage({
           ) : (
             <button
               className="w-btn sm primary-soft"
-              title="分享链接 / 邀请协作"
+              title={
+                (doc.pendingRequests ?? 0) > 0
+                  ? `分享链接 / 邀请协作(${doc.pendingRequests} 条编辑权限申请待处理)`
+                  : "分享链接 / 邀请协作"
+              }
               aria-label="分享"
               onClick={() => setShareOpen(true)}
             >
               <ShareIcon /><span className="lbl">分享</span>
+              {(doc.pendingRequests ?? 0) > 0 ? (
+                <span className="w-btn-alert" data-testid="share-pending" title={`${doc.pendingRequests} 条编辑权限申请待处理`}>{doc.pendingRequests}</span>
+              ) : null}
             </button>
           )}
         </div>
@@ -1675,14 +1708,12 @@ export function DocPage({
                 <button className="w-btn sm primary" onClick={() => navigate("/docs")}>去登录</button>
               </>
             ) : reqState === "sent" ? (
-              <span>✓ 申请已发送,请等待所有者({doc.ownerName})开通编辑权限</span>
-            ) : reqState === "offline" ? (
-              <span>所有者({doc.ownerName})未绑定飞书,请线下联系开通权限</span>
+              <span>✓ 申请已提交,等待{doc.ownerName ? `所有者 ${doc.ownerName} ` : "所有者"}在分享面板里处理</span>
             ) : (
               <>
                 <span>🔒 此文档对你只读,编辑需要所有者({doc.ownerName})授权</span>
                 <button className="w-btn sm primary" disabled={reqState === "sending"} onClick={requestAccess}>
-                  {reqState === "sending" ? "发送中…" : "申请编辑权限"}
+                  {reqState === "sending" ? "提交中…" : "申请编辑权限"}
                 </button>
               </>
             )}

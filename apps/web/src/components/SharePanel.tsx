@@ -1,10 +1,12 @@
 /**
- * 分享面板:邀请(搜索+角色)/ 协作者列表 / 链接分享开关 / 导出(Task 29)。
+ * 分享面板:待处理的编辑权限申请 / 邀请(搜索+角色)/ 协作者列表 / 链接分享开关 / 导出(Task 29)。
  * manager 及以上可见。
  */
-import { useEffect, useState } from "react";
-import { api } from "../lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { api, type DocAccessRequest } from "../lib/api";
 import { copyText } from "../lib/clipboard";
+import { avatarColor, initials } from "./kb/KbBits";
+import { relTime } from "../lib/relTime";
 
 export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; docTitle: string; role: string }): React.ReactNode {
   const [fetchedRole, setFetchedRole] = useState<string | null>(null);
@@ -14,6 +16,11 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
   const [inviteRole, setInviteRole] = useState("editor");
   const [linkShare, setLinkShare] = useState<"none" | "read">("none");
   const [msg, setMsg] = useState<string | null>(null);
+  const [requests, setRequests] = useState<DocAccessRequest[]>([]);
+  const [busyId, setBusyId] = useState<number | null>(null);
+
+  const canManage = myRole === "owner" || myRole === "manager" || fetchedRole === "owner" || fetchedRole === "manager";
+  const shareUrl = `${location.origin}/#/doc/${docId}/read`;
 
   useEffect(() => {
     api.getDoc(docId).then((d) => {
@@ -23,8 +30,43 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
     api.listCollaborators(docId).then((r) => setCollaborators(r.collaborators)).catch(() => {});
   }, [docId]);
 
-  const canManage = myRole === "owner" || myRole === "manager" || fetchedRole === "owner" || fetchedRole === "manager";
-  const shareUrl = `${location.origin}/#/doc/${docId}/read`;
+  const loadRequests = useCallback((): void => {
+    // 没权限(404)时静默:这一块只在 manager 及以上时渲染
+    api.listDocAccessRequests(docId).then((r) => setRequests(r.requests)).catch(() => {});
+  }, [docId]);
+
+  // 待处理的编辑权限申请;有人新申请、或别处处理了同一篇文档的申请时跟着变
+  useEffect(() => {
+    if (!canManage) return;
+    const onAccess = (e: Event): void => {
+      if ((e as CustomEvent<{ docId?: number }>).detail?.docId === docId) loadRequests();
+    };
+    loadRequests();
+    window.addEventListener("velora:doc-access-changed", onAccess);
+    return () => window.removeEventListener("velora:doc-access-changed", onAccess);
+  }, [canManage, docId, loadRequests]);
+
+  const settle = (req: DocAccessRequest, action: "approve" | "reject"): void => {
+    if (busyId != null) return;
+    setBusyId(req.id);
+    const call =
+      action === "approve" ? api.approveDocAccessRequest(docId, req.id) : api.rejectDocAccessRequest(docId, req.id);
+    call
+      .then(() => {
+        setRequests((prev) => prev.filter((r) => r.id !== req.id));
+        setMsg(action === "approve" ? `已同意 ${req.displayName} 编辑` : `已拒绝 ${req.displayName} 的申请`);
+        // 侧栏计数、分享按钮上的角标、申请人那边的页面都据此刷新
+        window.dispatchEvent(new CustomEvent("velora:doc-access-changed", { detail: { docId } }));
+        window.dispatchEvent(new Event("velora:docs-changed"));
+        return api.listCollaborators(docId).then((r) => setCollaborators(r.collaborators));
+      })
+      .catch((e) => {
+        setMsg(e instanceof Error ? e.message : String(e));
+        // 可能已被别的管理员处理:以服务端为准重拉
+        loadRequests();
+      })
+      .finally(() => setBusyId(null));
+  };
 
   if (!canManage) {
     return (
@@ -37,7 +79,28 @@ export function SharePanel({ docId, docTitle, role: myRole }: { docId: number; d
   return (
     <section className="w-share">
       <h3>分享与协作</h3>
-      
+
+      {requests.length > 0 ? (
+        // 样式复用知识库「待处理的加入申请」那一组(.w-kb-req*)
+        <div className="w-kb-reqs">
+          <div className="w-kb-reqs-head">
+            <span className="t">🙋 申请编辑权限</span>
+            <span className="c">{requests.length}</span>
+          </div>
+          {requests.map((r) => (
+            <div className="w-kb-req" key={r.id}>
+              <span className="w-kb-av" style={{ background: avatarColor(r.displayName) }}>{initials(r.displayName)}</span>
+              <div className="who">
+                <div className="n">{r.displayName}</div>
+                <div className="e">{relTime(r.createdAt)}申请</div>
+              </div>
+              <button type="button" className="w-btn sm primary" disabled={busyId != null} onClick={() => settle(r, "approve")}>同意</button>
+              <button type="button" className="w-btn sm" disabled={busyId != null} onClick={() => settle(r, "reject")}>拒绝</button>
+            </div>
+          ))}
+        </div>
+      ) : null}
+
       <div className="row">
         链接分享:
         <select className="w-select"

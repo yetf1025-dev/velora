@@ -57,6 +57,13 @@
       "when": 1796885185691,
       "tag": "0008_kb_access_requests",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "5",
+      "when": 1796889876005,
+      "tag": "0009_doc_access_requests",
+      "breakpoints": true
     }
   ]
 }

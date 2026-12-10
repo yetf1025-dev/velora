@@ -17,7 +17,7 @@ import {
 } from "../lib/assets";
 import { validateAndNormalize } from "../lib/docValidate";
 import { revalidateAnchors } from "../lib/anchor";
-import { accessDoc, atLeast, collaboratorsOfDoc, recipientsOfDoc, roleOf, roleOfKb, softDeleteDoc } from "../lib/perm";
+import { accessDoc, atLeast, collaboratorsOfDoc, recipientsOfDoc, roleOf, roleOfKb, softDeleteDoc, type Role } from "../lib/perm";
 import { broadcast, notifyDocsChanged } from "../lib/wsHub";
 import { notifyInvite, notifyUser } from "../lib/notify";
 import type { MiddlewareHandler } from "hono";
@@ -31,7 +31,7 @@ const docsAuth: MiddlewareHandler<AppEnv> = async (c, next) => {
   }
   return authMiddleware(c, next);
 };
-import { docAssets, docCollaborators, docRevisions, docStars, documents, folders, kbFolders, kbMembers, knowledgeBases, users } from "../schema";
+import { docAccessRequests, docAssets, docCollaborators, docRevisions, docStars, documents, folders, kbFolders, kbMembers, knowledgeBases, users } from "../schema";
 
 /** :id 参数解析:非整数(NaN/小数/空串)返回 null,路由据此 404,绝不进 SQL */
 function intParam(raw: string): number | null {
@@ -284,7 +284,9 @@ docsRoute.get("/docs", async (c) => {
       ),
     )
     .orderBy(desc(documents.updatedAt), desc(documents.id));
-  return c.json({ docs: rows });
+  // 这里的行都是我 owner / manager 的文档:待处理的编辑申请数可以直接给
+  const pending = await pendingCountsOf(rows.map((r) => r.id));
+  return c.json({ docs: rows.map((r) => ({ ...r, pendingRequests: pending.get(r.id) ?? 0 })) });
 });
 
 /** GET /api/docs/shared —— 分享给我的(非 owner/manager 角色) */
@@ -312,7 +314,8 @@ docsRoute.get("/docs/shared", async (c) => {
       ),
     )
     .orderBy(desc(documents.updatedAt), desc(documents.id));
-  return c.json({ docs: rows });
+  const myPending = await pendingDocIdsOf(user.id, rows.map((r) => r.id));
+  return c.json({ docs: rows.map((r) => ({ ...r, applied: myPending.has(r.id) })) });
 });
 
 /** PUT /api/docs/:id/star —— 收藏(reader 及以上;个人视角,幂等) */
@@ -398,6 +401,13 @@ docsRoute.get("/docs/:id", async (c) => {
     kbName,
     kbIcon,
     kbPath,
+    /** 待处理的编辑申请数(只有个人文档的 owner / manager 看得到) */
+    pendingRequests:
+      !viaLinkShare && doc.kbId == null && atLeast(role, "manager")
+        ? ((await pendingCountsOf([docId])).get(docId) ?? 0)
+        : 0,
+    /** 我已申请编辑、还在等处理 */
+    applied: uid > 0 && !WRITE_ROLES.has(role) && (await pendingDocIdsOf(uid, [docId])).has(docId),
   });
 });
 
@@ -871,6 +881,13 @@ docsRoute.post("/docs/:id/collaborators", async (c) => {
       role: targetRole as "owner" | "manager" | "editor" | "reader",
     });
   }
+  // 直接把人升成可编辑(及以上)= 他此前的申请算通过,不再出现在待处理里
+  if (targetRole != null && WRITE_ROLES.has(targetRole)) {
+    await db
+      .update(docAccessRequests)
+      .set({ status: "approved", handledBy: user.id, handledAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(docAccessRequests.docId, docId), eq(docAccessRequests.userId, targetUser), eq(docAccessRequests.status, "pending")));
+  }
   // 飞书机器人通知(T30;未绑定/失败静默)
   const [docRow] = await db.select({ title: documents.title }).from(documents).where(eq(documents.id, docId));
   notifyInvite(docId, docRow?.title ?? "", targetUser);
@@ -926,14 +943,138 @@ docsRoute.delete("/docs/:id/collaborators/:userId", async (c) => {
     return c.json({ error: { code: "FORBIDDEN", message: "仅 owner 可移除 owner" } }, 403);
   }
   await db.delete(docCollaborators).where(eq(docCollaborators.id, existing.id));
+  // 把人移出文档 = 他此前的申请算拒绝
+  await db
+    .update(docAccessRequests)
+    .set({ status: "rejected", handledBy: user.id, handledAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(docAccessRequests.docId, docId), eq(docAccessRequests.userId, targetUser), eq(docAccessRequests.status, "pending")));
   return c.json({ ok: true });
 });
 
-/** POST /api/docs/:id/access-request —— 申请编辑权限(Web 只读用户触发)。
- *  飞书私聊通知 owner(未绑定则返回 delivered:false 供前端提示线下联系);
- *  内存限频:同一用户同一文档 1 小时最多 1 次。 */
-const accessRequestAt = new Map<string, number>();
+/* ---------------- 申请编辑权限(站内可见、可处理;飞书通知只是附加渠道) ---------------- */
 
+/** 待处理的申请 = 状态 pending,且申请人还不是可编辑(已被直接升级的不算) */
+const requesterNotWriter = sql`NOT EXISTS(SELECT 1 FROM doc_collaborators c WHERE c.doc_id = ${docAccessRequests.docId} AND c.user_id = ${docAccessRequests.userId} AND c.role IN ('editor', 'manager', 'owner'))`;
+
+function pendingInDoc(docId: number) {
+  return and(eq(docAccessRequests.docId, docId), eq(docAccessRequests.status, "pending"), requesterNotWriter);
+}
+
+/** 每篇文档待处理的申请数。只有 owner / manager 该看到,由调用方决定是否透出 */
+async function pendingCountsOf(docIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  if (docIds.length === 0) return out;
+  const rows = await db
+    .select({ docId: docAccessRequests.docId, c: sql<number>`count(*)` })
+    .from(docAccessRequests)
+    .where(and(inArray(docAccessRequests.docId, docIds), eq(docAccessRequests.status, "pending"), requesterNotWriter))
+    .groupBy(docAccessRequests.docId);
+  for (const r of rows) out.set(r.docId, Number(r.c));
+  return out;
+}
+
+/** 我提交过、还在等处理的申请落在哪些文档 */
+async function pendingDocIdsOf(userId: number, docIds: number[]): Promise<Set<number>> {
+  if (docIds.length === 0) return new Set();
+  const rows = await db
+    .select({ docId: docAccessRequests.docId })
+    .from(docAccessRequests)
+    .where(
+      and(
+        eq(docAccessRequests.userId, userId),
+        eq(docAccessRequests.status, "pending"),
+        inArray(docAccessRequests.docId, docIds),
+      ),
+    );
+  return new Set(rows.map((r) => r.docId));
+}
+
+/** 能处理这篇文档申请的人(owner / manager) */
+async function managerIdsOfDoc(docId: number): Promise<number[]> {
+  const rows = await db
+    .select({ userId: docCollaborators.userId })
+    .from(docCollaborators)
+    .where(and(eq(docCollaborators.docId, docId), inArray(docCollaborators.role, ["owner", "manager"])));
+  return rows.map((r) => r.userId);
+}
+
+/** 记一次申请;返回是否为"新申请"(需要提醒)。同一 (文档, 人) 只有一行:
+ *  还在等处理时重复点击什么都不动;被拒后重新申请 → 回到 pending 并刷新时间 */
+export async function recordDocAccessRequest(docId: number, userId: number): Promise<boolean> {
+  const [existing] = await db
+    .select()
+    .from(docAccessRequests)
+    .where(and(eq(docAccessRequests.docId, docId), eq(docAccessRequests.userId, userId)));
+  const now = new Date();
+  if (existing?.status === "pending") return false;
+  if (existing) {
+    await db
+      .update(docAccessRequests)
+      .set({ status: "pending", createdAt: now, updatedAt: now, handledBy: null, handledAt: null })
+      .where(eq(docAccessRequests.id, existing.id));
+    return true;
+  }
+  try {
+    await db.insert(docAccessRequests).values({ docId, userId });
+  } catch (e) {
+    // 双击等并发首申请撞唯一键:另一条请求已经记下,按"不是新申请"处理
+    if ((e as { code?: string })?.code === "ER_DUP_ENTRY") return false;
+    throw e;
+  }
+  return true;
+}
+
+/** 处理申请的权限:个人文档的 owner / manager;不通过时给出与协作者接口一致的 404 */
+async function docManagerOrDeny(userId: number, docId: number): Promise<{ role: Role; title: string } | { denied: Response }> {
+  const access = await accessDoc(userId, docId, { allowLinkShare: false });
+  if (!access || access.doc.kbId != null || !atLeast(access.role, "manager")) {
+    return { denied: Response.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, { status: 404 }) };
+  }
+  return { role: access.role, title: access.doc.title };
+}
+
+/** 把一条申请改成目标状态。只有 pending 才改得到:两名管理员同时点,只有一个人成功。
+ *  返回 null = 不是这篇文档的申请;"gone" = 已被处理;否则返回申请人 */
+async function settleDocRequest(
+  docId: number,
+  requestId: number,
+  status: "approved" | "rejected",
+  handlerId: number,
+  /** 同意时把申请人升为可编辑(已是可编辑或更高则不动) */
+  grantEdit: boolean,
+): Promise<{ userId: number } | "gone" | null> {
+  const now = new Date();
+  return db.transaction(async (tx) => {
+    // 锁住这一行再判断状态:并发处理时,后到的事务等前者提交后才读到这里
+    const [req] = await tx
+      .select({ userId: docAccessRequests.userId, status: docAccessRequests.status })
+      .from(docAccessRequests)
+      .where(and(eq(docAccessRequests.id, requestId), eq(docAccessRequests.docId, docId)))
+      .for("update");
+    if (!req) return null;
+    if (req.status !== "pending") return "gone";
+    await tx
+      .update(docAccessRequests)
+      .set({ status, handledBy: handlerId, handledAt: now, updatedAt: now })
+      .where(eq(docAccessRequests.id, requestId));
+    if (grantEdit) {
+      const [collab] = await tx
+        .select()
+        .from(docCollaborators)
+        .where(and(eq(docCollaborators.docId, docId), eq(docCollaborators.userId, req.userId)))
+        .for("update");
+      if (!collab) {
+        await tx.insert(docCollaborators).values({ docId, userId: req.userId, role: "editor" });
+      } else if (collab.role === "reader") {
+        await tx.update(docCollaborators).set({ role: "editor" }).where(eq(docCollaborators.id, collab.id));
+      }
+    }
+    return { userId: req.userId };
+  });
+}
+
+/** POST /api/docs/:id/access-request —— 申请编辑权限(Web 只读用户触发)。
+ *  申请落库,owner/manager 在站内处理;飞书通知只是附加渠道,delivered 只表示是否送出 */
 docsRoute.post("/docs/:id/access-request", async (c) => {
   const user = c.get("user");
   const docId = intParam(c.req.param("id"));
@@ -947,20 +1088,98 @@ docsRoute.post("/docs/:id/access-request", async (c) => {
   if (!role && doc.linkShare !== "read") {
     return c.json({ error: { code: "NOT_FOUND", message: "文档不存在或无权限" } }, 404);
   }
+  if (role && WRITE_ROLES.has(role)) return c.json({ ok: true, already: true, applied: false, delivered: false, ownerName: "" });
 
-  const key = `${user.id}:${docId}`;
-  if (Date.now() - (accessRequestAt.get(key) ?? 0) < 3600_000) {
-    return c.json({ ok: true, throttled: true, delivered: true, ownerName: "" });
+  const fresh = await recordDocAccessRequest(docId, user.id);
+  const [owner] = await db
+    .select({ displayName: users.displayName, feishuOpenId: users.feishuOpenId })
+    .from(users)
+    .where(eq(users.id, doc.ownerId));
+  const ownerName = owner?.displayName ?? "";
+  // 重复点击不重复打扰;送不送得出都不影响申请本身
+  const delivered = fresh && owner?.feishuOpenId != null;
+  if (delivered) {
+    await notifyUser(
+      owner.feishuOpenId,
+      `【Velora】${user.displayName} 申请编辑「${doc.title}」的权限,请到分享面板处理`,
+      `/#/doc/${docId}/read`,
+    );
   }
-  accessRequestAt.set(key, Date.now());
+  // 站内实时提醒:能处理的人开着任意一篇文档,就能在侧栏看到角标并收到提示
+  if (fresh) {
+    notifyDocsChanged(await managerIdsOfDoc(docId), { kind: "accessRequest", docId, title: doc.title, by: user.displayName });
+  }
+  return c.json({ ok: true, applied: true, delivered, ownerName });
+});
 
-  const [owner] = await db.select().from(users).where(eq(users.id, doc.ownerId));
-  await notifyUser(
-    owner?.feishuOpenId ?? null,
-    `【Velora】${user.displayName} 申请编辑「${doc.title}」的权限,请到协作者面板为其开通`,
-    `/#/doc/${docId}/read`,
-  );
-  return c.json({ ok: true, delivered: owner?.feishuOpenId != null, ownerName: owner?.displayName ?? "" });
+/** GET /api/docs/:id/access-requests —— 待处理的申请(owner/manager) */
+docsRoute.get("/docs/:id/access-requests", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  if (docId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await docManagerOrDeny(user.id, docId);
+  if ("denied" in gate) return gate.denied;
+  const rows = await db
+    .select({
+      id: docAccessRequests.id,
+      userId: docAccessRequests.userId,
+      displayName: users.displayName,
+      username: users.username,
+      createdAt: docAccessRequests.createdAt,
+    })
+    .from(docAccessRequests)
+    .innerJoin(users, eq(users.id, docAccessRequests.userId))
+    .where(pendingInDoc(docId))
+    .orderBy(docAccessRequests.createdAt);
+  return c.json({ requests: rows });
+});
+
+/** POST /api/docs/:id/access-requests/:requestId/approve —— 同意:申请人升为可编辑 */
+docsRoute.post("/docs/:id/access-requests/:requestId/approve", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  const requestId = intParam(c.req.param("requestId"));
+  if (docId === null || requestId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await docManagerOrDeny(user.id, docId);
+  if ("denied" in gate) return gate.denied;
+  const result = await settleDocRequest(docId, requestId, "approved", user.id, true);
+  if (result === null) return c.json({ error: { code: "NOT_FOUND", message: "申请不存在" } }, 404);
+  if (result === "gone") return c.json({ error: { code: "CONFLICT", message: "这条申请已被处理" } }, 409);
+  // 申请人的页面据此刷新权限(不用手动重载);侧栏计数靠同一个事件同步
+  notifyDocsChanged([...new Set([...(await recipientsOfDoc(docId)), result.userId])], {
+    kind: "accessApproved",
+    docId,
+    title: gate.title,
+    by: user.displayName,
+    userId: result.userId,
+  });
+  void (async () => {
+    const [applicant] = await db.select({ feishuOpenId: users.feishuOpenId }).from(users).where(eq(users.id, result.userId));
+    if (applicant) await notifyUser(applicant.feishuOpenId, `【Velora】${user.displayName} 已同意你编辑「${gate.title}」`, `/#/doc/${docId}/read`);
+  })().catch(() => {});
+  return c.json({ ok: true, userId: result.userId });
+});
+
+/** POST /api/docs/:id/access-requests/:requestId/reject —— 拒绝(不另行通知申请人;对方可以重新申请) */
+docsRoute.post("/docs/:id/access-requests/:requestId/reject", async (c) => {
+  const user = c.get("user");
+  const docId = intParam(c.req.param("id"));
+  const requestId = intParam(c.req.param("requestId"));
+  if (docId === null || requestId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await docManagerOrDeny(user.id, docId);
+  if ("denied" in gate) return gate.denied;
+  const result = await settleDocRequest(docId, requestId, "rejected", user.id, false);
+  if (result === null) return c.json({ error: { code: "NOT_FOUND", message: "申请不存在" } }, 404);
+  if (result === "gone") return c.json({ error: { code: "CONFLICT", message: "这条申请已被处理" } }, 409);
+  // 申请人会收到"未通过";对方仍然可以重新申请
+  notifyDocsChanged([...new Set([...(await recipientsOfDoc(docId)), result.userId])], {
+    kind: "accessRejected",
+    docId,
+    title: gate.title,
+    by: user.displayName,
+    userId: result.userId,
+  });
+  return c.json({ ok: true, userId: result.userId });
 });
 
 /** Content-Disposition:ASCII fallback + RFC 5987 filename*(中文文件名) */

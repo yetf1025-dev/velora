@@ -52,6 +52,14 @@ export type KbMember = {
 export type DocSummary = {
   id: number; title: string; version: number; updatedAt: string; role: string; folderId: number | null;
   starred: boolean; kind?: "doc" | "mindmap";
+  /** 待处理的编辑申请数(只有我 owner / manager 的文档才带) */
+  pendingRequests?: number;
+  /** 我(只读协作者)已申请编辑、还在等处理 */
+  applied?: boolean;
+};
+/** 一条待处理的编辑权限申请 */
+export type DocAccessRequest = {
+  id: number; userId: number; displayName: string; username: string; createdAt: string;
 };
 export type ApiToken = {
   id: number; name: string; prefix: string; createdAt: string; lastUsedAt: string | null;
@@ -69,7 +77,7 @@ export const api = {
   listDocs: () => request<{ docs: DocSummary[] }>("/api/docs"),
   listShared: () => request<{ docs: DocSummary[] }>("/api/docs/shared"),
   getDoc: (id: number) =>
-    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean; folderId: number | null; viaLinkShare: boolean; kbId: number | null; kbFolderId: number | null; kbName: string | null; kbIcon: string | null; kbPath: { id: number; name: string }[] }>(`/api/docs/${id}`),
+    request<{ id: number; title: string; contentMd: string; version: number; role: string; canEdit: boolean; ownerName: string; linkShare: "none" | "read"; updatedAt: string; starred: boolean; folderId: number | null; viaLinkShare: boolean; kbId: number | null; kbFolderId: number | null; kbName: string | null; kbIcon: string | null; kbPath: { id: number; name: string }[]; pendingRequests: number; applied: boolean }>(`/api/docs/${id}`),
   starDoc: (id: number) =>
     request<{ starred: boolean }>(`/api/docs/${id}/star`, { method: "PUT" }),
   unstarDoc: (id: number) =>
@@ -224,10 +232,19 @@ export const api = {
     `/api/docs/${id}/export${filename ? `?filename=${encodeURIComponent(filename)}` : ""}`,
   listAssets: (id: number) =>
     request<{ assets: { assetId: number; filename: string }[] }>(`/api/docs/${id}/assets`),
+  /** 申请编辑权限:申请落库、所有者在站内处理;delivered 只表示是否送出了飞书通知 */
   requestAccess: (id: number) =>
-    request<{ ok: boolean; throttled?: boolean; delivered: boolean; ownerName: string }>(`/api/docs/${id}/access-request`, {
+    request<{ ok: boolean; applied: boolean; delivered: boolean; already?: boolean; ownerName: string }>(`/api/docs/${id}/access-request`, {
       method: "POST",
     }),
+  /** 待处理的编辑权限申请(仅文档的 owner / manager) */
+  listDocAccessRequests: (id: number) =>
+    request<{ requests: DocAccessRequest[] }>(`/api/docs/${id}/access-requests`),
+  /** 同意 = 申请人升为可编辑 */
+  approveDocAccessRequest: (id: number, requestId: number) =>
+    request<{ ok: boolean }>(`/api/docs/${id}/access-requests/${requestId}/approve`, { method: "POST" }),
+  rejectDocAccessRequest: (id: number, requestId: number) =>
+    request<{ ok: boolean }>(`/api/docs/${id}/access-requests/${requestId}/reject`, { method: "POST" }),
   listRevisions: (id: number) =>
     request<{ revisions: { version: number; displayName: string; createdAt: string }[] }>(`/api/docs/${id}/revisions`),
   getRevision: (id: number, version: number) =>

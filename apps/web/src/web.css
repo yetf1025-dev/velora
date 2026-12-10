@@ -400,6 +400,7 @@ a:hover { text-decoration: underline; }
 .w-navitem .ico { flex: none; width: 18px; display: inline-flex; align-items: center; justify-content: center; opacity: 0.9; }
 .w-navitem .lbl { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .w-navitem .cnt { flex: none; font-size: 11px; color: var(--text-3); }
+/* 侧栏入口的红色数字角标(有编辑权限申请待处理时才出现;知识库那个同款,定义在 kb.css) */
 .w-navtitle {
   font-size: 11.5px; color: #9aa5b8; letter-spacing: 0.05em;
   padding: 16px 12px 6px;
@@ -528,6 +529,8 @@ a:hover { text-decoration: underline; }
   font-size: 11px; line-height: 1; color: var(--text-3); white-space: nowrap; pointer-events: none;
   transition: opacity var(--vl-transition), margin var(--vl-transition);
 }
+/* 有编辑权限申请待处理的文档行:行尾常显一个琥珀色徽标(所有者不打开文档也看得到有人申请) */
+.w-side-doc .m-req { background: #fff7e6; border-color: #f6d9a8; color: #b45309; font-weight: 650; }
 /* 「最近」的打开时间是行里常显的信息,不是标签:轻量的纯文字(无边框、无胶囊) */
 .w-side-doc .m-time {
   height: auto; padding: 0; border: 0; border-radius: 0; background: transparent;
@@ -617,6 +620,12 @@ a.w-card:hover { text-decoration: none; }
 .w-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
 .w-btn.primary:hover:not(:disabled) { background: var(--primary-hover); }
 .w-btn.sm { padding: 4px 10px; font-size: 12px; border-radius: 6px; }
+/* 按钮里的红色数字角标:分享按钮上的「N 条编辑权限申请待处理」 */
+.w-btn-alert {
+  flex: none; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 999px;
+  display: inline-grid; place-items: center;
+  background: #ef4444; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums;
+}
 
 /* ---- 表单 ---- */
 .w-input, .w-select {
@@ -1516,6 +1525,7 @@ a.w-card:hover { text-decoration: none; }
 .w-side-doc-wrap:hover > .w-side-doc .w-side-doc-ops::before,
 .w-side-doc-wrap:focus-within > .w-side-doc .w-side-doc-ops::before,
 .w-side-doc-ops:has(.m-time)::before,
+.w-side-doc-ops:has(.m-req)::before,
 .w-side-doc-ops:has(.w-side-doc-star.on)::before { opacity: 1; }
 /* 未收藏的行:星标平时不显,悬停 / 键盘聚焦这一行时淡入 */
 .w-side-doc-star { opacity: 0; transition: opacity var(--vl-transition); }

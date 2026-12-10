@@ -86,6 +86,27 @@ export const kbFolders = mysqlTable("kb_folders", {
   kbParentIdx: index("kb_folders_kb_parent_idx").on(t.kbId, t.parentId),
 }));
 
+/** 知识库申请访问:可发现库的非成员申请加入,owner/manager 在站内处理(飞书通知只是附加渠道)。
+ *  同一 (库, 人) 只保留一行:pending → approved(已成为成员)/ rejected;被拒后可重新申请(回到 pending)。 */
+export const kbAccessRequests = mysqlTable("kb_access_requests", {
+  id: int("id").autoincrement().primaryKey(),
+  kbId: int("kb_id")
+    .notNull()
+    .references(() => knowledgeBases.id, { onDelete: "cascade" }),
+  userId: int("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  status: mysqlEnum("status", ["pending", "approved", "rejected"]).notNull().default("pending"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow(),
+  /** 处理人与处理时间(未处理为 null;处理人账号被删则置空) */
+  handledBy: int("handled_by").references(() => users.id, { onDelete: "set null" }),
+  handledAt: timestamp("handled_at"),
+}, (t) => ({
+  kbUserUq: uniqueIndex("kb_access_requests_kb_user_uq").on(t.kbId, t.userId),
+  kbStatusIdx: index("kb_access_requests_kb_status_idx").on(t.kbId, t.status),
+}));
+
 export const documents = mysqlTable("documents", {
   id: int("id").autoincrement().primaryKey(),
   title: varchar("title", { length: 512 }).notNull(),
@@ -227,6 +248,7 @@ export const knowledgeBasesRelations = relations(knowledgeBases, ({ one, many })
   owner: one(users, { fields: [knowledgeBases.ownerId], references: [users.id] }),
   members: many(kbMembers),
   folders: many(kbFolders),
+  accessRequests: many(kbAccessRequests),
 }));
 
 export const kbMembersRelations = relations(kbMembers, ({ one }) => ({

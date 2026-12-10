@@ -17,6 +17,7 @@ import { ChevronIcon, ClockIcon, FileIcon, FolderIcon, MindmapIcon, PeopleIcon, 
 import { readRecent } from "../lib/recent";
 import { MoveToKbDialog } from "../components/kb/MoveToKbDialog";
 import { KbIcon } from "../components/kb/KbBits";
+import { pendingKbRequests } from "../lib/kbAccess";
 import { SideMenu } from "../components/SideMenu";
 
 const ROLE_LABEL: Record<string, string> = {
@@ -193,6 +194,22 @@ export function DocListPanel({
       }
     })();
   }, [route, reloadTick]);
+
+  // 「知识库」入口的待处理角标:知识库有变化(申请被处理 / 成员变动)、或切回这个标签页时,重拉知识库列表
+  useEffect(() => {
+    const refreshKbs = (): void => {
+      api.listKbs().then((r) => setKbs(r.kbs)).catch(() => {});
+    };
+    const onVisible = (): void => {
+      if (document.visibilityState === "visible") refreshKbs();
+    };
+    window.addEventListener("velora:kb-changed", refreshKbs);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("velora:kb-changed", refreshKbs);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
 
   // 进入面板/路由变化时刷新「最近」(DocPage 打开文档会写 localStorage)
   useEffect(() => {
@@ -739,14 +756,17 @@ export function DocListPanel({
     : tab === "recent" ? "还没有打开过文档" : tab === "starred" ? "暂无收藏——把鼠标放到文档上点 ☆" : tab === "shared" ? "暂无共享文档" : "暂无文档——点上方按钮,或把 .md 文件拖进侧栏";
 
   const showTree = tab === "mine" && !searching;
+  /** 我管理的知识库里,还在等处理的加入申请总数:「知识库」入口的角标 */
+  const pendingReq = pendingKbRequests(kbs);
 
   /* ── 知识库列表模式:侧栏只列「我的知识库」 ── */
   if (kbListMode && !collapsed) {
     const joinedKbs = kbs.filter((k) => k.role != null);
-    const navRow = (active: boolean, icon: React.ReactNode, label: string, count: number, onClick: () => void): React.ReactNode => (
+    const navRow = (active: boolean, icon: React.ReactNode, label: string, count: number, onClick: () => void, alert = 0): React.ReactNode => (
       <button type="button" className={`w-navitem ${active ? "active" : ""}`} onClick={onClick}>
         <span className="ico">{icon}</span>
         <span className="lbl">{label}</span>
+        {alert > 0 ? <span className="w-nav-alert" title={`${alert} 条知识库加入申请待处理`}>{alert}</span> : null}
         <span className="cnt">{count}</span>
       </button>
     );
@@ -765,7 +785,7 @@ export function DocListPanel({
           navigate("/docs");
           setTimeout(() => window.dispatchEvent(new CustomEvent("velora:docs-tab", { detail: { tab: "shared" } })), 30);
         })}
-        {navRow(true, <span style={{ fontSize: 13 }}>📚</span>, "知识库", joinedKbs.length, () => navigate("/kb"))}
+        {navRow(true, <span style={{ fontSize: 13 }}>📚</span>, "知识库", joinedKbs.length, () => navigate("/kb"), pendingReq)}
 
         <div className="w-navtitle">我的知识库</div>
         <div className="w-kb-side-scroll w-kb-side-kblist">
@@ -798,7 +818,14 @@ export function DocListPanel({
           <button type="button" title="最近打开" onClick={() => { setTab("recent"); expandSidebar(); }}><ClockIcon /></button>
           <button type="button" title="收藏" onClick={() => { setTab("starred"); expandSidebar(); }}><StarIcon filled={false} /></button>
           <button type="button" title="与我共享" onClick={() => { setTab("shared"); expandSidebar(); }}><PeopleIcon /></button>
-          <button type="button" title="知识库" onClick={() => { expandSidebar(); navigate("/kb"); }}><span style={{ fontSize: 14 }}>📚</span></button>
+          <button
+            type="button"
+            title={pendingReq > 0 ? `知识库(${pendingReq} 条加入申请待处理)` : "知识库"}
+            onClick={() => { expandSidebar(); navigate("/kb"); }}
+          >
+            <span style={{ fontSize: 14 }}>📚</span>
+            {pendingReq > 0 ? <i className="w-mini-dot" /> : null}
+          </button>
         </div>
         <div className="w-mini-actions">
           <button type="button" title="新建文档" onClick={() => void newDoc()}><span className="plus">＋</span></button>
@@ -892,6 +919,7 @@ export function DocListPanel({
       >
         <span className="ico"><span style={{ fontSize: 13 }}>📚</span></span>
         <span className="lbl">知识库</span>
+        {pendingReq > 0 ? <span className="w-nav-alert" title={`${pendingReq} 条知识库加入申请待处理`}>{pendingReq}</span> : null}
         <span className="cnt">{kbs.filter((k) => k.role != null).length}</span>
       </button>
 

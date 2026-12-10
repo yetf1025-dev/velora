@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, type KbDetail, type KbDoc, type KbFolder } from "../../lib/api";
 import { KbIcon, RoleBadge } from "./KbBits";
 import { KbSettings } from "./KbSettings";
+import { applyNotice } from "../../lib/kbAccess";
 import { toast } from "../Toast";
 import { FileIcon, FolderIcon, MindmapIcon } from "../icons";
 import { SideMenu } from "../SideMenu";
@@ -56,6 +57,7 @@ export function KbSidebar({
       .then((d) => {
         setDetail(d);
         setErr(null);
+        setApplied(d.applied);
         if (d.role == null) return;
         void Promise.all([api.listKbFolders(kbId), api.listKbDocs(kbId)])
           .then(([f, ds]) => {
@@ -523,12 +525,13 @@ export function KbSidebar({
           style={{ margin: "8px 12px" }}
           disabled={applied}
           onClick={() => api.requestKbAccess(kbId).then((r) => {
-            setApplied(true);
-            showNote(r.already ? "你已经在知识库里" : "申请已发送");
-            if (r.already) reload();
+            setApplied(!r.already);
+            const notice = applyNotice(r);
+            showNote(notice.detail ? `${notice.title}:${notice.detail}` : notice.title);
+            reload();
           }).catch((e) => showNote(e instanceof Error ? e.message : String(e), "err"))}
         >
-          {applied ? "已申请" : "申请访问"}
+          {applied ? "已申请,等待管理员" : "申请访问"}
         </button>
         {note ? <div className={`w-kb-side-note ${note.tone}`}>{note.text}</div> : null}
       </aside>
@@ -612,6 +615,14 @@ export function KbSidebar({
       </div>
 
       <div className="w-kb-side-foot">
+        {canManage && detail.pendingRequests > 0 ? (
+          <button className="w-kb-side-req" onClick={() => {
+            setSettingsTab("members");
+            setSettingsOpen(true);
+          }}>
+            <span>🙋</span>加入申请待处理<span className="m">{detail.pendingRequests}</span>
+          </button>
+        ) : null}
         <button onClick={() => {
           setSettingsTab("members");
           setSettingsOpen(true);

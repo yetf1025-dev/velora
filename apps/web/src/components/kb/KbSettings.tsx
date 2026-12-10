@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, type KbDetail, type KbMember } from "../../lib/api";
 import { KB_ICONS, KbIcon, avatarColor, initials, roleLabel } from "./KbBits";
+import { KbAccessRequests } from "./KbAccessRequests";
 import { toast } from "../Toast";
 
 type Tab = "info" | "members" | "advanced";
@@ -215,6 +216,9 @@ export function KbSettings({
           {tab === "members" ? (
             <>
               {canManage ? (
+                <KbAccessRequests kbId={kbId} isOwner={isOwner} onChanged={load} />
+              ) : null}
+              {canManage ? (
                 <div style={{ padding: 12, margin: "2px 0 8px", background: "#f8faff", border: "1px solid var(--border)", borderRadius: 10 }}>
                   <label style={{ display: "block", fontSize: 12, fontWeight: 600, color: "var(--text-2)", marginBottom: 6 }}>邀请成员</label>
                   <div style={{ display: "flex", gap: 8 }}>
@@ -245,7 +249,7 @@ export function KbSettings({
                       })}
                     </div>
                   ) : null}
-                  <p className="w-kb-hint">邀请后立即生效;受邀成员会收到飞书通知。</p>
+                  <p className="w-kb-hint">邀请后立即生效;对方绑定了飞书的话会收到通知。</p>
                 </div>
               ) : null}
 
@@ -306,7 +310,7 @@ export function KbSettings({
         </div>
 
         <div className="w-kb-modal-foot">
-          <span className="note">变更会通过飞书通知相关成员</span>
+          <span className="note">对方绑定飞书时,变更会通过飞书通知</span>
           <span className="grow" />
           <button className="w-btn" onClick={onClose}>关闭</button>
           {tab === "info" && canManage ? (

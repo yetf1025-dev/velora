@@ -1,10 +1,13 @@
 /**
  * 知识库概览:`/kb/:id`。
  * Hero + 目录入口 + 最近更新 + 成员/信息侧栏;没权限时只给「申请访问」。
+ * owner/manager 在成员卡片上方看到「待处理的加入申请」。
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type KbDetail, type KbDoc, type KbFolder, type KbMember } from "../lib/api";
 import { KbAvatars, KbIcon, RoleBadge, avatarColor, initials, roleLabel } from "../components/kb/KbBits";
+import { KbAccessRequests } from "../components/kb/KbAccessRequests";
+import { applyNotice } from "../lib/kbAccess";
 import { relTime } from "../lib/relTime";
 import { FileIcon, FolderIcon, MindmapIcon } from "../components/icons";
 import { toast } from "../components/Toast";
@@ -25,6 +28,7 @@ export function KbHomePage({ kbId, navigate }: { kbId: number; navigate: (to: st
       .then((detail) => {
         setKb(detail);
         setErr(null);
+        setApplied(detail.applied);
         if (detail.role == null) return;
         void Promise.all([
           api.listKbFolders(kbId),
@@ -85,11 +89,11 @@ export function KbHomePage({ kbId, navigate }: { kbId: number; navigate: (to: st
   const apply = (): void => {
     api.requestKbAccess(kbId)
       .then((r) => {
-        setApplied(true);
-        toast("success", r.already ? "你已经在这个知识库里" : "申请已发送", {
-          detail: r.delivered ? "管理员会在飞书收到通知" : "管理员未绑定飞书,建议线下联系",
-        });
-        if (r.already) load();
+        setApplied(!r.already);
+        const notice = applyNotice(r);
+        toast("success", notice.title, notice.detail ? { detail: notice.detail } : {});
+        // 以服务端为准刷新"已申请"(刷新页面后也还在)
+        load();
       })
       .catch((e) => toast("error", "申请失败", { detail: e instanceof Error ? e.message : String(e) }));
   };
@@ -123,8 +127,13 @@ export function KbHomePage({ kbId, navigate }: { kbId: number; navigate: (to: st
           <p style={{ maxWidth: 420, lineHeight: 1.7 }}>{kb.description || "这个知识库还没有简介。"}</p>
           <div style={{ display: "flex", gap: 8 }}>
             <button className="w-btn" onClick={() => navigate("/kb")}>返回知识库列表</button>
-            <button className="w-btn primary" disabled={applied} onClick={apply}>{applied ? "已申请,等待管理员" : "申请访问"}</button>
+            <button className="w-btn primary" disabled={applied} onClick={apply}>{applied ? "已申请,等待管理员处理" : "申请访问"}</button>
           </div>
+          {applied ? (
+            <div style={{ fontSize: 12.5, color: "var(--text-3)" }}>
+              管理员{kb.ownerName ? ` ${kb.ownerName}` : ""}会在知识库里看到这条申请并处理
+            </div>
+          ) : null}
         </div>
       </div>
     );
@@ -227,6 +236,9 @@ export function KbHomePage({ kbId, navigate }: { kbId: number; navigate: (to: st
 
           <div>
             <div className="w-kb-aside" style={{ marginTop: 16 }}>
+              {kb.canManage ? (
+                <KbAccessRequests kbId={kbId} isOwner={kb.role === "owner"} compact onOpen={openSettings} />
+              ) : null}
               <h3>成员 · {kb.memberCount}</h3>
               {members.slice(0, 4).map((m) => (
                 <div className="w-kb-member" key={m.userId}>

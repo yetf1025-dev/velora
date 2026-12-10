@@ -2,6 +2,7 @@
  * 知识库路由:知识库 / 成员授权 / 库内目录 / 库内文档列表 / 申请访问。
  * 权限唯一来源是 kb_members(owner > manager > editor > reader);
  * 库内文档不看 doc_collaborators,也不支持单篇分享。
+ * 申请访问落库,owner/manager 在站内处理(飞书通知只是附加渠道)。
  */
 import { Hono } from "hono";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
@@ -9,7 +10,7 @@ import { db } from "../lib/db";
 import { authMiddleware, AppEnv } from "../middleware/auth";
 import { atLeast, roleOfKb, visibleKb, type Role } from "../lib/perm";
 import { notifyUser } from "../lib/notify";
-import { documents, kbFolders, kbMembers, knowledgeBases, users } from "../schema";
+import { documents, kbAccessRequests, kbFolders, kbMembers, knowledgeBases, users } from "../schema";
 
 export const kbsRoute = new Hono<AppEnv>();
 
@@ -27,11 +28,13 @@ async function kbRole(userId: number, kbId: number, min: Role): Promise<boolean>
   return atLeast(await roleOfKb(userId, kbId), min);
 }
 
-/** 文档/成员计数 + 最近更新时间(列表页一次性取,避免 N+1) */
-async function statsOf(kbIds: number[]): Promise<Map<number, { docCount: number; memberCount: number; lastUpdated: Date | null; members: string[] }>> {
-  const out = new Map<number, { docCount: number; memberCount: number; lastUpdated: Date | null; members: string[] }>();
+/** 文档/成员计数 + 待处理申请数 + 最近更新时间(列表页一次性取,避免 N+1) */
+type KbStats = { docCount: number; memberCount: number; pending: number; lastUpdated: Date | null; members: string[] };
+
+async function statsOf(kbIds: number[]): Promise<Map<number, KbStats>> {
+  const out = new Map<number, KbStats>();
   if (kbIds.length === 0) return out;
-  for (const id of kbIds) out.set(id, { docCount: 0, memberCount: 0, lastUpdated: null, members: [] });
+  for (const id of kbIds) out.set(id, { docCount: 0, memberCount: 0, pending: 0, lastUpdated: null, members: [] });
   const docRows = await db
     .select({
       kbId: documents.kbId,
@@ -61,7 +64,35 @@ async function statsOf(kbIds: number[]): Promise<Map<number, { docCount: number;
     cur.memberCount += 1;
     if (cur.members.length < 4) cur.members.push(r.displayName);
   }
+  const reqRows = await db
+    .select({ kbId: kbAccessRequests.kbId, c: sql<number>`count(*)` })
+    .from(kbAccessRequests)
+    .where(and(inArray(kbAccessRequests.kbId, kbIds), eq(kbAccessRequests.status, "pending"), requesterNotMember))
+    .groupBy(kbAccessRequests.kbId);
+  for (const r of reqRows) {
+    const cur = out.get(r.kbId);
+    if (cur) cur.pending = Number(r.c);
+  }
   return out;
+}
+
+/** 待处理的申请 = 状态 pending,且申请人还不是成员(已被直接邀请进库的不算) */
+const requesterNotMember = sql`NOT EXISTS(SELECT 1 FROM kb_members m WHERE m.kb_id = ${kbAccessRequests.kbId} AND m.user_id = ${kbAccessRequests.userId})`;
+
+/** 我提交过、还在等处理的申请落在哪些库 */
+async function pendingKbIdsOf(userId: number, kbIds: number[]): Promise<Set<number>> {
+  if (kbIds.length === 0) return new Set();
+  const rows = await db
+    .select({ kbId: kbAccessRequests.kbId })
+    .from(kbAccessRequests)
+    .where(
+      and(
+        eq(kbAccessRequests.userId, userId),
+        eq(kbAccessRequests.status, "pending"),
+        inArray(kbAccessRequests.kbId, kbIds),
+      ),
+    );
+  return new Set(rows.map((r) => r.kbId));
 }
 
 const kindExpr = sql<"doc" | "mindmap">`CASE WHEN LEFT(${documents.contentMd}, 3) = '\`\`\`'
@@ -95,18 +126,27 @@ kbsRoute.get("/kbs", async (c) => {
     .where(or(eq(kbMembers.userId, user.id), eq(knowledgeBases.visibility, "discoverable")))
     .orderBy(desc(knowledgeBases.updatedAt));
   const stats = await statsOf(rows.map((r) => r.id));
+  const myPending = await pendingKbIdsOf(
+    user.id,
+    rows.filter((r) => r.role == null).map((r) => r.id),
+  );
   const kbs = rows.map((r) => {
     const st = stats.get(r.id);
+    const role = (r.role as Role | null) ?? null;
     return {
       id: r.id,
       name: r.name,
       description: r.description,
       icon: r.icon,
       visibility: r.visibility,
-      role: (r.role as Role | null) ?? null,
+      role,
       docCount: st?.docCount ?? 0,
       memberCount: st?.memberCount ?? 0,
       membersPreview: st?.members ?? [],
+      /** 待处理的加入申请数(只有 owner/manager 看得到) */
+      pendingRequests: atLeast(role, "manager") ? (st?.pending ?? 0) : 0,
+      /** 我(非成员)已申请、还在等处理 */
+      applied: role == null && myPending.has(r.id),
       createdAt: r.createdAt,
       updatedAt: st?.lastUpdated ?? r.updatedAt,
     };
@@ -187,6 +227,8 @@ kbsRoute.get("/kbs/:id", async (c) => {
     docCount: st?.docCount ?? 0,
     memberCount: st?.memberCount ?? 0,
     membersPreview: st?.members ?? [],
+    pendingRequests: atLeast(v.role, "manager") ? (st?.pending ?? 0) : 0,
+    applied: v.role == null && (await pendingKbIdsOf(user.id, [kbId])).has(kbId),
     createdAt: v.kb.createdAt,
     updatedAt: st?.lastUpdated ?? v.kb.updatedAt,
   });
@@ -441,6 +483,11 @@ kbsRoute.post("/kbs/:id/members", async (c) => {
     }
     await db.insert(kbMembers).values({ kbId, userId: targetUser, role: targetRole as Role });
   }
+  // 直接邀请进库 = 这个人此前的申请算通过,不再出现在待处理里
+  await db
+    .update(kbAccessRequests)
+    .set({ status: "approved", handledBy: user.id, handledAt: new Date(), updatedAt: new Date() })
+    .where(and(eq(kbAccessRequests.kbId, kbId), eq(kbAccessRequests.userId, targetUser), eq(kbAccessRequests.status, "pending")));
   const [kb] = await db.select({ name: knowledgeBases.name }).from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
   void notifyUser(target.feishuOpenId, `【Velora】${user.displayName} 邀请你加入知识库「${kb?.name ?? ""}」`, `/#/kb/${kbId}`).catch(() => {});
   return c.json({ userId: targetUser, role: targetRole });
@@ -496,29 +543,177 @@ kbsRoute.delete("/kbs/:id/members/:userId", async (c) => {
   return c.json({ ok: true });
 });
 
-/** POST /api/kbs/:id/access-request —— 可发现库的申请访问(飞书通知 owner,1 小时限频) */
-const accessRequestAt = new Map<string, number>();
+/* ---------------- 申请访问(站内可见、可处理;飞书通知只是附加渠道) ---------------- */
 
+function pendingInKb(kbId: number) {
+  return and(eq(kbAccessRequests.kbId, kbId), eq(kbAccessRequests.status, "pending"), requesterNotMember);
+}
+
+/** 记一次申请;返回是否为"新申请"(需要通知管理员)。
+ *  同一 (库, 人) 只有一行:还在等处理时重复点击什么都不动;被拒后重新申请 → 回到 pending 并刷新时间 */
+async function recordAccessRequest(kbId: number, userId: number): Promise<boolean> {
+  const [existing] = await db
+    .select()
+    .from(kbAccessRequests)
+    .where(and(eq(kbAccessRequests.kbId, kbId), eq(kbAccessRequests.userId, userId)));
+  const now = new Date();
+  if (existing?.status === "pending") return false;
+  if (existing) {
+    await db
+      .update(kbAccessRequests)
+      .set({ status: "pending", createdAt: now, updatedAt: now, handledBy: null, handledAt: null })
+      .where(eq(kbAccessRequests.id, existing.id));
+    return true;
+  }
+  try {
+    await db.insert(kbAccessRequests).values({ kbId, userId });
+  } catch (e) {
+    // 双击等并发首申请撞唯一键:另一条请求已经记下,按"不是新申请"处理
+    if ((e as { code?: string })?.code === "ER_DUP_ENTRY") return false;
+    throw e;
+  }
+  return true;
+}
+
+/** 处理申请的权限:非成员当库不存在,成员但低于 manager 拒绝;通过时带上处理人的角色 */
+async function kbManagerOrDeny(userId: number, kbId: number): Promise<{ role: Role } | { denied: Response }> {
+  const role = await roleOfKb(userId, kbId);
+  if (!role) {
+    return { denied: Response.json({ error: { code: "NOT_FOUND", message: "知识库不存在或无权限" } }, { status: 404 }) };
+  }
+  if (!atLeast(role, "manager")) {
+    return { denied: Response.json({ error: { code: "FORBIDDEN", message: "需要管理员权限" } }, { status: 403 }) };
+  }
+  return { role };
+}
+
+/** POST /api/kbs/:id/access-request —— 可发现库的申请访问。
+ *  申请落库,owner/manager 在站内处理;delivered 只表示是否送出了飞书通知,不影响申请本身 */
 kbsRoute.post("/kbs/:id/access-request", async (c) => {
   const user = c.get("user");
   const kbId = intParam(c.req.param("id"));
   if (kbId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
   const role = await roleOfKb(user.id, kbId);
-  if (role) return c.json({ ok: true, already: true, delivered: true, ownerName: "" });
+  if (role) return c.json({ ok: true, already: true, applied: false, delivered: false, ownerName: "" });
   const [kb] = await db.select().from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
   if (!kb || kb.visibility !== "discoverable") {
     return c.json({ error: { code: "NOT_FOUND", message: "知识库不存在或无权限" } }, 404);
   }
-  const throttleKey = `${user.id}:${kbId}`;
-  if (Date.now() - (accessRequestAt.get(throttleKey) ?? 0) < 3600_000) {
-    return c.json({ ok: true, throttled: true, delivered: true, ownerName: "" });
+  const fresh = await recordAccessRequest(kbId, user.id);
+  const [owner] = await db
+    .select({ displayName: users.displayName, feishuOpenId: users.feishuOpenId })
+    .from(users)
+    .where(eq(users.id, kb.ownerId));
+  // 重复点击不重复打扰管理员;送不送得出都不影响申请本身
+  const delivered = fresh && owner?.feishuOpenId != null;
+  if (delivered) {
+    await notifyUser(
+      owner.feishuOpenId,
+      `【Velora】${user.displayName} 申请加入知识库「${kb.name}」,请到知识库的成员面板处理`,
+      `/#/kb/${kbId}`,
+    );
   }
-  accessRequestAt.set(throttleKey, Date.now());
-  const [owner] = await db.select().from(users).where(eq(users.id, kb.ownerId));
-  await notifyUser(
-    owner?.feishuOpenId ?? null,
-    `【Velora】${user.displayName} 申请加入知识库「${kb.name}」,请到成员面板授权`,
-    `/#/kb/${kbId}`,
-  );
-  return c.json({ ok: true, delivered: owner?.feishuOpenId != null, ownerName: owner?.displayName ?? "" });
+  return c.json({ ok: true, applied: true, delivered, ownerName: owner?.displayName ?? "" });
+});
+
+/** GET /api/kbs/:id/access-requests —— 待处理的申请(owner/manager) */
+kbsRoute.get("/kbs/:id/access-requests", async (c) => {
+  const user = c.get("user");
+  const kbId = intParam(c.req.param("id"));
+  if (kbId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await kbManagerOrDeny(user.id, kbId);
+  if ("denied" in gate) return gate.denied;
+  const rows = await db
+    .select({
+      id: kbAccessRequests.id,
+      userId: kbAccessRequests.userId,
+      displayName: users.displayName,
+      username: users.username,
+      email: users.email,
+      avatarUrl: users.avatarUrl,
+      createdAt: kbAccessRequests.createdAt,
+    })
+    .from(kbAccessRequests)
+    .innerJoin(users, eq(users.id, kbAccessRequests.userId))
+    .where(pendingInKb(kbId))
+    .orderBy(kbAccessRequests.createdAt);
+  return c.json({ requests: rows });
+});
+
+/** 把一条申请改成目标状态。只有 pending 才改得到:两名管理员同时点,只有一个人成功。
+ *  返回 null = 不是这个库的申请;"gone" = 已被处理;否则返回申请人 */
+async function settleRequest(
+  kbId: number,
+  requestId: number,
+  status: "approved" | "rejected",
+  handlerId: number,
+  /** 同意时授予的角色(已是成员则不动角色) */
+  grantRole?: Role,
+): Promise<{ userId: number } | "gone" | null> {
+  const now = new Date();
+  return db.transaction(async (tx) => {
+    // 锁住这一行再判断状态:并发处理时,后到的事务等前者提交后才读到这里
+    const [req] = await tx
+      .select({ userId: kbAccessRequests.userId, status: kbAccessRequests.status })
+      .from(kbAccessRequests)
+      .where(and(eq(kbAccessRequests.id, requestId), eq(kbAccessRequests.kbId, kbId)))
+      .for("update");
+    if (!req) return null;
+    if (req.status !== "pending") return "gone";
+    await tx
+      .update(kbAccessRequests)
+      .set({ status, handledBy: handlerId, handledAt: now, updatedAt: now })
+      .where(eq(kbAccessRequests.id, requestId));
+    if (grantRole) {
+      const [member] = await tx
+        .select({ id: kbMembers.id })
+        .from(kbMembers)
+        .where(and(eq(kbMembers.kbId, kbId), eq(kbMembers.userId, req.userId)));
+      if (!member) await tx.insert(kbMembers).values({ kbId, userId: req.userId, role: grantRole });
+    }
+    return { userId: req.userId };
+  });
+}
+
+/** POST /api/kbs/:id/access-requests/:requestId/approve {role?} —— 同意:加为成员(默认 reader) */
+kbsRoute.post("/kbs/:id/access-requests/:requestId/approve", async (c) => {
+  const user = c.get("user");
+  const kbId = intParam(c.req.param("id"));
+  const requestId = intParam(c.req.param("requestId"));
+  if (kbId === null || requestId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await kbManagerOrDeny(user.id, kbId);
+  if ("denied" in gate) return gate.denied;
+  const body = (await c.req.json().catch(() => null)) as { role?: unknown } | null;
+  const role = body?.role ?? "reader";
+  if (!manageRoles.includes(role as Role)) {
+    return c.json({ error: { code: "BAD_REQUEST", message: "角色仅 manager/editor/reader" } }, 400);
+  }
+  if (role === "manager" && gate.role !== "owner") {
+    return c.json({ error: { code: "FORBIDDEN", message: "仅所有者可授予可管理" } }, 403);
+  }
+  const result = await settleRequest(kbId, requestId, "approved", user.id, role as Role);
+  if (result === null) return c.json({ error: { code: "NOT_FOUND", message: "申请不存在" } }, 404);
+  if (result === "gone") return c.json({ error: { code: "CONFLICT", message: "这条申请已被处理" } }, 409);
+  void (async () => {
+    const [applicant] = await db.select({ feishuOpenId: users.feishuOpenId }).from(users).where(eq(users.id, result.userId));
+    const [kb] = await db.select({ name: knowledgeBases.name }).from(knowledgeBases).where(eq(knowledgeBases.id, kbId));
+    if (applicant) {
+      await notifyUser(applicant.feishuOpenId, `【Velora】${user.displayName} 已同意你加入知识库「${kb?.name ?? ""}」`, `/#/kb/${kbId}`);
+    }
+  })().catch(() => {});
+  return c.json({ ok: true, userId: result.userId, role });
+});
+
+/** POST /api/kbs/:id/access-requests/:requestId/reject —— 拒绝(不通知申请人;对方可以重新申请) */
+kbsRoute.post("/kbs/:id/access-requests/:requestId/reject", async (c) => {
+  const user = c.get("user");
+  const kbId = intParam(c.req.param("id"));
+  const requestId = intParam(c.req.param("requestId"));
+  if (kbId === null || requestId === null) return c.json({ error: { code: "NOT_FOUND" } }, 404);
+  const gate = await kbManagerOrDeny(user.id, kbId);
+  if ("denied" in gate) return gate.denied;
+  const result = await settleRequest(kbId, requestId, "rejected", user.id);
+  if (result === null) return c.json({ error: { code: "NOT_FOUND", message: "申请不存在" } }, 404);
+  if (result === "gone") return c.json({ error: { code: "CONFLICT", message: "这条申请已被处理" } }, 409);
+  return c.json({ ok: true, userId: result.userId });
 });

@@ -28,8 +28,17 @@ export type KbSummary = {
   id: number; name: string; description: string; icon: string;
   visibility: "private" | "discoverable"; role: string | null;
   docCount: number; memberCount: number; membersPreview: string[]; createdAt: string; updatedAt: string;
+  /** 待处理的加入申请数(只有 owner/manager 看得到,其余为 0) */
+  pendingRequests: number;
+  /** 我(非成员)已申请加入、还在等处理 */
+  applied: boolean;
 };
 export type KbDetail = KbSummary & { ownerId: number; ownerName: string; canManage: boolean };
+/** 一条待处理的加入申请 */
+export type KbAccessRequest = {
+  id: number; userId: number; displayName: string; username: string;
+  email: string; avatarUrl: string | null; createdAt: string;
+};
 export type KbFolder = { id: number; name: string; parentId: number | null };
 export type KbDoc = {
   id: number; title: string; version: number; updatedAt: string;
@@ -177,10 +186,21 @@ export const api = {
     }),
   removeKbMember: (id: number, userId: number) =>
     request<{ ok: boolean }>(`/api/kbs/${id}/members/${userId}`, { method: "DELETE" }),
+  /** 申请加入可发现的知识库:申请落库、站内可见;delivered 只表示是否送出了飞书通知 */
   requestKbAccess: (id: number) =>
-    request<{ ok: boolean; throttled?: boolean; delivered: boolean; already?: boolean; ownerName: string }>(
+    request<{ ok: boolean; applied: boolean; delivered: boolean; already?: boolean; ownerName: string }>(
       `/api/kbs/${id}/access-request`, { method: "POST" },
     ),
+  /** 待处理的加入申请(仅 owner/manager) */
+  listKbAccessRequests: (id: number) =>
+    request<{ requests: KbAccessRequest[] }>(`/api/kbs/${id}/access-requests`),
+  approveKbAccessRequest: (id: number, requestId: number, role: string) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/access-requests/${requestId}/approve`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role }),
+    }),
+  rejectKbAccessRequest: (id: number, requestId: number) =>
+    request<{ ok: boolean }>(`/api/kbs/${id}/access-requests/${requestId}/reject`, { method: "POST" }),
   listTokens: () => request<{ tokens: ApiToken[] }>("/api/tokens"),
   createToken: (name: string) =>
     request<{ id: number; name: string; token: string }>("/api/tokens", {

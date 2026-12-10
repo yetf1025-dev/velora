@@ -5,13 +5,15 @@
  * ③ 移入 / 移出知识库:归属转移与协作者失效
  * ④ 非成员不可见、个人列表不混入库内文档
  * ⑤ 删库:库内文档软删除、库行消失
+ * ⑥ 库内目录结构
+ * ⑦~⑪ 申请访问:落库、站内可见可处理(飞书只是附加渠道)、并发
  */
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { app } from "../src/app";
 import { db, pool } from "../src/lib/db";
 import { createSessionToken } from "../src/lib/session";
-import { documents, kbFolders, kbMembers, knowledgeBases, users } from "../src/schema";
+import { documents, kbAccessRequests, kbFolders, kbMembers, knowledgeBases, users } from "../src/schema";
 
 type U = { id: number; cookie: string };
 let owner: U, reader: U, editor: U, other: U;
@@ -59,6 +61,23 @@ async function createKb(u: U, body: Record<string, unknown> = {}): Promise<numbe
   const res = await call("POST", "/api/kbs", u, { name: "测试知识库", ...body });
   expect(res.status).toBe(200);
   return ((await res.json()) as { id: number }).id;
+}
+
+/** 从「我的知识库列表」里取一行(角色 / 我是否已申请 / 待处理申请数) */
+async function kbRow(u: U, kbId: number): Promise<{ role: string | null; applied: boolean; pendingRequests: number }> {
+  const body = (await (await call("GET", "/api/kbs", u)).json()) as {
+    kbs: { id: number; role: string | null; applied: boolean; pendingRequests: number }[];
+  };
+  const row = body.kbs.find((k) => k.id === kbId);
+  if (!row) throw new Error(`知识库 ${kbId} 不在该用户的知识库列表里`);
+  return row;
+}
+
+async function pendingIds(u: U, kbId: number): Promise<number[]> {
+  const body = (await (await call("GET", `/api/kbs/${kbId}/access-requests`, u)).json()) as {
+    requests: { id: number }[];
+  };
+  return body.requests.map((r) => r.id);
 }
 
 describe("知识库列表与可见性", () => {
@@ -201,5 +220,162 @@ describe("库内目录结构", () => {
     expect(row.parentId).toBe(aId);
     const [mem] = await db.select().from(kbMembers).where(eq(kbMembers.kbId, kbId));
     expect(mem.role).toBe("owner");
+  });
+});
+
+describe("申请访问:站内可见、可处理", () => {
+  it("⑦ 申请落库:申请人一侧持久显示已申请,owner 看到待处理数;重复点击幂等;私有库不能申请", async () => {
+    const kbId = await createKb(owner, { visibility: "discoverable" });
+    expect(await kbRow(other, kbId)).toMatchObject({ role: null, applied: false, pendingRequests: 0 });
+    expect(await kbRow(owner, kbId)).toMatchObject({ applied: false, pendingRequests: 0 });
+
+    const req = await call("POST", `/api/kbs/${kbId}/access-request`, other);
+    expect(req.status).toBe(200);
+    // 测试环境 owner 未绑定飞书:如实返回"没送出飞书通知",但申请本身已生效
+    expect(await req.json()).toMatchObject({ ok: true, applied: true, delivered: false, ownerName: "__kb_owner" });
+
+    // 申请人:列表和详情都记得"已申请",且看不到待处理数;owner:列表和详情都是 1
+    expect(await kbRow(other, kbId)).toMatchObject({ role: null, applied: true, pendingRequests: 0 });
+    expect(await kbRow(owner, kbId)).toMatchObject({ applied: false, pendingRequests: 1 });
+    const applicantDetail = (await (await call("GET", `/api/kbs/${kbId}`, other)).json()) as { applied: boolean; pendingRequests: number };
+    expect(applicantDetail).toMatchObject({ applied: true, pendingRequests: 0 });
+    const ownerDetail = (await (await call("GET", `/api/kbs/${kbId}`, owner)).json()) as { applied: boolean; pendingRequests: number };
+    expect(ownerDetail).toMatchObject({ applied: false, pendingRequests: 1 });
+
+    // 重复点击:仍然 200,但库里只有一行、待处理数不涨
+    expect((await call("POST", `/api/kbs/${kbId}/access-request`, other)).status).toBe(200);
+    const rows = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.kbId, kbId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ userId: other.id, status: "pending" });
+    expect((await kbRow(owner, kbId)).pendingRequests).toBe(1);
+
+    // 私有库:非成员申请 = 当库不存在,不留记录
+    const priv = await createKb(owner, { name: "私有库" });
+    expect((await call("POST", `/api/kbs/${priv}/access-request`, other)).status).toBe(404);
+    const [left] = await db.select({ n: sql<number>`count(*)` }).from(kbAccessRequests).where(eq(kbAccessRequests.kbId, priv));
+    expect(Number(left.n)).toBe(0);
+  });
+
+  it("⑧ 同意 = 加为成员(默认 reader):待处理清空、申请人立刻能读库内文档;重复同意 409", async () => {
+    const kbId = await createKb(owner, { visibility: "discoverable" });
+    const doc = await call("POST", "/api/docs", owner, { contentMd: "# 库内文档", kbId });
+    const docId = ((await doc.json()) as { id: number }).id;
+    await call("POST", `/api/kbs/${kbId}/access-request`, other);
+
+    const listBody = (await (await call("GET", `/api/kbs/${kbId}/access-requests`, owner)).json()) as {
+      requests: { id: number; userId: number; displayName: string; email: string }[];
+    };
+    expect(listBody.requests).toHaveLength(1);
+    expect(listBody.requests[0]).toMatchObject({ userId: other.id, displayName: "__kb_other", email: "__kb_other@test" });
+    const requestId = listBody.requests[0].id;
+
+    const ok = await call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/approve`, owner);
+    expect(ok.status).toBe(200);
+    const [member] = await db.select().from(kbMembers).where(and(eq(kbMembers.kbId, kbId), eq(kbMembers.userId, other.id)));
+    expect(member?.role).toBe("reader");
+    const [settled] = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.id, requestId));
+    expect(settled).toMatchObject({ status: "approved", handledBy: owner.id });
+
+    expect(await pendingIds(owner, kbId)).toEqual([]);
+    expect((await kbRow(owner, kbId)).pendingRequests).toBe(0);
+    expect(await kbRow(other, kbId)).toMatchObject({ role: "reader", applied: false });
+    const read = await call("GET", `/api/docs/${docId}`, other);
+    expect(read.status).toBe(200);
+    expect(((await read.json()) as { canEdit: boolean }).canEdit).toBe(false);
+
+    // 已经是成员再点"申请" → already;再同意一次 → 409,不会 500
+    expect(await (await call("POST", `/api/kbs/${kbId}/access-request`, other)).json()).toMatchObject({ already: true });
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/approve`, owner)).status).toBe(409);
+  });
+
+  it("⑨ 拒绝后回到可申请,重新申请复用同一行;同意可指定角色,manager 角色只有 owner 能给", async () => {
+    const kbId = await createKb(owner, { visibility: "discoverable" });
+    await call("POST", `/api/kbs/${kbId}/access-request`, other);
+    const first = (await pendingIds(owner, kbId))[0];
+
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${first}/reject`, owner)).status).toBe(200);
+    const [rejected] = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.id, first));
+    expect(rejected).toMatchObject({ status: "rejected", handledBy: owner.id });
+    expect(await pendingIds(owner, kbId)).toEqual([]);
+    expect((await kbRow(other, kbId))).toMatchObject({ role: null, applied: false });
+
+    expect((await call("POST", `/api/kbs/${kbId}/access-request`, other)).status).toBe(200);
+    const rows = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.kbId, kbId));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ id: first, status: "pending", handledBy: null, handledAt: null });
+
+    // manager 能处理申请,但不能借"同意"把申请人提成本库 manager
+    await call("POST", `/api/kbs/${kbId}/members`, owner, { userId: reader.id, role: "manager" });
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${first}/approve`, reader, { role: "manager" })).status).toBe(403);
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${first}/approve`, owner, { role: "admin" })).status).toBe(400);
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${first}/approve`, owner, { role: "editor" })).status).toBe(200);
+    const [member] = await db.select().from(kbMembers).where(and(eq(kbMembers.kbId, kbId), eq(kbMembers.userId, other.id)));
+    expect(member?.role).toBe("editor");
+  });
+
+  it("⑩ 待处理列表只有 owner/manager 可见可改;直接邀请进库的人不再算待处理;不能处理别的库的申请", async () => {
+    const kbId = await createKb(owner, { visibility: "discoverable" });
+    await call("POST", `/api/kbs/${kbId}/members`, owner, { userId: editor.id, role: "editor" });
+    await call("POST", `/api/kbs/${kbId}/members`, owner, { userId: reader.id, role: "manager" });
+    await call("POST", `/api/kbs/${kbId}/access-request`, other);
+
+    // editor 是成员但不是管理员:看不到、不能处理
+    expect((await call("GET", `/api/kbs/${kbId}/access-requests`, editor)).status).toBe(403);
+    // 申请人自己:当库不存在(不泄露别人的申请)
+    expect((await call("GET", `/api/kbs/${kbId}/access-requests`, other)).status).toBe(404);
+    expect(await kbRow(editor, kbId)).toMatchObject({ pendingRequests: 0 });
+    expect(await kbRow(reader, kbId)).toMatchObject({ pendingRequests: 1 });
+    const [requestId] = await pendingIds(reader, kbId);
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/reject`, editor)).status).toBe(403);
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/reject`, other)).status).toBe(404);
+    // 请求没被上面两次越权改动
+    expect(await pendingIds(owner, kbId)).toEqual([requestId]);
+
+    // 别的库的申请 id 拿到这个库来处理 → 404
+    const otherKb = await createKb(owner, { name: "另一个库", visibility: "discoverable" });
+    await call("POST", `/api/kbs/${otherKb}/access-request`, other);
+    const [foreignId] = await pendingIds(owner, otherKb);
+    expect((await call("POST", `/api/kbs/${kbId}/access-requests/${foreignId}/approve`, owner)).status).toBe(404);
+    expect((await kbRow(owner, otherKb)).pendingRequests).toBe(1);
+
+    // 直接把申请人邀请进库:它的申请自动算通过,待处理清空
+    expect((await call("POST", `/api/kbs/${kbId}/members`, reader, { userId: other.id, role: "reader" })).status).toBe(200);
+    expect(await pendingIds(owner, kbId)).toEqual([]);
+    expect((await kbRow(owner, kbId)).pendingRequests).toBe(0);
+    const [settled] = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.id, requestId));
+    expect(settled).toMatchObject({ status: "approved", handledBy: reader.id });
+    // 另一个库里那条不受影响(人在这个库成了成员,不妨碍它在别的库还在等)
+    expect((await kbRow(owner, otherKb)).pendingRequests).toBe(1);
+
+    // 脏数据兜底:库里残留"pending 但人已是成员"(历史数据 / 手工修库),角标和列表都不该把它算进去
+    await db.insert(kbAccessRequests).values({ kbId, userId: reader.id });
+    expect(await pendingIds(owner, kbId)).toEqual([]);
+    expect((await kbRow(owner, kbId)).pendingRequests).toBe(0);
+  });
+
+  it("⑪ 并发:双击申请只留一行且都是 200;两个管理员同时同意,只有一个成功", async () => {
+    const kbId = await createKb(owner, { visibility: "discoverable" });
+
+    // 首次申请连发两条(双击):撞唯一键的那条不能 500
+    const [c1, c2] = await Promise.all([
+      call("POST", `/api/kbs/${kbId}/access-request`, other),
+      call("POST", `/api/kbs/${kbId}/access-request`, other),
+    ]);
+    expect([c1.status, c2.status]).toEqual([200, 200]);
+    const rows = await db.select().from(kbAccessRequests).where(eq(kbAccessRequests.kbId, kbId));
+    expect(rows).toHaveLength(1);
+    expect((await kbRow(owner, kbId)).pendingRequests).toBe(1);
+
+    // owner 和 manager 同时点同意(给了不同角色):一人成功、一人 409,成员只加一次
+    await call("POST", `/api/kbs/${kbId}/members`, owner, { userId: reader.id, role: "manager" });
+    const [requestId] = await pendingIds(owner, kbId);
+    const [a, b] = await Promise.all([
+      call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/approve`, owner, { role: "reader" }),
+      call("POST", `/api/kbs/${kbId}/access-requests/${requestId}/approve`, reader, { role: "editor" }),
+    ]);
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const members = await db.select().from(kbMembers).where(and(eq(kbMembers.kbId, kbId), eq(kbMembers.userId, other.id)));
+    expect(members).toHaveLength(1);
+    expect(await pendingIds(owner, kbId)).toEqual([]);
   });
 });

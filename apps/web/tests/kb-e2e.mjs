@@ -150,20 +150,99 @@ await rp.locator(".w-kb-card", { hasText: "产品与架构" }).locator(".w-kb-ap
 await rp.waitForSelector(".w-toast", { timeout: 10000 });
 await closeToasts(rp);
 
-/* ───────────── owner:邀请 reader ───────────── */
+/* ───────────── reader:申请后刷新,仍是「已申请」 ───────────── */
+await rp.reload();
+const appliedBtn = rp.locator(".w-kb-card", { hasText: "产品与架构" }).locator(".w-kb-apply");
+await appliedBtn.waitFor({ timeout: 20000 });
+if (!(await appliedBtn.innerText()).includes("已申请")) throw new Error("申请后刷新,按钮应仍是「已申请」: " + (await appliedBtn.innerText()));
+if (!(await appliedBtn.isDisabled())) throw new Error("已申请后按钮应不可再点");
+
+/* ───────────── owner:侧栏角标 + 列表页看到申请 → 拒绝 ───────────── */
+await page.goto(`${BASE}/#/docs`);
+await page.reload();
+await page.waitForSelector(".w-nav-alert", { timeout: 20000 });
+if ((await page.locator(".w-nav-alert").innerText()).trim() !== "1") throw new Error("侧栏「知识库」角标应为 1");
+// 收起成窄图标条:入口上要有小红点,且不压住图标本身。
+// 比的是字形的前进盒(Range),不是 <span> 的行盒 —— 行盒比字形高出一圈,拿它比会把不相交判成相交
+await page.locator(".w-sidebar-toggle").click();
+await page.waitForSelector(".w-mini-dot", { timeout: 10000 });
+const dotCheck = await page.evaluate(() => {
+  const dot = document.querySelector(".w-mini-dot");
+  const d = dot.getBoundingClientRect();
+  const range = document.createRange();
+  range.selectNodeContents(dot.parentElement.querySelector("span"));
+  const g = range.getBoundingClientRect();
+  const w = Math.min(d.right, g.right) - Math.max(d.left, g.left);
+  const h = Math.min(d.bottom, g.bottom) - Math.max(d.top, g.top);
+  const rail = dot.closest(".w-sidebar").getBoundingClientRect();
+  return { overlap: w > 0 && h > 0, clipped: d.right > rail.right || d.top < rail.top };
+});
+if (dotCheck.overlap) throw new Error("窄图标条的红点压住了知识库图标");
+if (dotCheck.clipped) throw new Error("窄图标条的红点被裁掉了");
+await shot(page, "07c-collapsed-dot.png");
+await page.locator(".w-sidebar-toggle").click();
+await page.waitForSelector(".w-nav-alert", { timeout: 10000 });
+await page.goto(`${BASE}/#/kb`);
+await page.waitForSelector(".w-kb-reqs", { timeout: 20000 });
+const reqRow = page.locator(".w-kb-req", { hasText: "李四" });
+if ((await reqRow.count()) !== 1) throw new Error("owner 应在知识库列表看到李四的申请");
+if ((await page.locator(".w-kb-req-chip").count()) === 0) throw new Error("知识库卡片上应有「N 条申请」标记");
+const rowFits = await page.evaluate(() => {
+  const box = document.querySelector(".w-kb-reqs").getBoundingClientRect();
+  const row = document.querySelector(".w-kb-req");
+  const btns = [...row.querySelectorAll(".w-btn")].map((b) => b.getBoundingClientRect());
+  return {
+    whoW: row.querySelector(".who").getBoundingClientRect().width,
+    inside: btns.every((b) => b.right <= box.right + 0.5 && b.left >= box.left - 0.5),
+  };
+});
+if (!rowFits.inside || rowFits.whoW < 120) throw new Error("列表页的申请行溢出或申请人信息被挤没: " + JSON.stringify(rowFits));
+await shot(page, "07a-access-request.png");
+await reqRow.getByRole("button", { name: "拒绝", exact: true }).click();
+await page.waitForSelector(".w-kb-reqs", { state: "detached", timeout: 10000 });
+await page.waitForSelector(".w-nav-alert", { state: "detached", timeout: 10000 });
+await closeToasts(page);
+
+/* 被拒后申请人可以重新申请 */
+await rp.reload();
+const againBtn = rp.locator(".w-kb-card", { hasText: "产品与架构" }).locator(".w-kb-apply");
+await againBtn.waitFor({ timeout: 20000 });
+if ((await againBtn.innerText()).includes("已申请")) throw new Error("被拒后按钮应恢复成「申请访问」");
+await againBtn.click();
+await rp.waitForSelector(".w-toast", { timeout: 10000 });
+await closeToasts(rp);
+
+/* ───────────── owner:从知识库侧栏进成员面板 → 同意(可阅读) ───────────── */
 await page.goto(`${BASE}/#/kb/${kbId}`);
-await page.waitForSelector(".w-kb-hero-title", { timeout: 20000 });
-await page.getByRole("button", { name: /知识库设置/ }).click();
+await page.reload();
+await page.waitForSelector(".w-kb-side-req", { timeout: 20000 });
+if (!(await page.locator(".w-kb-side-req").innerText()).includes("加入申请待处理")) throw new Error("知识库侧栏应提示有待处理的申请");
+const asideReq = page.locator(".w-kb-aside .w-kb-reqs");
+if (!(await asideReq.innerText()).includes("李四")) throw new Error("概览页成员卡片应列出这条申请");
+// 概览页这张卡片只有 268px 宽:控件必须留在卡片内,姓名不能被挤没(第一版在这里溢出过)
+const asideFits = await page.evaluate(() => {
+  const aside = document.querySelector(".w-kb-aside").getBoundingClientRect();
+  const btn = document.querySelector(".w-kb-aside .w-kb-reqs-foot .w-btn").getBoundingClientRect();
+  const names = document.querySelector(".w-kb-aside .w-kb-reqs-foot .names").getBoundingClientRect();
+  return { inside: btn.right <= aside.right + 0.5 && btn.left >= aside.left - 0.5, namesW: names.width };
+});
+if (!asideFits.inside || asideFits.namesW < 40) throw new Error("概览页的申请卡片溢出或姓名被挤没: " + JSON.stringify(asideFits));
+await asideReq.getByRole("button", { name: "处理", exact: true }).click();
 await page.waitForSelector(".w-kb-modal");
 await page.getByRole("button", { name: "成员与权限", exact: true }).click();
-await page.locator(".w-kb-modal select").first().selectOption("reader");
-await page.fill(".w-kb-modal input[placeholder='搜索姓名或邮箱…']", "李四");
-await page.waitForSelector(".w-kb-suggest .opt", { timeout: 10000 });
-await page.locator(".w-kb-suggest .opt").first().click();
-await page.waitForSelector(".w-kb-mrow", { timeout: 10000 });
+const modalReq = page.locator(".w-kb-modal .w-kb-req", { hasText: "李四" });
+await modalReq.waitFor({ timeout: 10000 });
+await modalReq.locator("select").selectOption("reader");
+await shot(page, "07b-approve-request.png");
+await modalReq.getByRole("button", { name: "同意", exact: true }).click();
+await page.locator(".w-kb-mrow", { hasText: "李四" }).waitFor({ timeout: 10000 });
+await page.waitForSelector(".w-kb-modal .w-kb-req", { state: "detached", timeout: 10000 });
+// 概览页卡片里那份申请列表、侧栏的「待处理」入口都要跟着消失
+await page.waitForSelector(".w-kb-aside .w-kb-reqs", { state: "detached", timeout: 10000 });
 await page.waitForTimeout(300);
 await shot(page, "07-members.png");
 await page.getByRole("button", { name: "关闭", exact: true }).click();
+await page.waitForSelector(".w-kb-side-req", { state: "detached", timeout: 10000 });
 
 /* ───────────── owner:复制链接 ───────────── */
 await page.goto(docUrl);

@@ -50,6 +50,13 @@
       "when": 1795003946056,
       "tag": "0007_sudden_azazel",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "5",
+      "when": 1796885185691,
+      "tag": "0008_kb_access_requests",
+      "breakpoints": true
     }
   ]
 }

@@ -1,11 +1,14 @@
 /**
  * 知识库列表:`/kb`。
  * 我参与的 + 可发现(非成员只看到简介,可申请访问);卡片进入概览。
+ * 我管理的库有「待处理的加入申请」时,列表顶部直接给出同意 / 拒绝。
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api, type KbSummary } from "../lib/api";
 import { KbAvatars, KbIcon, RoleBadge } from "../components/kb/KbBits";
+import { KbAccessRequests } from "../components/kb/KbAccessRequests";
 import { NewKbDialog } from "../components/kb/NewKbDialog";
+import { applyNotice, isKbManager } from "../lib/kbAccess";
 import { relTime } from "../lib/relTime";
 import { toast } from "../components/Toast";
 
@@ -62,20 +65,22 @@ export function KbListPage({ navigate, query = "" }: { navigate: (to: string) =>
   }, [kbs, tab, q, query]);
 
   const apply = (kb: KbSummary): void => {
-    if (busyId != null || applied.has(kb.id)) return;
+    if (busyId != null || applied.has(kb.id) || kb.applied) return;
     setBusyId(kb.id);
     api.requestKbAccess(kb.id)
       .then((r) => {
         setApplied((prev) => new Set(prev).add(kb.id));
-        toast(
-          "success",
-          r.already ? "你已经在这个知识库里" : "申请已发送",
-          { detail: r.delivered ? "管理员会在飞书收到通知" : "管理员未绑定飞书,建议线下联系" },
-        );
+        const notice = applyNotice(r);
+        toast("success", notice.title, notice.detail ? { detail: notice.detail } : {});
+        // 重新拉一遍:让"已申请"以服务端为准(刷新后也还在)
+        load();
       })
       .catch((e) => toast("error", "申请失败", { detail: e instanceof Error ? e.message : String(e) }))
       .finally(() => setBusyId(null));
   };
+
+  /** 我管理、且有申请等处理的库:列表顶部逐库列出 */
+  const withPending = kbs.filter((k) => isKbManager(k.role) && k.pendingRequests > 0);
 
   return (
     <div className="w-page w-kb-page">
@@ -108,6 +113,10 @@ export function KbListPage({ navigate, query = "" }: { navigate: (to: string) =>
 
       {loadErr ? <div className="w-kb-error">知识库列表加载失败:{loadErr} <button className="w-btn sm" onClick={load}>重试</button></div> : null}
 
+      {withPending.map((k) => (
+        <KbAccessRequests key={k.id} kbId={k.id} kbName={k.name} isOwner={k.role === "owner"} />
+      ))}
+
       {loading ? (
         <div className="w-kb-grid">
           <div className="w-kb-card skeleton" />
@@ -131,7 +140,7 @@ export function KbListPage({ navigate, query = "" }: { navigate: (to: string) =>
         <div className="w-kb-grid">
           {list.map((kb) => {
             const joined = kb.role != null;
-            const isApplied = applied.has(kb.id);
+            const isApplied = kb.applied || applied.has(kb.id);
             return (
               <article
                 key={kb.id}
@@ -149,6 +158,9 @@ export function KbListPage({ navigate, query = "" }: { navigate: (to: string) =>
                 <div className="w-kb-card-top">
                   <KbIcon icon={kb.icon} size={40} />
                   <span className="w-kb-card-name" title={kb.name}>{kb.name}</span>
+                  {isKbManager(kb.role) && kb.pendingRequests > 0 ? (
+                    <span className="w-kb-req-chip" title="有待处理的加入申请">{kb.pendingRequests} 条申请</span>
+                  ) : null}
                   <RoleBadge role={kb.role} />
                 </div>
                 <p className="w-kb-desc">{kb.description || "暂无简介"}</p>
@@ -165,6 +177,7 @@ export function KbListPage({ navigate, query = "" }: { navigate: (to: string) =>
                     <button
                       className="w-kb-apply"
                       disabled={isApplied || busyId === kb.id}
+                      title={isApplied ? "申请已提交,等待管理员在知识库里处理" : undefined}
                       onClick={(e) => {
                         e.stopPropagation();
                         apply(kb);
